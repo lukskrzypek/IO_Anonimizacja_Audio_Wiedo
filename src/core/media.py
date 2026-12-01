@@ -1,0 +1,157 @@
+"""Rozdzielanie i składanie ścieżek przez FFmpeg (proces, bez wiązania biblioteki)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Literal
+
+from core.errors import MediaError
+from core.validation import MediaInfo
+
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_FFMPEG = "Nie znaleziono programu ffmpeg. Zainstaluj FFmpeg i dodaj go do PATH."
+_FFPROBE = "Nie znaleziono programu ffprobe. Zainstaluj FFmpeg i dodaj go do PATH."
+_FAILED = "Nie udało się przetworzyć pliku."
+_EMPTY = "Plik nie zawiera ścieżki do złożenia."
+
+Container = Literal["mp4", "mov", "mp3"]
+
+
+def split_streams(info: MediaInfo, workdir: Path) -> tuple[Path | None, Path | None]:
+    """Wyciąga obraz (kopia strumienia) i dźwięk (WAV PCM). Brak ścieżki daje None."""
+    video: Path | None = None
+    audio: Path | None = None
+    if info.container in {"mp4", "mov"}:
+        video = workdir / f"video.{info.container}"
+        _ffmpeg(
+            [
+                "-i",
+                str(info.path),
+                "-map",
+                "0:v:0",
+                "-an",
+                "-c",
+                "copy",
+                str(video),
+            ]
+        )
+    if _has_audio(info.path):
+        audio = workdir / "audio.wav"
+        _ffmpeg(
+            [
+                "-i",
+                str(info.path),
+                "-map",
+                "0:a:0",
+                "-vn",
+                "-c:a",
+                "pcm_s16le",
+                str(audio),
+            ]
+        )
+    return video, audio
+
+
+def mux(
+    video_path: Path | None,
+    audio_path: Path | None,
+    output_path: Path,
+    *,
+    container: Container,
+) -> None:
+    """Składa plik wynikowy. Obraz jest kopiowany; dźwięk kodowany jest do AAC albo MP3.
+
+    Kodowanie obrazu (NVENC albo libx264, zależnie od profilu) dojdzie z prawdziwym
+    modułem wideo. Atrapa obrazu nie zmienia, więc kopia strumienia wystarcza.
+    """
+    if video_path is None and audio_path is None:
+        raise MediaError("media_empty", _EMPTY)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    if container == "mp3":
+        if audio_path is None:
+            raise MediaError("media_empty", _EMPTY)
+        _ffmpeg(["-i", str(audio_path), "-c:a", "libmp3lame", str(output_path)])
+        return
+    if video_path is None:
+        raise MediaError("media_empty", _EMPTY)
+    if audio_path is None:
+        _ffmpeg(["-i", str(video_path), "-c", "copy", str(output_path)])
+        return
+    _ffmpeg(
+        [
+            "-i",
+            str(video_path),
+            "-i",
+            str(audio_path),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            str(output_path),
+        ]
+    )
+
+
+def _ffmpeg(args: list[str]) -> None:
+    executable = shutil.which("ffmpeg")
+    if executable is None:
+        raise MediaError("ffmpeg_missing", _FFMPEG)
+    command = [executable, "-y", "-hide_banner", "-loglevel", "error", *args]
+    _run(command)
+
+
+def _has_audio(path: Path) -> bool:
+    streams = _probe(path).get("streams")
+    if not isinstance(streams, list):
+        return False
+    return any(isinstance(item, dict) and item.get("codec_type") == "audio" for item in streams)
+
+
+def _probe(path: Path) -> dict[str, Any]:
+    executable = shutil.which("ffprobe")
+    if executable is None:
+        raise MediaError("ffprobe_missing", _FFPROBE)
+    command = [
+        executable,
+        "-v",
+        "error",
+        "-print_format",
+        "json",
+        "-show_streams",
+        str(path),
+    ]
+    completed = _run(command)
+    try:
+        data = json.loads(completed.stdout)
+    except json.JSONDecodeError as exc:
+        raise MediaError("media_failed", _FAILED) from exc
+    if not isinstance(data, dict):
+        raise MediaError("media_failed", _FAILED)
+    return data
+
+
+def _run(command: list[str]) -> subprocess.CompletedProcess[bytes]:
+    flags = _NO_WINDOW if sys.platform == "win32" else 0
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            check=False,
+            timeout=120,
+            creationflags=flags,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise MediaError("media_failed", _FAILED) from exc
+    except OSError as exc:
+        raise MediaError("media_failed", _FAILED) from exc
+    if completed.returncode != 0:
+        raise MediaError("media_failed", _FAILED)
+    return completed

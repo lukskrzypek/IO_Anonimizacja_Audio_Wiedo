@@ -1,0 +1,21 @@
+dev:
+  device: cpu
+  face_model: placeholder-face-cpu
+  text_model: placeholder-text-cpu
+  asr_model: placeholder-asr-cpu
+  max_detection_resolution: 720
+  data_dir: data
+  samples_dir: data/samples
+  output_dir: data/output
+  mappings_dir: data/mappings
+
+gpu:
+  device: cuda
+  face_model: placeholder-face-gpu
+  text_model: placeholder-text-gpu
+  asr_model: placeholder-asr-gpu
+  max_detection_resolution: 2160
+  data_dir: data
+  samples_dir: data/samples
+  output_dir: data/output
+  mappings_dir: data/mappings

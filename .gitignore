@@ -1,0 +1,113 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.python-version
+
+# ===== Testy, linting, cache =====
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ===== Sekrety i dane wrażliwe (NIGDY do repo) =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials*.json
+# lokalny magazyn zaszyfrowanych mapowań, użytkownicy, sekrety TOTP, log audytowy
+storage/
+keystore/
+data/mappings/
+data/users/
+*.sqlite
+*.sqlite3
+*.db
+audit.log
+audit/
+# zdjęcia reportera i embeddingi twarzy to dane osobowe
+data/reporter_photos/
+data/embeddings/
+*.npy
+*.npz
+
+# ===== Modele ML (duże; pobierane skryptem, nie z repo) =====
+models/
+weights/
+*.onnx
+*.pt
+*.pth
+*.engine
+*.trt
+*.ckpt
+*.safetensors
+.cache/huggingface/
+
+# ===== Materiały audio/wideo i wyniki przetwarzania =====
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.mp3
+*.wav
+*.flac
+*.m4a
+data/samples/*
+data/input/
+data/output/
+data/tmp/
+output/
+outputs/
+tmp/
+temp/
+# małe pliki testowe, które mają być w repo (np. 2–3 s), wrzucaj tutaj
+!tests/fixtures/
+!tests/fixtures/**
+!data/samples/.gitkeep
+!data/samples/README.md
+!data/samples/annotations/
+!data/samples/annotations/**
+
+# ===== Raporty generowane =====
+reports/*.csv
+reports/*.json
+!reports/.gitkeep
+
+# ===== Logi =====
+*.log
+logs/
+
+# ===== IDE i system =====
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.swp
+
+# ===== Cursor =====
+# reguły projektu (.cursor/rules) mają być w repo, a lokalne pliki nie
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
+.cursorignore
+.cursorindexingignore
+
+
+PACZKI_B_C.md
+PROMPTY_A.md
+STATUS.md
