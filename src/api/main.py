@@ -1,4 +1,4 @@
-```python
+
 import copy
 import json
 from pathlib import Path
@@ -230,4 +230,4 @@ def serve_index():
 
 app.mount("/static", StaticFiles(directory=str(GUI_DIR)), name="static")
 
-```
+
