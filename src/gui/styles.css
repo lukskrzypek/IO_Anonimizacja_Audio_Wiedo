@@ -510,3 +510,53 @@ input[type="file"] {
 }
 
 
+
+/* Tydzień 2 – walidacja pól i pasek postępu zadania */
+.field-error {
+margin-top: 0.35rem;
+padding: 0.45rem 0.65rem;
+border-left: 4px solid #b91c1c;
+background-color: #fef2f2;
+color: #7f1d1d;
+font-size: 0.875rem;
+font-weight: 600;
+border-radius: 4px;
+}
+
+input[aria-invalid="true"] {
+border-color: #b91c1c !important;
+background-color: #fff5f5;
+}
+
+.status-banner-error {
+background-color: #fef2f2;
+color: #7f1d1d;
+border-color: #b91c1c;
+}
+
+.progress-box {
+margin-top: 1.25rem;
+padding: 0.85rem;
+border: 1px solid #cbd5e1;
+border-radius: 8px;
+background-color: #f8fafc;
+}
+
+.progress-box h3 {
+margin: 0 0 0.5rem 0;
+font-size: 0.95rem;
+}
+
+.progress-meta {
+display: flex;
+justify-content: space-between;
+align-items: center;
+font-size: 0.875rem;
+margin-bottom: 0.45rem;
+}
+
+.progress-box progress {
+width: 100%;
+height: 14px;
+accent-color: #1d4ed8;
+}

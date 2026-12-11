@@ -52,14 +52,18 @@
       <aside class="panel panel-left" aria-labelledby="heading-settings">
         <h2 id="heading-settings" data-i18n="panel_settings_title">Ustawienia zadania</h2>
 
-        <form id="job-config-form">
+        <div id="form-error-summary" class="alert-error" role="alert" aria-live="assertive" hidden></div>
+
+        <form id="job-config-form" novalidate>
           <div class="form-group">
             <label for="input-file" data-i18n="label_file">Plik wideo / audio</label>
-            <input type="file" id="input-file" name="file" accept="video/*,audio/*">
+            <input type="file" id="input-file" name="file" accept=".mp4,.mov,.mkv,.webm,.wav,.mp3,video/mp4,video/quicktime,video/x-matroska,video/webm,audio/wav,audio/mpeg" aria-describedby="file-hint file-error">
+            <small id="file-hint" class="hint-text" data-i18n="file_hint_formats">Dozwolone formaty: MP4, MOV, MKV, WEBM, WAV, MP3 (maks. 2 GB).</small>
             <small id="current-file-label" class="file-tag">reportaz_01.mp4</small>
+            <div id="file-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
           </div>
 
-          <fieldset class="form-fieldset">
+          <fieldset class="form-fieldset" aria-describedby="scope-error">
             <legend data-i18n="fieldset_scope">Zakres anonimizacji</legend>
             <div class="checkbox-row">
               <input type="checkbox" id="scope-face" name="scope" value="face" checked>
@@ -73,6 +77,7 @@
               <input type="checkbox" id="scope-audio" name="scope" value="audio" checked>
               <label for="scope-audio" data-i18n="scope_audio">Audio</label>
             </div>
+            <div id="scope-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
           </fieldset>
 
           <fieldset class="form-fieldset">
@@ -89,11 +94,21 @@
 
           <div class="form-group">
             <label for="input-retention" data-i18n="label_retention">Retencja (5–30 dni)</label>
-            <input type="number" id="input-retention" name="retention_days" min="5" max="30" value="14" required>
+            <input type="number" id="input-retention" name="retention_days" min="5" max="30" value="14" required aria-describedby="retention-error">
+            <div id="retention-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
           </div>
 
           <button type="submit" id="btn-anonymize" class="btn btn-primary btn-block" data-i18n="btn_anonymize">Anonimizuj</button>
         </form>
+
+        <section id="job-progress-box" class="progress-box" aria-labelledby="heading-job-status">
+          <h3 id="heading-job-status" data-i18n="job_status_title">Status zadania</h3>
+          <div class="progress-meta">
+            <span id="job-status-text" role="status" aria-live="polite">Gotowy do weryfikacji (review)</span>
+            <strong id="job-progress-percent">100%</strong>
+          </div>
+          <progress id="job-progress-bar" max="100" value="100" aria-labelledby="heading-job-status">100%</progress>
+        </section>
       </aside>
 
       <section class="panel panel-center" aria-labelledby="heading-preview">
@@ -104,7 +119,7 @@
 
         <div id="video-viewport" class="video-viewport" role="region" aria-label="Podgląd klatki wideo z wykryciami">
           <div class="video-placeholder-grid" aria-hidden="true">
-            <span>PODGLĄD WIDEO: reportaz_01.mp4</span>
+            <span id="preview-file-caption">PODGLĄD WIDEO: reportaz_01.mp4</span>
           </div>
 
           <div id="bbox-overlay" class="bbox-overlay"></div>
@@ -119,17 +134,14 @@
           <output id="time-display" for="timeline-slider" aria-live="off">00:13.0 / 01:00.0</output>
         </div>
 
-        
         <div id="timeline-markers" class="timeline-markers" aria-label="Znaczniki czasowe wykryć"></div>
 
-        
         <div class="report-box" aria-labelledby="heading-report">
           <h3 id="heading-report" data-i18n="report_summary_title">Podsumowanie raportu pliku</h3>
           <dl id="report-stats" class="report-grid"></dl>
         </div>
       </section>
 
-      
       <aside class="panel panel-right" aria-labelledby="heading-detections">
         <h2 id="heading-detections" data-i18n="panel_detections_title">Wykryte elementy</h2>
 
@@ -148,7 +160,6 @@
       </aside>
     </main>
 
-    
     <footer class="bottom-actions">
       <div class="bottom-left">
         <button type="button" id="btn-restore" class="btn btn-warning" data-i18n="btn_restore">Odzyskaj oryginał (tylko uprawnieni)</button>
@@ -160,7 +171,6 @@
     </footer>
   </div>
 
-  
   <dialog id="restore-dialog" class="modal-dialog" aria-labelledby="modal-restore-title">
     <form id="restore-form" method="dialog">
       <h2 id="modal-restore-title" data-i18n="modal_restore_title">Autoryzacja odzyskania oryginału</h2>

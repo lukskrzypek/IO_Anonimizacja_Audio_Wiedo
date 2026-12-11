@@ -12,6 +12,7 @@
 
   "panel_settings_title": "Ustawienia zadania",
   "label_file": "Plik wideo / audio lub źródło",
+  "file_hint_formats": "Dozwolone formaty: MP4, MOV, MKV, WEBM, WAV, MP3 (maks. 2 GB).",
   "file_default_name": "reportaz_01.mp4",
   "fieldset_scope": "Zakres anonimizacji",
   "scope_face": "Twarz / Tablice (Face)",
@@ -22,6 +23,14 @@
   "voice_modify": "Modyfikacja tonu (modify)",
   "label_retention": "Okres retencji oryginału (5–30 dni)",
   "btn_anonymize": "Anonimizuj",
+
+  "job_status_title": "Status zadania",
+  "job_status_queued": "W kolejce (queued)...",
+  "job_status_running": "Przetwarzanie materiału (running)...",
+  "job_status_review": "Gotowe do weryfikacji (review)",
+  "job_status_published": "Opublikowano (published)",
+  "job_status_rejected": "Odrzucono (rejected)",
+  "job_status_error": "Błąd przetwarzania (error)",
 
   "panel_preview_title": "Podgląd materiału i oś czasu",
   "preview_frame_label": "Klatka podglądu materiału z nałożonymi maskami wykryć",
@@ -52,6 +61,7 @@
   "type_speech_pii": "Dane w mowie",
   "type_voice": "Głos",
 
+  "status_msg_job_started": "Zadanie wysłane do przetwarzania. Trwa sprawdzanie postępu...",
   "status_msg_anonymized": "Zadanie przetworzone. Załadowano wykrycia.",
   "status_msg_published": "Materiał został zatwierdzony i opublikowany.",
   "status_msg_rejected": "Materiał został odrzucony.",

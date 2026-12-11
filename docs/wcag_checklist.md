@@ -10,6 +10,11 @@
 - [x] **3.1.1 Język strony**: Ustawiono atrybut `<html lang="pl">`, a cały tekst pochodzi z pliku `src/gui/i18n_pl.json`.
 - [x] **4.1.2 Nazwa, rola, wartość**: Zastosowano semantyczne znaczniki (`<dialog>`, `<main>`, `<aside>`, `<header>`, `<footer>`) oraz role ARIA (`tablist`, `tab`, `tabpanel`, `alert`, `status`).
 
+## Kryteria spełnione w Tygodniu 2 (ekran wczytania i konfiguracji)
+- [x] **3.3.1 Identyfikacja błędu**: Błędne dane wejściowe (np. nieobsługiwany format `.avi`, plik powyżej 2 GB, pusty zakres anonimizacji, retencja spoza przedziału `5–30` dni) są wykrywane automatycznie, oznaczane atrybutem `aria-invalid="true"` i opisywane tekstowo po polsku.
+- [x] **3.3.3 Sugestie korekty błędów**: Każdy komunikat walidacji wskazuje prawidłowy zakres lub dozwolone formaty (np. lista obsługiwanych rozszerzeń `MP4, MOV, MKV, WEBM, WAV, MP3` lub przedział `5–30 dni`).
+- [x] **4.1.3 Komunikaty o stanie**: Komunikaty błędów walidacji korzystają z `role="alert"` i `aria-live="assertive"`, a zmiany statusu i paska postępu zadania (`GET /jobs/{id}`) są ogłaszane przez `role="status"` i `aria-live="polite"` bez przenoszenia fokusu użytkownika.
+
 ## Kryteria do zrobienia w kolejnych iteracjach
 - [ ] **1.2.2 Napisy (rozszerzone)**: Integracja z rzeczywistym odtwarzaczem `<video>` i obsługa ścieżek `<track kind="captions">` dla transkrypcji audio.
 - [ ] **1.4.10 Dopasowanie do ekranu (Reflow)**: Pełne testy przy powiększeniu przeglądarki do 400% (szerokość 320 px) po podpięciu prawdziwego strumienia wideo.
