@@ -1,0 +1,172 @@
+"""Ustawienia detektorów z sekcji ``vision`` w ``config/profiles.yaml``."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from core.config import (
+    DEFAULT_PROFILE,
+    ENV_PROFILE,
+    ConfigError,
+    default_profiles_path,
+    load_profile,
+)
+
+VALID_TILING = frozenset({"off", "auto", "on"})
+VALID_MASK_MODES = frozenset({"pixelate", "blur"})
+
+
+def repo_root() -> Path:
+    return default_profiles_path().resolve().parents[1]
+
+
+@dataclass(frozen=True)
+class VisionSettings:
+    """Progi i ścieżki detektorów. Urządzenie i rozdzielczość biorą się z ``ProfileConfig``."""
+
+    face_model_path: Path
+    face_score_threshold: float
+    face_nms_iou: float
+    plate_model_path: Path
+    plate_input_size: int
+    plate_score_threshold: float
+    plate_nms_iou: float
+    plate_output_decoded: bool
+    plate_tiling: str
+    plate_tile_size: int
+    plate_tile_overlap: float
+    plate_tiling_min_side: int
+    mask_mode: str
+    mask_pixel_blocks: int
+    mask_blur_sigma_ratio: float
+    mask_padding: float
+    detect_every_n_frames: int
+    hold_ms: int
+    segment_iou: float
+    video_encoder: str
+    video_crf: int
+
+    def __post_init__(self) -> None:
+        for name in ("face_score_threshold", "plate_score_threshold"):
+            if not 0.0 < getattr(self, name) <= 1.0:
+                raise ConfigError(f"{name} musi być z zakresu (0, 1].")
+        for name in ("face_nms_iou", "plate_nms_iou"):
+            if not 0.0 < getattr(self, name) <= 1.0:
+                raise ConfigError(f"{name} musi być z zakresu (0, 1].")
+        for name in ("plate_input_size", "plate_tile_size", "plate_tiling_min_side"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ConfigError(f"{name} musi być dodatnią liczbą całkowitą.")
+        if self.plate_input_size % 32 != 0:
+            raise ConfigError("plate_input_size musi być wielokrotnością 32.")
+        if not 0.0 <= self.plate_tile_overlap < 1.0:
+            raise ConfigError("plate_tile_overlap musi być z zakresu [0, 1).")
+        if self.plate_tiling not in VALID_TILING:
+            raise ConfigError("plate_tiling musi być off, auto albo on.")
+        if self.mask_mode not in VALID_MASK_MODES:
+            raise ConfigError("mask_mode musi być pixelate albo blur.")
+        for name in ("mask_pixel_blocks", "detect_every_n_frames"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ConfigError(f"{name} musi być dodatnią liczbą całkowitą.")
+        if self.mask_pixel_blocks > 12:
+            raise ConfigError(
+                "mask_pixel_blocks nie może przekraczać 12 (maska musi być nieodwracalna)."
+            )
+        if self.mask_blur_sigma_ratio < 0.25 or not 0.0 <= self.mask_padding <= 1.0:
+            raise ConfigError("mask_blur_sigma_ratio >= 0,25, a mask_padding z zakresu [0, 1].")
+        if isinstance(self.hold_ms, bool) or not isinstance(self.hold_ms, int) or self.hold_ms < 0:
+            raise ConfigError("hold_ms musi być liczbą całkowitą >= 0.")
+        if not 0.0 < self.segment_iou <= 1.0:
+            raise ConfigError("segment_iou musi być z zakresu (0, 1].")
+        if not self.video_encoder.strip() or not 0 <= self.video_crf <= 51:
+            raise ConfigError("video_encoder niepusty, video_crf z zakresu 0-51.")
+
+
+_DEFAULTS: dict[str, Any] = {
+    "face_model_path": "models/face_detection_yunet_2023mar.onnx",
+    "face_score_threshold": 0.6,
+    "face_nms_iou": 0.3,
+    "plate_model_path": "models/plates_yolox_s.onnx",
+    "plate_input_size": 640,
+    "plate_score_threshold": 0.4,
+    "plate_nms_iou": 0.45,
+    "plate_output_decoded": False,
+    "plate_tiling": "auto",
+    "plate_tile_size": 960,
+    "plate_tile_overlap": 0.2,
+    "plate_tiling_min_side": 2400,
+    "mask_mode": "pixelate",
+    "mask_pixel_blocks": 6,
+    "mask_blur_sigma_ratio": 0.5,
+    "mask_padding": 0.15,
+    "detect_every_n_frames": 1,
+    "hold_ms": 300,
+    "segment_iou": 0.3,
+    "video_encoder": "libx264",
+    "video_crf": 18,
+}
+
+
+def load_vision_settings(name: str | None = None, path: Path | None = None) -> VisionSettings:
+    """Wczytuje sekcję ``vision`` wybranego profilu. Brak sekcji oznacza wartości domyślne."""
+    load_profile(name, path)  # sprawdza plik i nazwę profilu, rzuca ConfigError
+    profile_name = name if name is not None else os.environ.get(ENV_PROFILE, DEFAULT_PROFILE)
+    profiles_path = default_profiles_path() if path is None else Path(path)
+    raw = yaml.safe_load(profiles_path.read_text(encoding="utf-8"))
+    section = raw[profile_name].get("vision")
+    if section is None:
+        section = {}
+    if not isinstance(section, dict):
+        raise ConfigError("Sekcja vision musi być mapą.")
+    return settings_from_dict(section)
+
+
+def settings_from_dict(section: dict[str, Any]) -> VisionSettings:
+    unknown = set(section) - set(_DEFAULTS)
+    if unknown:
+        raise ConfigError(f"Nieznane pola vision: {', '.join(sorted(unknown))}.")
+    merged = {**_DEFAULTS, **section}
+    root = repo_root()
+    face_path = Path(merged["face_model_path"])
+    plate_path = Path(merged["plate_model_path"])
+    try:
+        return VisionSettings(
+            face_model_path=face_path if face_path.is_absolute() else root / face_path,
+            face_score_threshold=float(merged["face_score_threshold"]),
+            face_nms_iou=float(merged["face_nms_iou"]),
+            plate_model_path=plate_path if plate_path.is_absolute() else root / plate_path,
+            plate_input_size=merged["plate_input_size"],
+            plate_score_threshold=float(merged["plate_score_threshold"]),
+            plate_nms_iou=float(merged["plate_nms_iou"]),
+            plate_output_decoded=bool(merged["plate_output_decoded"]),
+            plate_tiling=_tiling_mode(merged["plate_tiling"]),
+            plate_tile_size=merged["plate_tile_size"],
+            plate_tile_overlap=float(merged["plate_tile_overlap"]),
+            plate_tiling_min_side=merged["plate_tiling_min_side"],
+            mask_mode=str(merged["mask_mode"]),
+            mask_pixel_blocks=merged["mask_pixel_blocks"],
+            mask_blur_sigma_ratio=float(merged["mask_blur_sigma_ratio"]),
+            mask_padding=float(merged["mask_padding"]),
+            detect_every_n_frames=merged["detect_every_n_frames"],
+            hold_ms=merged["hold_ms"],
+            segment_iou=float(merged["segment_iou"]),
+            video_encoder=str(merged["video_encoder"]),
+            video_crf=int(merged["video_crf"]),
+        )
+    except (TypeError, ValueError) as exc:
+        raise ConfigError("Sekcja vision ma niepoprawne pola.") from exc
+
+
+def _tiling_mode(value: Any) -> str:
+    # YAML czyta goły off/on jako False/True
+    if value is False:
+        return "off"
+    if value is True:
+        return "on"
+    return str(value)

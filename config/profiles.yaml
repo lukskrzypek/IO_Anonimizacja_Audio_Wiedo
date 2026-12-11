@@ -8,6 +8,11 @@ dev:
   samples_dir: data/samples
   output_dir: data/output
   mappings_dir: data/mappings
+  vision:
+    face_score_threshold: 0.6
+    plate_score_threshold: 0.4
+    plate_tiling: "off"
+    video_encoder: libx264
 
 gpu:
   device: cuda
@@ -19,3 +24,9 @@ gpu:
   samples_dir: data/samples
   output_dir: data/output
   mappings_dir: data/mappings
+  vision:
+    face_score_threshold: 0.6
+    plate_score_threshold: 0.4
+    plate_tiling: auto
+    plate_tile_size: 960
+    video_encoder: h264_nvenc

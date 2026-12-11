@@ -16,3 +16,133 @@
   pod detektory z tygodnia 2. Samych modeli jeszcze nie wybrano i skrypt ich nie pobiera.
 - Licencja pakietu: MIT. Wariant CPU zostaje poza obowiązkowymi zależnościami, żeby laptop
   bez CUDA nie ściągał stosu GPU przy `pip install -e ".[dev]"`.
+
+## 2026-12-11 · A2.1 Wybór modeli detekcji twarzy i tablic (propozycja, nic nie pobrano)
+
+Wartości FPS to **szacunki z dokumentacji i doświadczeń publicznych, niezmierzone u nas**
+(wejście ~640 px dłuższy bok; 1 wątek CPU laptopa / RTX 3060 Ti przez ONNX Runtime CUDA).
+Licencję wag i zbioru treningowego trzeba potwierdzić przy pobraniu (licencja kodu to nie zawsze licencja wag).
+
+### Twarze
+| Model | Licencja | Rozmiar ONNX | FPS CPU / 3060 Ti (szac.) | Skąd | Uwagi |
+|---|---|---|---|---|---|
+| **YuNet** (OpenCV Zoo) | MIT | ~0,2 MB | 40–100 / >300 | github.com/opencv/opencv_zoo (models/face_detection_yunet) | **rekomendowany**; lekki, dobry na twarze średnie i duże, słabszy na bardzo małych/profilowych |
+| UltraFace (Linzaer) | MIT | 1–2 MB | 50–100 / >300 | github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB | słabszy od YuNet, zapas |
+| RetinaFace (biubug6, MobileNet0.25/ResNet50) | MIT (kod), wagi do sprawdzenia | 2 / 100 MB | 15–30 / 150 (ResNet: 5 / 60) | github.com/biubug6/Pytorch_Retinaface | wariant „gpu" dla małych twarzy |
+| SCRFD (InsightFace) | kod MIT, **wagi tylko do badań (non-commercial)** | 3–17 MB | 20–60 / 200+ | github.com/deepinsight/insightface | **odrzucony** przez licencję wag |
+| YOLOv8-face / YOLOv5-face (Ultralytics) | AGPL-3.0 | 6–50 MB | 10–25 / 150+ | różne forki | **odrzucony** (AGPL, produkt komercyjny) |
+| MediaPipe BlazeFace | Apache-2.0 | ~0,2 MB (tflite) | 60+ / n.d. | google-ai-edge/mediapipe | tflite, nie ONNX; krótki zasięg, zapas |
+
+### Tablice rejestracyjne
+| Model | Licencja | Rozmiar ONNX | FPS CPU / 3060 Ti (szac.) | Skąd | Uwagi |
+|---|---|---|---|---|---|
+| **open-image-models** (yolo-v9-t/s-license-plate, 384–608 px) | MIT (pakiet); **wagi i zbiór do potwierdzenia** | ~8–25 MB | 15–40 / 200+ | pip `open-image-models`, github.com/ankandrew/open-image-models | **rekomendowany do pierwszych prób** (gotowy ONNX) |
+| YOLOX-s/tiny, dotrenowany u nas | Apache-2.0 | 20 / 40 MB | 8–25 / 150+ | github.com/Megvii-BaseDetection/YOLOX | **plan B**: gdy wagi powyżej nie spełnią 95%; wymaga zbioru z licencją pozwalającą na komercję |
+| RT-DETR / D-FINE (np. wersje Apache) | Apache-2.0 | 80+ MB | 2–5 / 60–100 | repozytoria PaddleDetection / D-FINE | zapas dla profilu `gpu`, ciężki |
+| YOLOv8/v11 license-plate (Ultralytics, HF) | AGPL-3.0 | 6–50 MB | 10–25 / 150+ | huggingface.co (różne) | **odrzucony** (AGPL) |
+| YOLO-NAS | wagi na licencji niekomercyjnej | --- | --- | Deci/Super-Gradients | **odrzucony** |
+
+### Rekomendacja
+- Twarze: **YuNet** (domyślnie `dev` i `gpu`), RetinaFace-ResNet50 jako opcja `gpu` dla małych twarzy, jeśli YuNet nie osiągnie 97%.
+- Tablice: **open-image-models (yolo-v9)** po weryfikacji licencji wag; plan B YOLOX dotrenowany.
+- Sekwencyjne ładowanie modeli (8 GB VRAM); detekcja na obrazie skalowanym do ~1080p, maska na pełnej rozdzielczości.
+- Providery ORT: `CUDAExecutionProvider` z fallbackiem `CPUExecutionProvider`, wybór z konfiguracji.
+
+### Jak sprawdzić skuteczność na naszym zbiorze
+1. Etykiety w `data/samples` (twarze, tablice) w formacie z `scripts/eval_detections.py` (IoU).
+2. Dla każdego modelu: recall i precyzja przy IoU ≥ 0,5 i kilku progach pewności; osobno małe/duże obiekty, noc, ruch.
+3. Cel: twarze recall ≥ 97%, tablice ≥ 95%; do tego FPS i VRAM w logu `perf` (profile `dev` i `gpu`).
+4. Wyniki wpisać do `STATUS.md`, sekcja Pomiary.
+
+## 2026-12-11 · A2.2 Decyzja: YuNet zatwierdzony; tablice: kolejność kandydatów (nic nie pobrano)
+
+### Twarze: YuNet (zatwierdzony)
+- Kod i wagi w OpenCV Zoo: MIT.
+- **Uwaga licencyjna:** YuNet był trenowany na zbiorze WIDER FACE, który ma licencję **CC-BY-NC-ND-4.0**
+  (niekomercyjna, bez utworów zależnych). Licencja MIT dotyczy samych wag, ale status prawny wag
+  wytrenowanych na danych niekomercyjnych jest niejasny. Ryzyko akceptujemy decyzją zespołu;
+  przed dostarczeniem klientowi warto je zgłosić klientowi/prawnikowi. Mitygacja: dotrenowanie na własnym lub
+  komercyjnie licencjonowanym zbiorze twarzy, jeśli klient tego zażąda.
+
+### Tablice: odrzucone
+- YOLOv9 WongKinYiu (GPL-3.0) i Ultralytics YOLO (AGPL-3.0): nie do dostarczenia klientowi.
+- Wynika z tego, że gotowy `open-image-models` (yolo-v9) **wypada z listy**, dopóki nie sprawdzimy,
+  czy ma jakiekolwiek inne pochodzenie niż GPL/AGPL. Domyślnie traktujemy go jako odrzucony.
+
+### Kandydaci w kolejności (informacje z wiedzy ogólnej, **do weryfikacji na stronie repozytorium i w plikach wag**)
+| # | Kandydat | Licencja kodu | Licencja wag | Gotowe wagi tablic? | Dotrenowanie |
+|---|---|---|---|---|---|
+| 1 | **MultimediaTechLab/YOLO** (YOLO-MIT, architektura klasy YOLOv9) | MIT | wagi COCO deklarowane jako MIT; do potwierdzenia w release i pliku LICENSE (repo reimplementuje architekturę, którą oryginalnie wydano na GPL, więc potwierdzić relicencję) | brak znanych | tak, od wag COCO; GPU 3060 Ti: ok. 4–10 h na 5–10 tys. obrazów (szac.) + ok. 1–2 dni na zebranie i konwersję danych + 1 dzień na eksport do ONNX i test |
+| 2a | **RF-DETR** (Roboflow), warianty Nano/Small/Medium/Base/Large | Apache-2.0 | Apache-2.0 dla tych wariantów; **XL/2XL pod licencją Roboflow PML (nie używać)**; backbone DINOv2 Apache-2.0 | brak znanych (wagi COCO) | tak; transformer, mniej FPS na CPU; ok. 3–8 h na 3060 Ti dla Small/Base (szac.) |
+| 2b | **YOLOX** (Megvii) tiny/s | Apache-2.0 | Apache-2.0 (wagi COCO) | brak | tak; ok. 3–6 h (szac.); eksport ONNX wspierany, najlżejszy na CPU |
+| 2c | **PP-YOLOE** (PaddleDetection) | Apache-2.0 | Apache-2.0 | brak oficjalnych | tak; wymaga Paddle i konwersji `paddle2onnx`, cięższy łańcuch narzędzi |
+
+Szacunki czasu zakładają: ok. 5–10 tys. obrazów z tablicami, rozdzielczość treningu 640, 50–100 epok.
+Nie mierzyliśmy tego u nas.
+
+### Dane do dotrenowania tablic (licencja zbioru)
+| Zbiór | Licencja | Uwagi |
+|---|---|---|
+| Open Images V7 (klasa „Vehicle registration plate") | adnotacje CC-BY-4.0, obrazy głównie CC-BY-2.0 (zależnie od zdjęcia) | największa pewność komercyjna; tablice różnych krajów, ale mało obrazów 4K |
+| CCPD | MIT (wg repozytorium; sprawdzić) | tylko chińskie tablice, mała przydatność dla PL/EN |
+| Zbiory z Roboflow Universe | różne (często CC-BY-4.0, bywa niekomercyjna) | licencja każdego zbioru osobno, dodatkowo ryzyko zbiorów pochodnych z AGPL/GPL modeli |
+| UFPR-ALPR, AOLP, inne akademickie | tylko badania | **odrzucone** |
+| Własne zdjęcia/klatki z materiałów klienta, adnotowane (CVAT/Label Studio) | nasza | ok. 500–1000 obrazów, 1–2 dni pracy; najlepsza zgodność z docelowym materiałem |
+
+### Rekomendacja robocza (do zatwierdzenia)
+1. Zacząć od **YOLOX-s** lub **YOLO-MIT** z wagami COCO, dotrenować na Open Images (tablice) + własne ok. 500 klatek.
+   Jeśli recall < 95% na naszym zbiorze, spróbować RF-DETR Small/Base.
+2. Przed jakimkolwiek pobraniem: potwierdzić licencje (LICENSE repozytorium, plik wag, karta zbioru) i wpisać je tutaj.
+
+## 2026-12-11 · A2.2 Decyzja: tablice = YOLOX-s; rezerwa RF-DETR; trzecia opcja YOLO-MIT
+
+- Start: **YOLOX-s** (Apache-2.0). Rezerwa: **RF-DETR Small/Base** (Nano–Large, bez XL/2XL), gdy recall tablic
+  na naszym zbiorze testowym < 95%. Trzecia opcja: YOLO-MIT (MultimediaTechLab/YOLO).
+- Twarze: YuNet zatwierdzony. [PROBLEM] z licencją wag (WIDER FACE) zostaje otwarty do końca projektu.
+- Przejście na RF-DETR: po dotrenowaniu YOLOX-s, pomiar `scripts/eval_detections.py` na zbiorze testowym (IoU 0,5):
+  recall tablic < 0,95 przy precision ≥ 0,80 po strojeniu progu pewności → trenujemy RF-DETR Small, potem Base.
+
+### Zasada: zbiór treningowy rozłączny ze testowym
+- Do treningu tylko: Open Images V7 (klasa „Vehicle registration plate") oraz materiały, do których zespół ma prawo.
+- **Nagrań klienta i zbioru testowego (`docs/zbior_testowy.md`, `data/samples/`) NIE używamy do treningu**
+  (ani do strojenia progów na etapie treningu; progi stroimy na osobnym podzbiorze walidacyjnym Open Images).
+- Skrypt `scripts/prepare_plates_dataset.py` nie czyta `data/samples/` i odrzuca takie ścieżki wyjściowe.
+
+### Weryfikacja licencji (sprawdzone 2026-12-11 przez pobranie plików/stron; „potwierdzone" = widziane w źródle)
+| Pozycja | Dosłowna nazwa licencji | Wersja / commit | Źródło | Stan |
+|---|---|---|---|---|
+| YOLOX, kod | `Apache License, Version 2.0` (plik LICENSE, GitHub SPDX: Apache-2.0; „Copyright (c) 2021-2022 Megvii Inc.") | commit `6ddff4824372906469a7fae2dc3206c7aa4bbaee` (main, 2025-06-08); ostatni release `0.3.0` (2022-04-22) | github.com/Megvii-BaseDetection/YOLOX/blob/main/LICENSE | **potwierdzone** |
+| YOLOX-s, wagi COCO (`yolox_s.pth` 72 089 125 B, `yolox_s.onnx` 35 858 002 B) | **brak osobnej licencji wag**: README i release `0.1.1rc0` nie podają jej; wagi publikowane w repo na Apache-2.0 przez domniemanie | release `0.1.1rc0` | github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0 | **niepotwierdzone** (do wyjaśnienia z Megvii/prawnikiem; ryzyko dziedziczenia z COCO) |
+| Dane przedtreningowe wag YOLOX-s: COCO | adnotacje CC BY 4.0; obrazy: warunki Flickr (różne) | --- | cocodataset.org/#termsofuse | **niepotwierdzone** (nie otwierano karty COCO) |
+| Open Images V7, adnotacje | `CC BY 4.0` („The annotations are licensed by Google LLC under CC BY 4.0 license") | V7 | storage.googleapis.com/openimages/web/factsfigures_v7.html | **potwierdzone** |
+| Open Images V7, obrazy | „listed as having a CC BY 2.0 license", z zastrzeżeniem Google: „we make no representations or warranties regarding the license status of each image and you should verify the license for each image yourself"; licencja jest w kolumnie `License` pliku z metadanymi obrazów | V7 | j.w. oraz download_v7.html | **potwierdzone** (strona), ale licencję każdego obrazu trzeba filtrować w skrypcie (wymagana atrybucja CC BY) |
+| Open Images V7, klasa | `Vehicle registration plate`, MID `/m/01jfm_` (lista boxable) | V7 | oidv7-class-descriptions-boxable.csv | **potwierdzone** |
+| YuNet w OpenCV Zoo, `face_detection_yunet_2023mar.onnx` | `MIT License` („Copyright (c) 2020 Shiqi Yu"), plik `models/face_detection_yunet/LICENSE`; repo Zoo: Apache-2.0 | opencv_zoo commit `48b10fa505aeb51fbd127fc60a5c660040e823b7`; SHA-256 pliku `8F2383E4DD3CFBB4553EA8718107FC0423210DC964F9F4280604804ED2552FA4`, 232 589 B | github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet | **potwierdzone** |
+| YuNet, repo treningowe libfacedetection.train | `BSD-3-Clause` (GitHub SPDX) | commit `dca340aa082c71081a68d17db8e58b33a58a914b` | github.com/ShiqiYu/libfacedetection.train | **potwierdzone**; **niezgodność**: Zoo mówi MIT, repo treningowe BSD-3-Clause (obie liberalne; w dokumentacji klienta podać obie) |
+| YuNet, zbiór treningowy WIDER FACE | `CC-BY-NC-ND-4.0` (wg decyzji właściciela projektu) | --- | --- | **niepotwierdzone** przeze mnie (README repo treningowego potwierdza tylko użycie WIDER Face do treningu, nie licencję) |
+| RF-DETR (kod i wagi Nano–Large), YOLO-MIT | Apache-2.0 / MIT | --- | --- | **niepotwierdzone** (z pamięci, nie otwierano repozytoriów) |
+| Poprzedni wpis (A2.1 i A2.2 wcześniej) o Open Images „CC-BY-2.0 głównie" | --- | --- | --- | **zastąpiony** wierszami powyżej |
+
+Z powyższego: licencja kodu YOLOX jest czysta (Apache-2.0), natomiast **status licencyjny gotowych wag COCO jest niepotwierdzony**.
+Wagi, które dostarczymy klientowi, będą naszym dotrenowaniem; startowe wagi COCO to element ryzyka (patrz STATUS.md).
+Obrazy Open Images wymagają atrybucji CC BY (plik `ATTRIBUTION` z autorami i adresami generowany przez skrypt przygotowania danych).
+
+### Zależność: opencv-python-headless
+- Potrzebna do skalowania klatek i (później) dekodowania. Licencja OpenCV 4.5+: Apache-2.0; paczka wheel zawiera
+  build FFmpeg na LGPL. **Niepotwierdzone** (nie czytano LICENSE z paczki). Dodana jako extra `vision` w `pyproject.toml`.
+
+## 2026-12-11 · A2.3 Maskowanie obrazu i wpięcie `process_video`
+
+- **Tryby maski:** domyślnie `pixelate` (≤ 6 bloków wzdłuż krótszego boku obszaru), alternatywnie `blur`
+  (Gauss, sigma = 0,5 × krótszy bok). Pikselizacja usuwa informację, a nie tylko ją zaciera; gaussian jest
+  teoretycznie odwracalny przy małej sigmie, więc konfiguracja odrzuca `mask_pixel_blocks` > 12 i
+  `mask_blur_sigma_ratio` < 0,25. Obszar powiększany o `mask_padding` (0,15) z każdej strony.
+- **Zakres `face`:** w `process_video` obejmuje twarze **i tablice** (jedno z trzech pól zakresu w kontrakcie:
+  face/txt/audio). Do potwierdzenia z zespołem; `txt` jeszcze nie ma implementacji (OCR w tyg. 3).
+- **Odcinki zamiast detekcji z każdej klatki:** `SegmentBuilder` scala wykrycia (IoU ≥ `segment_iou`, wzrost ramki ≤ 2×)
+  w jedną `Detection` z sumą ramek; `hold_ms` (300) przedłuża maskę po chwilowej utracie detekcji.
+  To prowizorka do czasu śledzenia z tyg. 5; skutek: maska bywa większa od obiektu, nie mniejsza.
+- **Kodowanie:** klatki idą potokiem (`rawvideo`) do ffmpeg: `libx264` (dev) albo `h264_nvenc` (gpu, z fallbackiem
+  na libx264, jeśli koder niedostępny). Dźwięk dokłada pipeline (`mux`). Wejście H.265 jest przekodowane do H.264.
+- **Wpięcie:** `vision.register()` podmienia atrapę w rejestrze `core`; `core` nie importuje `vision`.
+  Kto woła `register()` przy starcie aplikacji (API), jeszcze nie ustalono.
