@@ -146,3 +146,35 @@ Obrazy Open Images wymagają atrybucji CC BY (plik `ATTRIBUTION` z autorami i ad
   na libx264, jeśli koder niedostępny). Dźwięk dokłada pipeline (`mux`). Wejście H.265 jest przekodowane do H.264.
 - **Wpięcie:** `vision.register()` podmienia atrapę w rejestrze `core`; `core` nie importuje `vision`.
   Kto woła `register()` przy starcie aplikacji (API), jeszcze nie ustalono.
+
+
+## 2026-12-12 · Zależności bazowe i API (kontrakt v0.3)
+
+Licencje odczytane z metadanych pakietów zainstalowanych w czystym venv (Python 3.13); „potwierdzone” = pole `License-Expression`/`License`/Classifier w metadanych.
+Metadane pakietu nie mówią nic o licencjach zależności tranzytywnych ani modeli.
+
+| Pakiet (wersja) | Rola | Licencja z metadanych | Status |
+|---|---|---|---|
+| `cryptography` 51.0.1 | AES-256-GCM, scrypt/HKDF w `security` | Apache-2.0 OR BSD-3-Clause | potwierdzone |
+| `pyotp` 2.12.5 | kody TOTP (2FA) | MIT | potwierdzone |
+| `fastapi` 0.168.0 | API | MIT | potwierdzone |
+| `pydantic` 2.14.4 | schematy API | MIT | potwierdzone |
+| `uvicorn` 0.56.0 | serwer ASGI | BSD-3-Clause | potwierdzone |
+| `python-multipart` 0.0.34 | upload plików (formularz multipart) | Apache-2.0 | potwierdzone |
+| `httpx` 0.29.0 (extra `dev`) | `TestClient` FastAPI w testach | BSD-3-Clause | potwierdzone |
+
+Wybór: `cryptography` (a nie `pycryptodome`) bo to standardowa biblioteka z AES-GCM i scrypt, aktywnie utrzymywana; `pyotp` to minimalna implementacja RFC 6238.
+FastAPI + Pydantic + Uvicorn to stos z CONTRACTS.md (sekcja 6); `python-multipart` jest wymagany przez FastAPI do `Form`/`UploadFile`.
+
+## 2026-12-12 · faster-whisper + CTranslate2 (ASR)
+
+| Pakiet (wersja) | Licencja z metadanych | Status |
+|---|---|---|
+| `faster-whisper` 1.2.1 | MIT | potwierdzone |
+| `ctranslate2` 4.9.2 | MIT | potwierdzone |
+| `av` 19.0.2 (tymczasowo, extra `audio`) | BSD-3-Clause (binding); koło Windows zawiera `libx264`/`libx265` (GPL), patrz STATUS [PROBLEM] | potwierdzone dla bindingu, **niepotwierdzone** dla dołączonych bibliotek |
+| `onnxruntime` 1.32.0 (extra `cpu`) | MIT | potwierdzone |
+
+- Wagi modeli Whisper (konwersje CTranslate2 pobierane z Hugging Face) mają własną licencję, nieobjętą metadanymi pakietu: **niepotwierdzone** (do sprawdzenia przy pobraniu, zob. `scripts/download_models.py`).
+- `faster-whisper` 1.2.1 wymaga CPU `onnxruntime` (potwierdzone: pip doinstalował go w czystym venv). Extras `cpu` i `gpu` wykluczają się; procedura dla GPU w `README.md` (niesprawdzone na GPU).
+- `av` jest tymczasowy: usunie go prompt P4 (dekodowanie przez FFmpeg).

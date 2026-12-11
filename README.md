@@ -1,55 +1,142 @@
-# Moduł `audio`
+# System anonimizacji audio-wideo
 
-ASR (faster-whisper, PL/EN, czasy słów) -> wykrywanie danych osobowych (imię i nazwisko, telefon,
-e-mail, PESEL, adres) -> wyciszanie z miękkimi krawędziami. Działa offline.
+Pipeline w Pythonie, który z plików (MP4/MOV, MP3) i strumienia RTSP usuwa twarze, tablice rejestracyjne,
+tekst w kadrze, wypowiadane dane osobowe i głos. Pseudonimizacja jest odwracalna (zaszyfrowane lokalnie
+fragmenty oryginału), a wynik przechodzi przegląd redaktora przed publikacją. Interfejs użytkownika jest po polsku.
 
-```python
-from audio import process_audio, extract_original_segments, apply_detections
-dets = process_audio("in.wav", "out.wav", config)            # kontrakt §3
-orig = extract_original_segments("in.wav", dets)             # det_id -> WAV PCM16 z oryginałem
-apply_detections("in.wav", "out.wav", dets_po_korekcie)      # ponowne wyciszenie po review
+Stan prac i znane problemy: `STATUS.md`. Kontrakty między modułami: `CONTRACTS.md`.
+
+> Komendy w tym pliku oznaczone „niesprawdzone” nie były uruchamiane w tym repozytorium.
+
+## Wymagania
+
+- Python 3.11 lub nowszy (sprawdzone na 3.13), `pip`.
+- FFmpeg i ffprobe na `PATH` (`ffmpeg -version`). Pakiet nie wchodzi do zależności pip.
+- Laptop: dowolny procesor, bez GPU (profil `dev`).
+- Maszyna z GPU (profil `gpu`): karta NVIDIA (docelowo RTX 3060 Ti, 8 GB VRAM) ze sterownikiem CUDA
+  zgodnym z zainstalowanym `onnxruntime-gpu` (niesprawdzone na GPU).
+
+## Instalacja
+
+Zawsze w osobnym środowisku wirtualnym (PowerShell):
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 ```
 
-## Konfiguracja (`AudioSettings` lub zmienne `ANON_AUDIO_*`)
-`PROFILE` (dev: base/CPU/int8, gpu: small/CUDA/fp16), `MODEL` (tiny|base|small|medium albo ścieżka),
-`DEVICE`, `COMPUTE_TYPE`, `MODEL_DIR`, `MARGIN_MS` (150), `FADE_MS` (20). CUDA zawsze z fallbackiem
-na CPU (brak sterownika, brak VRAM). Modele pobierz raz: `python scripts/download_models.py base small`.
+Extras (`pyproject.toml`):
 
-## Założenia
-- `Detection.start_ms/end_ms` to zakres faktycznie wyciszony (słowa + margines), id `det_a0001`
-  (prefiks `a`, by nie kolidowało z id z wideo przy `save_mapping`), `type="speech_pii"`.
-- Format wyjścia = format wejścia (WAV zawsze PCM16). Bez wykryć plik jest kopiowany bajt w bajt.
-- `voice_mode="modify"` nie jest tu obsługiwane (tylko wyciszenie PII), ostrzeżenie w logu.
-- Transkrypcja nie jest logowana ani zapisywana; log zawiera tylko czasy i liczby.
-- Ograniczenia detektora: komentarz na początku `pii.py`.
+| Extra | Zawartość |
+|---|---|
+| `vision` | `opencv-python-headless` (detekcja i maskowanie obrazu) |
+| `audio` | `faster-whisper`, `ctranslate2`, `av` (`av` tymczasowo, do usunięcia) |
+| `cpu` | `onnxruntime` |
+| `gpu` | `onnxruntime-gpu` (wyklucza się z `cpu`; nie instaluj obu) |
+| `dev` | `pytest`, `ruff`, `mypy`, `httpx`, `types-PyYAML` |
 
-## Narzędzia
-`scripts/eval_wer.py REF HYP`, `scripts/bench_audio.py plik.wav` (czasy i RTF),
-testy: `python -m pytest tests/audio -q` (z prawdziwym ASR: `tests/audio/test_asr_integration.py`).
+Laptop (CPU):
 
-# Modu� `vision` (detekcja twarzy i tablic, A2.2 cz�� 1)
+```powershell
+pip install -e ".[dev,vision,audio,cpu]"
+```
 
-`src/vision/detectors.py`: interfejs `Detector` (`detect(frame_bgr, t_ms) -> list[Detection]`, ramka 0�1),
-`YuNetFaceDetector` (YuNet, ONNX) i `YoloxPlateDetector` (YOLOX-s, ONNX; **atrapa** zwracaj�ca `[]` z ostrze�eniem
-`ATRAPA`, dop�ki nie ma `models/plates_yolox_s.onnx`). Fabryka: `build_detectors()` (profil z `APP_PROFILE`).
-Progi i �cie�ki: sekcja `vision` w `config/profiles.yaml`.
+Maszyna z RTX (GPU):
 
-Instalacja: `pip install -e ".[dev,vision]"`. Wagi YuNet (232 589 B, SHA-256 w `docs/decyzje.md`) pobierz z OpenCV Zoo
-do `models/face_detection_yunet_2023mar.onnx`.
-Sprawdzone: `python -m pytest tests/vision -q`.
-**Niesprawdzone:** `scripts/run_detectors.py` na prawdziwym nagraniu, `scripts/prepare_plates_dataset.py`
-i `scripts/train_plates.py` (napisane, nieuruchamiane; to etap z GPU).
+```powershell
+pip install -e ".[dev,vision,audio,gpu]"
+```
 
-## Maskowanie (A2.3)
+**Uwaga (niesprawdzone na GPU).** `faster-whisper` deklaruje zależność od CPU-owego `onnxruntime`, więc `pip` może
+zainstalować go obok `onnxruntime-gpu`. Oba pakiety zapisują ten sam katalog `onnxruntime/` i wzajemnie się psują.
+Procedura naprawcza po instalacji z extra `gpu`:
 
-`src/vision/masking.py` (`apply_masks`, tryby `pixelate`/`blur`), `src/vision/video.py` (`process_video`, `detect_video`,
-`mask_video`, `register()`). Użycie w pipeline: `from vision import video; video.register()`, potem `run_pipeline(...)`
-(zakres `face` = twarze i tablice). Ustawienia: sekcja `vision` w `config/profiles.yaml` (`mask_*`, `hold_ms`,
-`detect_every_n_frames`, `video_encoder`). Wymaga ffmpeg na PATH. Sprawdzone: `python -m pytest tests/vision -q`
-(z ffmpeg na PATH).
+```powershell
+pip uninstall -y onnxruntime
+pip install --force-reinstall --no-deps onnxruntime-gpu
+python -c "import onnxruntime as o; print(o.get_available_providers())"   # oczekiwane: CUDAExecutionProvider
+```
 
-## Benchmark GPU/CPU (A2.4)
+Modele pobierz raz (potrzebny internet): `python scripts/download_models.py base small` (ASR);
+wagi YuNet opisuje `src/vision/README.md`.
 
-`python scripts/bench_gpu.py --samples 720p --profile dev` (CPU, sprawdzone). Na karcie: `pip install nvidia-ml-py faster-whisper`,
-potem `python scripts/bench_gpu.py --profile gpu --samples 1080p 4k` (**niesprawdzone**, brak GPU). Wynik: `reports/bench_gpu.json`
-i tabela do „Pomiary" w `STATUS.md`. Bez CUDA/pynvml skrypt wykonuje tylko pomiary CPU.
+## Profile `dev` i `gpu`
+
+Profil wybiera zmienna `APP_PROFILE` (domyślnie `dev`), definicje są w `config/profiles.yaml`.
+
+| Profil | Urządzenie | Modele | Próbki |
+|---|---|---|---|
+| `dev` | CPU | małe (Whisper tiny/base, lekki detektor) | do 30 s, 720p |
+| `gpu` | CUDA / ONNX Runtime | większe | pełne rozdzielczości |
+
+```powershell
+$env:APP_PROFILE = "dev"     # albo "gpu"
+```
+
+Kod nie zakłada GPU; urządzenie czyta z konfiguracji i przy braku CUDA wraca na CPU.
+
+## Zmienne środowiskowe
+
+Wzór: `.env.example` (plik `.env` nie jest wczytywany automatycznie; ustaw zmienne w sesji PowerShell).
+
+| Zmienna | Znaczenie |
+|---|---|
+| `APP_PROFILE` | `dev` albo `gpu` |
+| `ANON_SECURITY_DIR` | katalog lokalnego magazynu (zaszyfrowane mapowania, konta, log audytowy); w `.gitignore` |
+| `ANON_MASTER_PASSPHRASE` | hasło główne, z którego wyprowadzany jest klucz AES-256-GCM (nigdy do repo) |
+| `ANON_AUDIO_*` | ustawienia ASR, patrz `src/audio/README.md` |
+
+## Uruchomienie
+
+Konta zakłada się tylko lokalnie skryptem (API nie ma endpointu tworzenia kont):
+
+```powershell
+python scripts/create_user.py --login redaktor1 --role editor
+```
+
+Serwer API z atrapą GUI (niesprawdzone w tej konfiguracji):
+
+```powershell
+uvicorn api.main:app --app-dir src --reload
+```
+
+Interfejs: `http://127.0.0.1:8000/static/index.html`. Inne skrypty: `scripts/make_samples.py` (próbki),
+`scripts/run_detectors.py`, `scripts/bench_gpu.py`, `scripts/bench_audio.py`, `scripts/eval_wer.py`.
+
+## Testy i jakość
+
+```powershell
+pytest
+ruff check .
+mypy src
+```
+
+Testy z prawdziwym ASR wymagają zmiennych `ANON_AUDIO_TEST_PL` i `ANON_AUDIO_TEST_EN` (inaczej są pomijane).
+
+## Struktura repozytorium
+
+```
+src/
+  core/      pipeline, walidacja, konfiguracja, typy wspólne
+  vision/    detekcja twarzy/tablic/tekstu, maskowanie (src/vision/README.md)
+  stream/    RTSP wejście/wyjście
+  audio/     ASR, dane osobowe, wyciszanie (src/audio/README.md)
+  security/  AES-256-GCM, magazyn, 2FA, log audytowy (src/security/README.md)
+  api/, gui/ FastAPI i strony po polsku
+config/      profiles.yaml
+scripts/     narzędzia (próbki, benchmarki, konta)
+tests/       testy jednostkowe
+data/samples/ próbki testowe
+docs/        decyzje.md, wcag_checklist.md, zbior_testowy.md
+```
+
+## Rozwiązywanie problemów
+
+- `pytest` zgłasza `No module named 'cryptography'`, `av` lub `faster_whisper`: zainstaluj extras
+  (`pip install -e ".[dev,vision,audio,cpu]"`) w aktywnym venv (`python -c "import sys; print(sys.prefix)"`).
+- `ffmpeg` / `ffprobe` nie znaleziony: dodaj katalog FFmpeg do `PATH` i otwórz nowe okno PowerShell (`where.exe ffmpeg`).
+- `onnxruntime` nie widzi CUDA: patrz procedura w sekcji Instalacja (usuń CPU-owy `onnxruntime`); niesprawdzone na GPU.
+- `pip check` zgłasza konflikt `onnxruntime` kontra `onnxruntime-gpu`: zainstalowano oba extras `cpu` i `gpu`; wybierz jeden.
+- `Execution of scripts is disabled` przy aktywacji venv: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- Błąd `ConfigError` z modułu security: ustaw `ANON_SECURITY_DIR` i `ANON_MASTER_PASSPHRASE`.

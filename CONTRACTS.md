@@ -1,6 +1,8 @@
-# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.2)
+﻿# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.3)
 
-> v0.2: dodano `authorize_restore` (sekcja 5), endpointy transmisji `/streams` i ponowne 2FA przy `restore` (sekcja 6).
+> **Changelog**
+> - **v0.3 (2026-12-12):** decyzje stabilizacyjne, szczegóły w sekcji 9 (konta i sesje, `authorize_restore`, zasady API, upload, typy wspólne, zakresy, id detekcji, `voice_mode=modify`, `warnings`).
+> - v0.2: dodano `authorize_restore` (sekcja 5), endpointy transmisji `/streams` i ponowne 2FA przy `restore` (sekcja 6).
 
 Zmiany tylko po uzgodnieniu całego zespołu. Po każdej zmianie podnieś wersję i powiadom osoby B i C,
 bo ich paczki zadań zawierają kopię tego pliku.
@@ -104,3 +106,43 @@ Podział odpowiedzialności przy odzyskiwaniu: **autoryzację** (`authorize_rest
 ## 8. Błędy walidacji (komunikaty dla użytkownika po polsku)
 Nieobsługiwany format/kodek, materiał dłuższy niż 30 min, rozdzielczość poza 720p–4K, retencja poza 5–30 dni, brak 2FA.
 Moduły zgłaszają je jako wyjątek `ValidationError(code, message_pl)`.
+
+## 9. Ustalenia v0.3
+Obowiązują ponad wcześniejszymi sekcjami, tam gdzie się z nimi różnią.
+
+**a) Konta.** `create_user(login: str, password: str, role: str = "editor") -> str` (zwraca sekret TOTP); `role`: `"editor"` | `"authorized"`.
+Konta zakłada się tylko lokalnie skryptem `scripts/create_user.py`. API nie ma endpointu tworzenia kont.
+
+**b) Sesje.** `authenticate(login, password, totp_code) -> Session` (pola: `token`, `login`, `role`, `expires`).
+`get_session(token: str) -> Session`: wyjątek, gdy sesja wygasła lub została unieważniona; rola jest czytana z bazy, nie z tokenu.
+`logout(token: str) -> None` unieważnia sesję.
+
+**c) Odzyskiwanie.** `authorize_restore(session, job_id, totp_code) -> None` wymaga roli `authorized` (czytanej z bazy) i kodu TOTP
+z NOWEGO kroku czasu (innego niż użyty przy logowaniu). Zapisuje `audit("restore", ...)` także przy odmowie (`restore_denied`).
+
+**d) API.**
+- Każdy endpoint poza `POST /auth/login` wymaga nagłówka `Authorization: Bearer <token>`.
+- Każdy błąd ma kształt `{"code": "...", "message_pl": "..."}` na najwyższym poziomie (bez klucza `detail`).
+- Nowy endpoint `POST /jobs/{id}/reject`.
+- Metody GET nie mają efektów ubocznych.
+- `job_id` jest nieprzewidywalny: `job_` + 12 znaków hex.
+- `POST /jobs/{id}/restore` zwraca 501 z `code: "restore_unavailable"`, dopóki nie istnieje `core.restore_original`
+  (nigdy `restored: true` bez odszyfrowania).
+- `?format` przyjmuje tylko `json` lub `csv`.
+- `POST /streams` przyjmuje wyłącznie adresy `rtsp://`.
+
+**e) Upload.** Tylko MP4, MOV i MP3. Limit `max_upload_bytes` z profilu (domyślnie 2 GB), egzekwowany w trakcie zapisu strumienia.
+Sprawdzenie sygnatury kontenera oraz `validate_media`.
+
+**f) Typy wspólne.** `Detection` = `core.types.Detection`, `JobConfig` = `core.config.JobConfig`,
+`ValidationError` = `core.errors.ValidationError`. Moduły nie mają własnych kopii ani „atrap typów".
+
+**g) Zakresy (`scope`).** `face` obejmuje twarze i tablice, `txt` to tekst w kadrze (OCR), `audio` to mowa i głos.
+
+**h) Id detekcji.** Niepusty, unikalny w obrębie zadania; prefiksy: `det_v` (wideo), `det_a` (audio), `det_m` (ręczne).
+
+**i) `voice_mode=modify`.** Do tygodnia 5 backend zwraca `ValidationError("voice_mode_unavailable", <komunikat po polsku>)`,
+a GUI wyłącza tę opcję.
+
+**j) Ostrzeżenia.** Wynik pipeline ma pole `warnings: list[str]` (np. `plates_inactive`, `audio_stub`, `video_stub`).
+API zwraca je w `GET /jobs/{id}`, a GUI je pokazuje.

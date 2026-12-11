@@ -85,3 +85,12 @@ bez czekania na prośbę. Zasady:
 - Jeśli wymaganie jest niejasne, zapytaj, zamiast zgadywać (źródło prawdy: dokumentacja IO i notatki klienta).
 - Nie dodawaj funkcji spoza bieżącego tygodnia z `PLAN.md`.
 - `README.md` aktualizuj, gdy zmienia się instalacja, uruchomienie, skrypty lub zależności. Komendy w README muszą być sprawdzone: jeśli ich nie uruchomiłeś, oznacz je w README jako niesprawdzone i zapisz to w `STATUS.md`.
+
+
+## Tryb stabilizacji
+Obowiązuje do odwołania (kontrakty v0.3).
+- Praca na gałęzi `fix/stabilizacja` (tag startowy `tydzien-2-przed-naprawa`).
+- [PROBLEM] zamykasz dopiero z dowodem: nazwa testu, który przechodzi, oraz wpis w dzienniku `STATUS.md`. Bez dowodu zostaje otwarty.
+- Moduły importują typy z `core` (`core.types.Detection`, `core.config.JobConfig`, `core.errors.ValidationError`). Zakaz własnych kopii i „atrap typów".
+- Pipeline nie może zakończyć się „sukcesem" po cichu, gdy detektor lub moduł jest atrapą: wynik zawsze ma `warnings` (np. `plates_inactive`, `audio_stub`, `video_stub`).
+- PowerShell 5.1: bez `&&` (osobne polecenia albo `;`).
