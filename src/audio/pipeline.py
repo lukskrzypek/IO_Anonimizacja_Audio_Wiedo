@@ -3,13 +3,27 @@
 from __future__ import annotations
 
 import logging
-import shutil
+import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
-from ._contracts import Detection, JobConfig, ValidationError
+from core.config import JobConfig
+from core.errors import ValidationError
+from core.registry import register_audio
+from core.types import Detection
+
 from .asr import FasterWhisperTranscriber, Transcriber, Word
-from .audio_io import decode_16k_mono, probe
+from .audio_io import (
+    AudioInfo,
+    atomic_output,
+    copy_atomic,
+    decode_16k_mono,
+    open_as_wav,
+    reject_same_path,
+    wav_to_mp3,
+)
 from .mute import extract_segments, mute_file
 from .pii import find_pii
 from .settings import AudioSettings
@@ -17,6 +31,9 @@ from .settings import AudioSettings
 log = logging.getLogger("anon.audio")
 AUDIO_TYPES = ("speech_pii", "voice")
 LANGUAGES = ("pl", "en")
+_VOICE_UNAVAILABLE = (
+    "Zmiana głosu nie jest jeszcze dostępna (planowana w tygodniu 5). Użyj trybu wyciszenia."
+)
 
 
 @dataclass(frozen=True)
@@ -42,7 +59,7 @@ class RunStats:
         )
 
 
-def _cfg(config, key: str, default=None):
+def _cfg(config: JobConfig | dict[str, Any], key: str, default: Any = None) -> Any:
     if isinstance(config, dict):
         return config.get(key, default)
     return getattr(config, key, default)
@@ -71,10 +88,38 @@ def _detections_from_words(
     return out
 
 
+def _wav_view(info: AudioInfo) -> AudioInfo:
+    return AudioInfo("wav", info.sample_rate, info.channels, info.duration_s, None)
+
+
+def _store(
+    input_path: str,
+    wav_path: str,
+    output_path: str,
+    info: AudioInfo,
+    ranges: list[tuple[int, int]],
+    fade_ms: int,
+) -> None:
+    """Zapis wyniku. Bez zakresów: kopia oryginału. Inaczej: wyciszenie i ewentualnie MP3."""
+    if not ranges:
+        copy_atomic(input_path, output_path)
+        return
+    wav_info = _wav_view(info)
+    if info.fmt == "wav":
+        with atomic_output(output_path) as tmp:
+            mute_file(wav_path, tmp, wav_info, ranges, fade_ms)
+        return
+    with tempfile.TemporaryDirectory(prefix="anon-audio-") as folder:
+        muted = Path(folder) / "muted.wav"
+        mute_file(wav_path, str(muted), wav_info, ranges, fade_ms)
+        with atomic_output(output_path) as tmp:
+            wav_to_mp3(muted, Path(tmp))
+
+
 def process_audio_timed(
     input_path: str,
     output_path: str,
-    config: JobConfig,
+    config: JobConfig | dict[str, Any],
     *,
     settings: AudioSettings | None = None,
     transcriber: Transcriber | None = None,
@@ -84,31 +129,34 @@ def process_audio_timed(
     language = _cfg(config, "language", "pl")
     if language not in LANGUAGES:
         raise ValidationError("bad_language", "Język musi być 'pl' albo 'en'.")
-    info = probe(input_path)  # ValidationError: format / długość / uszkodzony plik
+    reject_same_path(input_path, output_path)
 
-    if "audio" not in (_cfg(config, "scope", []) or []):
-        shutil.copyfile(input_path, output_path)
-        return [], RunStats(info.duration_s, time.perf_counter() - t0, 0, 0, 0, "-", "-")
-    if _cfg(config, "voice_mode", "mute") == "modify":
-        log.warning("voice_mode=modify nie jest obsługiwany przez ten moduł (tylko wyciszenie PII)")
+    with open_as_wav(input_path) as (wav_path, info):
+        if "audio" not in (_cfg(config, "scope", []) or []):
+            copy_atomic(input_path, output_path)
+            stats = RunStats(info.duration_s, time.perf_counter() - t0, 0, 0, 0, "-", "-")
+            return [], stats
+        if _cfg(config, "voice_mode", "mute") == "modify":
+            raise ValidationError("voice_mode_unavailable", _VOICE_UNAVAILABLE)
 
-    transcriber = transcriber or FasterWhisperTranscriber(settings)
-    t1 = time.perf_counter()
-    words = transcriber.transcribe(decode_16k_mono(input_path), language)
-    asr_s = time.perf_counter() - t1
+        transcriber = transcriber or FasterWhisperTranscriber(settings)
+        t1 = time.perf_counter()
+        words = transcriber.transcribe(decode_16k_mono(wav_path), language)
+        asr_s = time.perf_counter() - t1
 
-    detections = _detections_from_words(
-        words, language, settings.margin_ms, round(info.duration_s * 1000)
-    )
-    t2 = time.perf_counter()
-    mute_file(
-        input_path,
-        output_path,
-        info,
-        [(d.start_ms, d.end_ms) for d in detections],
-        settings.fade_ms,
-    )
-    mute_s = time.perf_counter() - t2
+        detections = _detections_from_words(
+            words, language, settings.margin_ms, round(info.duration_s * 1000)
+        )
+        t2 = time.perf_counter()
+        _store(
+            input_path,
+            wav_path,
+            output_path,
+            info,
+            [(d.start_ms, d.end_ms) for d in detections],
+            settings.fade_ms,
+        )
+        mute_s = time.perf_counter() - t2
 
     stats = RunStats(
         info.duration_s,
@@ -124,10 +172,24 @@ def process_audio_timed(
 
 
 def process_audio(
-    input_path: str, output_path: str, config: JobConfig, **kwargs
+    input_path: str,
+    output_path: str,
+    config: JobConfig | dict[str, Any],
+    **kwargs: Any,
 ) -> list[Detection]:
     """Kontrakt §3. Dodatkowe argumenty nazwane (`settings`, `transcriber`) są opcjonalne."""
-    return process_audio_timed(input_path, output_path, config, **kwargs)[0]
+    settings = kwargs.pop("settings", None)
+    transcriber = kwargs.pop("transcriber", None)
+    if kwargs:
+        unexpected = ", ".join(sorted(str(name) for name in kwargs))
+        raise TypeError(f"unexpected keyword argument: {unexpected}")
+    return process_audio_timed(
+        input_path,
+        output_path,
+        config,
+        settings=settings,
+        transcriber=transcriber,
+    )[0]
 
 
 def apply_detections(
@@ -139,19 +201,39 @@ def apply_detections(
     """Ponowne wyciszenie według (np. po korekcie redaktora) listy detekcji: wszystkie poza
     `rejected`. Czasy bierze dosłownie (margines jest już w detekcji)."""
     settings = (settings or AudioSettings.from_env()).resolved()
-    info = probe(input_path)
-    ranges = [
-        (d.start_ms, d.end_ms)
-        for d in detections
-        if d.type in AUDIO_TYPES and d.status != "rejected"
-    ]
-    mute_file(input_path, output_path, info, ranges, settings.fade_ms)
+    reject_same_path(input_path, output_path)
+    with open_as_wav(input_path) as (wav_path, info):
+        ranges = [
+            (d.start_ms, d.end_ms)
+            for d in detections
+            if d.type in AUDIO_TYPES and d.status != "rejected"
+        ]
+        _store(input_path, wav_path, output_path, info, ranges, settings.fade_ms)
 
 
 def extract_original_segments(input_path: str, detections: list[Detection]) -> dict[str, bytes]:
     """Kontrakt §3: det_id -> kompletny WAV PCM16 z oryginalnym fragmentem [start_ms, end_ms].
     Odtworzenie: wstaw próbki od `round(start_ms * sr / 1000)` (ten sam przelicznik co przy
     wyciszaniu, `audio_io.ms_to_sample`)."""
-    info = probe(input_path)
-    ranges = {d.id: (d.start_ms, d.end_ms) for d in detections if d.type in AUDIO_TYPES}
-    return extract_segments(input_path, info, ranges)
+    with open_as_wav(input_path) as (wav_path, info):
+        ranges = {d.id: (d.start_ms, d.end_ms) for d in detections if d.type in AUDIO_TYPES}
+        return extract_segments(wav_path, _wav_view(info), ranges)
+
+
+def register() -> None:
+    """Podpina ``process_audio`` pod rejestr pipeline (zamiast atrapy).
+
+    Nie jest wołane przy imporcie. Przy starcie aplikacji zrobi to ``core.bootstrap`` (P5).
+    """
+    register_audio(process_audio)
+
+
+# Re-eksport używany przez testy historyczne (`probe` przy sprawdzaniu MP3).
+__all__ = [
+    "RunStats",
+    "apply_detections",
+    "extract_original_segments",
+    "process_audio",
+    "process_audio_timed",
+    "register",
+]

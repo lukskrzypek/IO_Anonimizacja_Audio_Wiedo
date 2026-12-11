@@ -36,6 +36,36 @@ def test_cuda_fallback_to_cpu(monkeypatch):
     assert st.effective_device(AudioSettings("dev")) == ("cpu", "int8")
 
 
+def test_rejects_two_nonexistent_models(tmp_path):
+    with pytest.raises(AudioConfigError):
+        AudioSettings(model="no-such-model").resolved()
+    missing = tmp_path / "missing-weights"
+    with pytest.raises(AudioConfigError):
+        AudioSettings(model=str(missing)).resolved()
+
+
+def test_existing_path_is_not_a_model_without_model_dir(tmp_path):
+    present = tmp_path / "weights"
+    present.mkdir()
+    with pytest.raises(AudioConfigError):
+        AudioSettings(model=str(present)).resolved()
+
+
+def test_model_dir_accepts_name_outside_allow_list(tmp_path):
+    resolved = AudioSettings(model="custom-local", model_dir=str(tmp_path)).resolved()
+    assert resolved.model == str(tmp_path / "custom-local")
+    assert AudioSettings(model="medium", model_dir=str(tmp_path)).resolved().model == "medium"
+
+
+def test_bad_margin_env_is_audio_config_error(monkeypatch):
+    monkeypatch.setenv("ANON_AUDIO_MARGIN_MS", "nie-liczba")
+    with pytest.raises(AudioConfigError):
+        AudioSettings.from_env()
+    monkeypatch.setenv("ANON_AUDIO_MARGIN_MS", "-5")
+    with pytest.raises(AudioConfigError):
+        AudioSettings.from_env()
+
+
 def test_missing_model_gives_clear_error_without_network(tmp_path):
     tr = FasterWhisperTranscriber(AudioSettings("dev", model_dir=str(tmp_path)))
     with pytest.raises(AudioModelError, match="download_models"):

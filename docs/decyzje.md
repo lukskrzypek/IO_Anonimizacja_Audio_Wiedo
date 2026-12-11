@@ -172,9 +172,29 @@ FastAPI + Pydantic + Uvicorn to stos z CONTRACTS.md (sekcja 6); `python-multipar
 |---|---|---|
 | `faster-whisper` 1.2.1 | MIT | potwierdzone |
 | `ctranslate2` 4.9.2 | MIT | potwierdzone |
-| `av` 19.0.2 (tymczasowo, extra `audio`) | BSD-3-Clause (binding); koło Windows zawiera `libx264`/`libx265` (GPL), patrz STATUS [PROBLEM] | potwierdzone dla bindingu, **niepotwierdzone** dla dołączonych bibliotek |
+| `av` 19.0.2 (rozważane, **odrzucone**) | BSD-3-Clause (binding); koło Windows zawiera `libx264`/`libx265` (GPL) | odrzucone 2026-12-12, usunięte z extra `audio` |
 | `onnxruntime` 1.32.0 (extra `cpu`) | MIT | potwierdzone |
 
 - Wagi modeli Whisper (konwersje CTranslate2 pobierane z Hugging Face) mają własną licencję, nieobjętą metadanymi pakietu: **niepotwierdzone** (do sprawdzenia przy pobraniu, zob. `scripts/download_models.py`).
 - `faster-whisper` 1.2.1 wymaga CPU `onnxruntime` (potwierdzone: pip doinstalował go w czystym venv). Extras `cpu` i `gpu` wykluczają się; procedura dla GPU w `README.md` (niesprawdzone na GPU).
-- `av` jest tymczasowy: usunie go prompt P4 (dekodowanie przez FFmpeg).
+- `av` (PyAV) zostało odrzucone tego samego dnia: patrz sekcja poniżej. Dekodowanie MP3 idzie przez FFmpeg.
+
+## 2026-12-12 · Odrzucenie PyAV (odczyt i zapis audio)
+
+Produkt jest komercyjny. Binding PyAV jest na BSD-3-Clause, ale koło Windows (delvewheel, PyAV 19.0.2)
+dostarcza `libx264` i `libx265`, które są na GPL. Tego nie da się oddzielić od instalacji `av` z pip,
+więc pakiet nie wchodzi do zależności.
+
+Zamiast tego:
+- WAV (1–2 kanały, PCM 8/16/24/32-bit) czytamy i zapisujemy biblioteką standardową `wave` oraz numpy.
+  Zapis jest zawsze PCM 16-bit. Więcej niż dwa kanały odrzucamy (`unsupported_channels`).
+- MP3 dekodujemy i kodujemy przez FFmpeg uruchamiany jako proces (`core.media.split_streams` i `mux`),
+  z przejściem przez tymczasowy WAV. Licencja FFmpeg (LGPL albo GPL) zależy od builda i zostaje poza pip,
+  tak jak w decyzji z 2026-12-01.
+- Bitrate MP3 po wyciszeniu nie jest zachowany: `mux` woła `libmp3lame` bez `-b:a`.
+
+`faster-whisper` i CTranslate2 zostają (MIT). VAD Silero w faster-whisper korzysta z `onnxruntime` (extra `cpu`).
+
+**Zostaje:** `faster-whisper` 1.2.1 deklaruje `av>=11`. Czysty `pip install -e ".[dev,vision,audio,cpu]"`
+i tak instaluje PyAV 19.0.2 (koło Windows z `libx264`/`libx265`, GPL), choć kod `src/audio` go nie importuje.
+`pip check` jest wtedy czysty, bo zależność jest spełniona. To nie zamyka problemu licencji.

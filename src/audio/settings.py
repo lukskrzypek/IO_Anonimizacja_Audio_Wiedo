@@ -9,12 +9,21 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any, TypedDict
 
-PROFILE_DEFAULTS = {
+
+class _ProfileDefaults(TypedDict):
+    model: str
+    device: str
+    compute_type: str
+    beam_size: int
+
+
+PROFILE_DEFAULTS: dict[str, _ProfileDefaults] = {
     "dev": {"model": "base", "device": "cpu", "compute_type": "int8", "beam_size": 1},
     "gpu": {"model": "small", "device": "cuda", "compute_type": "float16", "beam_size": 5},
 }
-# Modele mieszczące się w ~3 GB VRAM (fp16). Większe tylko przez jawną ścieżkę lokalną.
+# Modele mieszczące się w ~3 GB VRAM (fp16). Inna nazwa tylko przy jawnym model_dir.
 ALLOWED_MODELS = {
     "tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "medium.en",
 }  # fmt: skip
@@ -41,16 +50,16 @@ class AudioSettings:
     vad_filter: bool = True
 
     @classmethod
-    def from_env(cls, **overrides) -> AudioSettings:
+    def from_env(cls, **overrides: Any) -> AudioSettings:
         env = os.environ
         base = cls(
             profile=env.get("ANON_AUDIO_PROFILE", "dev"),
-            model=env.get("ANON_AUDIO_MODEL"),
-            device=env.get("ANON_AUDIO_DEVICE"),
-            compute_type=env.get("ANON_AUDIO_COMPUTE_TYPE"),
-            model_dir=env.get("ANON_AUDIO_MODEL_DIR"),
-            margin_ms=int(env.get("ANON_AUDIO_MARGIN_MS", 150)),
-            fade_ms=int(env.get("ANON_AUDIO_FADE_MS", 20)),
+            model=env.get("ANON_AUDIO_MODEL") or None,
+            device=env.get("ANON_AUDIO_DEVICE") or None,
+            compute_type=env.get("ANON_AUDIO_COMPUTE_TYPE") or None,
+            model_dir=env.get("ANON_AUDIO_MODEL_DIR") or None,
+            margin_ms=_env_int("ANON_AUDIO_MARGIN_MS", 150),
+            fade_ms=_env_int("ANON_AUDIO_FADE_MS", 20),
         )
         return replace(base, **overrides)
 
@@ -58,21 +67,16 @@ class AudioSettings:
         """Uzupełnia domyślne wartości profilu i waliduje."""
         if self.profile not in PROFILE_DEFAULTS:
             raise AudioConfigError(f"Nieznany profil '{self.profile}' (dev | gpu).")
-        d = PROFILE_DEFAULTS[self.profile]
-        model = self.model or d["model"]
-        if model not in ALLOWED_MODELS and not Path(model).exists():
-            raise AudioConfigError(
-                f"Model '{model}' niedozwolony (limit ~3 GB VRAM). "
-                f"Dozwolone: {sorted(ALLOWED_MODELS)} lub lokalna ścieżka."
-            )
+        defaults = PROFILE_DEFAULTS[self.profile]
+        model = _resolve_model(self.model or defaults["model"], self.model_dir)
         if self.margin_ms < 0 or self.fade_ms < 0:
             raise AudioConfigError("margin_ms i fade_ms muszą być >= 0.")
         return replace(
             self,
             model=model,
-            device=self.device or d["device"],
-            compute_type=self.compute_type or d["compute_type"],
-            beam_size=self.beam_size or d["beam_size"],
+            device=self.device or defaults["device"],
+            compute_type=self.compute_type or defaults["compute_type"],
+            beam_size=self.beam_size or defaults["beam_size"],
         )
 
 
@@ -85,9 +89,44 @@ def cuda_available() -> bool:
         return False
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError as exc:
+        raise AudioConfigError(f"Zmienna {name} musi być liczbą całkowitą.") from exc
+    if value < 0:
+        raise AudioConfigError(f"Zmienna {name} musi być >= 0.")
+    return value
+
+
+def _resolve_model(model: str, model_dir: str | None) -> str:
+    """Nazwa z ``ALLOWED_MODELS`` albo ścieżka przy jawnym ``model_dir``.
+
+    Istniejący katalog na dysku nie jest modelem, dopóki nie podano ``model_dir``.
+    """
+    if model in ALLOWED_MODELS:
+        return model
+    if model_dir:
+        candidate = Path(model)
+        if not candidate.is_absolute():
+            candidate = Path(model_dir) / model
+        return str(candidate)
+    allowed = ", ".join(sorted(ALLOWED_MODELS))
+    raise AudioConfigError(
+        f"Model '{model}' niedozwolony (limit ~3 GB VRAM). "
+        f"Dozwolone: {allowed} albo nazwa przy jawnym model_dir."
+    )
+
+
 def effective_device(settings: AudioSettings) -> tuple[str, str]:
     """(device, compute_type) po uwzględnieniu fallbacku na CPU."""
-    s = settings.resolved()
-    if s.device in ("cuda", "auto") and cuda_available():
-        return "cuda", s.compute_type if s.compute_type != "int8" else "float16"
-    return "cpu", "int8" if s.compute_type in ("float16", "int8_float16") else s.compute_type
+    resolved = settings.resolved()
+    compute = resolved.compute_type or "int8"
+    if resolved.device in ("cuda", "auto") and cuda_available():
+        return "cuda", "float16" if compute == "int8" else compute
+    if compute in ("float16", "int8_float16"):
+        return "cpu", "int8"
+    return "cpu", compute

@@ -14,9 +14,9 @@ from audio import (
     process_audio,
     process_audio_timed,
 )
-from audio.audio_io import AudioInfo, AudioWriter, ms_to_sample, probe
+from audio.audio_io import ms_to_sample, probe
 
-from .conftest import ScriptedTranscriber, make_wav, read_wav, sentence
+from .conftest import ScriptedTranscriber, make_detection, make_wav, read_wav, sentence
 
 TEXT = "Nazywam się Jan Kowalski, mój numer to 600 123 456"
 
@@ -124,7 +124,12 @@ def test_validation_errors(tmp_path, cfg, settings):
     assert e.value.code == "corrupt_audio"
     ok = make_wav(tmp_path / "ok.wav", 1.0)
     with pytest.raises(ValidationError) as e:
-        process_audio(str(ok), str(tmp_path / "o.wav"), JobConfig(language="de"), settings=settings)
+        process_audio(
+            str(ok),
+            str(tmp_path / "o.wav"),
+            {"scope": ["audio"], "language": "de"},
+            settings=settings,
+        )
     assert e.value.code == "bad_language"
 
 
@@ -149,9 +154,9 @@ def test_extract_original_segments_matches_input(wav20, tmp_path, cfg, settings)
 
 def test_extract_ignores_other_types_and_handles_overlap(wav20):
     dets = [
-        Detection("det_a0001", "speech_pii", 1000, 3000, label="name"),
-        Detection("det_a0002", "speech_pii", 2000, 4000, label="phone"),
-        Detection("det_0001", "face", 0, 1000, bbox=[0, 0, 1, 1]),
+        make_detection("det_a0001", "speech_pii", 1000, 3000, label="name"),
+        make_detection("det_a0002", "speech_pii", 2000, 4000, label="phone"),
+        make_detection("det_0001", "face", 0, 1000, bbox=(0.0, 0.0, 1.0, 1.0)),
     ]
     segs = extract_original_segments(str(wav20), dets)
     assert set(segs) == {"det_a0001", "det_a0002"}
@@ -160,9 +165,9 @@ def test_extract_ignores_other_types_and_handles_overlap(wav20):
 
 def test_apply_detections_skips_rejected(wav20, tmp_path, settings):
     dets = [
-        Detection("det_a0001", "speech_pii", 1000, 2000, label="name"),
-        Detection("det_a0002", "speech_pii", 5000, 6000, label="phone", status="rejected"),
-        Detection("det_a0003", "speech_pii", 8000, 9000, label="email", status="manual"),
+        make_detection("det_a0001", "speech_pii", 1000, 2000, label="name"),
+        make_detection("det_a0002", "speech_pii", 5000, 6000, label="phone", status="rejected"),
+        make_detection("det_a0003", "speech_pii", 8000, 9000, label="email", status="manual"),
     ]
     out = tmp_path / "re.wav"
     apply_detections(str(wav20), str(out), dets, settings)
@@ -185,13 +190,16 @@ def test_detection_at_file_edges(tmp_path, settings, cfg):
 
 
 def test_mp3_roundtrip(tmp_path, cfg, settings):
+    import shutil
+
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        pytest.skip("brak ffmpeg/ffprobe")
+    from core.media import mux
+
     sr = 44100
-    t = np.arange(10 * sr) / sr
-    tone = (0.5 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)[None, :]
+    wav = make_wav(tmp_path / "src.wav", 10.0, sr=sr, channels=1)
     mp3 = tmp_path / "in.mp3"
-    with AudioWriter(str(mp3), AudioInfo("mp3", sr, 1, 10.0, 128000)) as w:
-        for i in range(0, tone.shape[1], 4096):
-            w.write(tone[:, i : i + 4096])
+    mux(None, wav, mp3, container="mp3")
     out = tmp_path / "out.mp3"
     tr = ScriptedTranscriber(sentence(TEXT, 2000))
     dets = process_audio(str(mp3), str(out), cfg, settings=settings, transcriber=tr)

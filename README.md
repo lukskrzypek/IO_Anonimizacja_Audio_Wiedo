@@ -31,7 +31,7 @@ Extras (`pyproject.toml`):
 | Extra | Zawartość |
 |---|---|
 | `vision` | `opencv-python-headless` (detekcja i maskowanie obrazu) |
-| `audio` | `faster-whisper`, `ctranslate2`, `av` (`av` tymczasowo, do usunięcia) |
+| `audio` | `faster-whisper`, `ctranslate2` (WAV przez bibliotekę standardową; MP3 przez FFmpeg na `PATH`) |
 | `cpu` | `onnxruntime` |
 | `gpu` | `onnxruntime-gpu` (wyklucza się z `cpu`; nie instaluj obu) |
 | `dev` | `pytest`, `ruff`, `mypy`, `httpx`, `types-PyYAML` |
@@ -48,15 +48,20 @@ Maszyna z RTX (GPU):
 pip install -e ".[dev,vision,audio,gpu]"
 ```
 
-**Uwaga (niesprawdzone na GPU).** `faster-whisper` deklaruje zależność od CPU-owego `onnxruntime`, więc `pip` może
+### Procedura dla GPU (niesprawdzone na GPU)
+
+`faster-whisper` deklaruje zależność od CPU-owego `onnxruntime` (VAD Silero). `pip` może więc
 zainstalować go obok `onnxruntime-gpu`. Oba pakiety zapisują ten sam katalog `onnxruntime/` i wzajemnie się psują.
-Procedura naprawcza po instalacji z extra `gpu`:
+Po instalacji z extra `gpu` zostaw tylko wariant GPU:
 
 ```powershell
 pip uninstall -y onnxruntime
 pip install --force-reinstall --no-deps onnxruntime-gpu
 python -c "import onnxruntime as o; print(o.get_available_providers())"   # oczekiwane: CUDAExecutionProvider
 ```
+
+Na CPU (sprawdzone, patrz `STATUS.md`) wystarcza extra `cpu`: `import onnxruntime` i VAD z `faster_whisper.vad`
+na syntetycznym sygnale. Tej procedury GPU nie uruchamiano.
 
 Modele pobierz raz (potrzebny internet): `python scripts/download_models.py base small` (ASR);
 wagi YuNet opisuje `src/vision/README.md`.
@@ -142,7 +147,7 @@ docs/        decyzje.md, wcag_checklist.md, zbior_testowy.md
 
 ## Rozwiązywanie problemów
 
-- `pytest` zgłasza `No module named 'cryptography'`, `av` lub `faster_whisper`: zainstaluj extras
+- `pytest` zgłasza `No module named 'cryptography'` albo `faster_whisper`: zainstaluj extras
   (`pip install -e ".[dev,vision,audio,cpu]"`) w aktywnym venv (`python -c "import sys; print(sys.prefix)"`).
 - `ffmpeg` / `ffprobe` nie znaleziony: dodaj katalog FFmpeg do `PATH` i otwórz nowe okno PowerShell (`where.exe ffmpeg`).
 - `onnxruntime` nie widzi CUDA: patrz procedura w sekcji Instalacja (usuń CPU-owy `onnxruntime`); niesprawdzone na GPU.

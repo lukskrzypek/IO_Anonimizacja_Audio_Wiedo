@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from audio import AudioSettings, JobConfig, Word
+from audio import AudioSettings, Detection, JobConfig, Word
 
 
 def make_wav(path: Path, seconds: float, sr: int = 16000, channels: int = 1, amp: float = 0.5):
@@ -53,6 +53,30 @@ class ScriptedTranscriber:
         self.last_audio_shape = audio.shape
         self.language = language
         return self.words
+
+
+def make_detection(
+    det_id: str,
+    det_type: str,
+    start_ms: int,
+    end_ms: int,
+    *,
+    label: str | None = None,
+    status: str = "auto",
+    bbox: tuple[float, float, float, float] | None = None,
+) -> Detection:
+    """`Detection` z `core` nie ma wartości domyślnych."""
+    return Detection(
+        id=det_id,
+        type=det_type,
+        start_ms=start_ms,
+        end_ms=end_ms,
+        bbox=bbox,
+        track_id=None,
+        confidence=1.0,
+        label=label,
+        status=status,
+    )
 
 
 @pytest.fixture
