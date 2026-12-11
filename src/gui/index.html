@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="app_title">System Anonimizacji</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a href="#main-workspace" class="skip-link" data-i18n="skip_to_main">Przejdź do głównej treści</a>
+
+  <section id="login-screen" class="login-container" aria-labelledby="login-title">
+    <div class="login-card">
+      <h1 id="login-title" data-i18n="login_heading">Logowanie do systemu</h1>
+      <p class="hint-text" data-i18n="login_hint"></p>
+
+      <div id="login-error" class="alert-error" role="alert" aria-live="assertive" hidden></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="input-login" data-i18n="label_login">Login użytkownika</label>
+          <input type="text" id="input-login" name="login" required autocomplete="username" value="admin">
+        </div>
+
+        <div class="form-group">
+          <label for="input-password" data-i18n="label_password">Hasło</label>
+          <input type="password" id="input-password" name="password" required autocomplete="current-password" value="haslo123">
+        </div>
+
+        <div class="form-group">
+          <label for="input-totp" data-i18n="label_totp">Kod weryfikacyjny 2FA (6 cyfr)</label>
+          <input type="text" id="input-totp" name="totp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="123456">
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="btn_login">Zaloguj się</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app-screen" class="app-shell" hidden>
+    <header class="top-bar">
+      <h1 class="app-brand" data-i18n="app_title">System Anonimizacji</h1>
+      <div class="user-controls">
+        <span id="user-info" aria-live="polite"></span>
+        <button type="button" id="btn-logout" class="btn btn-secondary" data-i18n="btn_logout">Wyloguj</button>
+      </div>
+    </header>
+
+    <div id="global-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <main id="main-workspace" class="workspace-grid">
+      <aside class="panel panel-left" aria-labelledby="heading-settings">
+        <h2 id="heading-settings" data-i18n="panel_settings_title">Ustawienia zadania</h2>
+
+        <form id="job-config-form">
+          <div class="form-group">
+            <label for="input-file" data-i18n="label_file">Plik wideo / audio</label>
+            <input type="file" id="input-file" name="file" accept="video/*,audio/*">
+            <small id="current-file-label" class="file-tag">reportaz_01.mp4</small>
+          </div>
+
+          <fieldset class="form-fieldset">
+            <legend data-i18n="fieldset_scope">Zakres anonimizacji</legend>
+            <div class="checkbox-row">
+              <input type="checkbox" id="scope-face" name="scope" value="face" checked>
+              <label for="scope-face" data-i18n="scope_face">Twarz (Face)</label>
+            </div>
+            <div class="checkbox-row">
+              <input type="checkbox" id="scope-txt" name="scope" value="txt" checked>
+              <label for="scope-txt" data-i18n="scope_txt">Tekst (TXT)</label>
+            </div>
+            <div class="checkbox-row">
+              <input type="checkbox" id="scope-audio" name="scope" value="audio" checked>
+              <label for="scope-audio" data-i18n="scope_audio">Audio</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-fieldset">
+            <legend data-i18n="fieldset_voice">Tryb głosu</legend>
+            <div class="radio-row">
+              <input type="radio" id="voice-mute" name="voice_mode" value="mute" checked>
+              <label for="voice-mute" data-i18n="voice_mute">Wyciszenie</label>
+            </div>
+            <div class="radio-row">
+              <input type="radio" id="voice-modify" name="voice_mode" value="modify">
+              <label for="voice-modify" data-i18n="voice_modify">Modyfikacja</label>
+            </div>
+          </fieldset>
+
+          <div class="form-group">
+            <label for="input-retention" data-i18n="label_retention">Retencja (5–30 dni)</label>
+            <input type="number" id="input-retention" name="retention_days" min="5" max="30" value="14" required>
+          </div>
+
+          <button type="submit" id="btn-anonymize" class="btn btn-primary btn-block" data-i18n="btn_anonymize">Anonimizuj</button>
+        </form>
+      </aside>
+
+      <section class="panel panel-center" aria-labelledby="heading-preview">
+        <div class="panel-header-inline">
+          <h2 id="heading-preview" data-i18n="panel_preview_title">Podgląd i oś czasu</h2>
+          <button type="button" id="btn-add-manual" class="btn btn-secondary" data-i18n="btn_add_manual">+ Dodaj maskę ręcznie</button>
+        </div>
+
+        <div id="video-viewport" class="video-viewport" role="region" aria-label="Podgląd klatki wideo z wykryciami">
+          <div class="video-placeholder-grid" aria-hidden="true">
+            <span>PODGLĄD WIDEO: reportaz_01.mp4</span>
+          </div>
+
+          <div id="bbox-overlay" class="bbox-overlay"></div>
+        </div>
+
+        <div class="timeline-controls">
+          <button type="button" id="btn-play-pause" class="btn btn-secondary" data-i18n="btn_play_pause">Odtwórz / Wstrzymaj</button>
+          <div class="slider-wrapper">
+            <label for="timeline-slider" class="sr-only" data-i18n="timeline_label">Oś czasu</label>
+            <input type="range" id="timeline-slider" min="0" max="60000" step="100" value="13000">
+          </div>
+          <output id="time-display" for="timeline-slider" aria-live="off">00:13.0 / 01:00.0</output>
+        </div>
+
+        
+        <div id="timeline-markers" class="timeline-markers" aria-label="Znaczniki czasowe wykryć"></div>
+
+        
+        <div class="report-box" aria-labelledby="heading-report">
+          <h3 id="heading-report" data-i18n="report_summary_title">Podsumowanie raportu pliku</h3>
+          <dl id="report-stats" class="report-grid"></dl>
+        </div>
+      </section>
+
+      
+      <aside class="panel panel-right" aria-labelledby="heading-detections">
+        <h2 id="heading-detections" data-i18n="panel_detections_title">Wykryte elementy</h2>
+
+        <div class="tabs" role="tablist" aria-label="Filtrowanie wykrytych elementów">
+          <button type="button" role="tab" id="tab-pending" aria-selected="true" aria-controls="panel-det-list" class="tab-btn active" data-filter="pending">
+            <span data-i18n="tab_pending">Do sprawdzenia</span> (<span id="count-pending">0</span>)
+          </button>
+          <button type="button" role="tab" id="tab-approved" aria-selected="false" aria-controls="panel-det-list" class="tab-btn" data-filter="approved">
+            <span data-i18n="tab_approved">Zatwierdzone</span> (<span id="count-approved">0</span>)
+          </button>
+        </div>
+
+        <div id="panel-det-list" role="tabpanel" tabindex="0" class="detections-list-wrapper">
+          <ul id="detections-list" class="detections-list"></ul>
+        </div>
+      </aside>
+    </main>
+
+    
+    <footer class="bottom-actions">
+      <div class="bottom-left">
+        <button type="button" id="btn-restore" class="btn btn-warning" data-i18n="btn_restore">Odzyskaj oryginał (tylko uprawnieni)</button>
+      </div>
+      <div class="bottom-right">
+        <button type="button" id="btn-reject-job" class="btn btn-danger" data-i18n="btn_reject_job">Odrzuć</button>
+        <button type="button" id="btn-approve-job" class="btn btn-success" data-i18n="btn_approve_publish">Zatwierdź i opublikuj</button>
+      </div>
+    </footer>
+  </div>
+
+  
+  <dialog id="restore-dialog" class="modal-dialog" aria-labelledby="modal-restore-title">
+    <form id="restore-form" method="dialog">
+      <h2 id="modal-restore-title" data-i18n="modal_restore_title">Autoryzacja odzyskania oryginału</h2>
+      <p data-i18n="modal_restore_desc"></p>
+
+      <div id="restore-error" class="alert-error" role="alert" aria-live="assertive" hidden></div>
+
+      <div class="form-group">
+        <label for="restore-totp" data-i18n="label_totp">Kod weryfikacyjny 2FA (6 cyfr)</label>
+        <input type="text" id="restore-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+      </div>
+
+      <div class="modal-buttons">
+        <button type="button" id="btn-cancel-restore" class="btn btn-secondary" data-i18n="btn_cancel">Anuluj</button>
+        <button type="submit" class="btn btn-warning" data-i18n="btn_confirm_restore">Potwierdź i odzyskaj</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
