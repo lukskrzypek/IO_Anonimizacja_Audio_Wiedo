@@ -92,8 +92,17 @@ Wzór: `.env.example` (plik `.env` nie jest wczytywany automatycznie; ustaw zmie
 Konta zakłada się tylko lokalnie skryptem (API nie ma endpointu tworzenia kont):
 
 ```powershell
-python scripts/create_user.py --login redaktor1 --role editor
+python scripts/create_user.py --login redaktor1 --role editor      # rola: editor (domyślnie) | authorized
 ```
+
+Skrypt pyta o hasło (min. 10 znaków) i wypisuje sekret TOTP raz; wymaga `ANON_SECURITY_DIR` i
+`ANON_MASTER_PASSPHRASE`. *Sprawdzone testem z atrapą `getpass` (`tests/security/test_create_user_script.py`),
+interaktywnie niesprawdzone.*
+
+**Ograniczenie na Windows:** moduł security tworzy pliki z trybem 0600 i katalog z 0700, ale Windows ten tryb
+ignoruje (liczy się tylko flaga „tylko do odczytu"). Ochronę zapewniają wtedy uprawnienia NTFS profilu
+użytkownika. Katalog `ANON_SECURITY_DIR` trzymaj w profilu użytkownika (nie w katalogu współdzielonym) i nie
+nadawaj dostępu innym kontom; szczegóły w `src/security/README.md`.
 
 Serwer API z atrapą GUI (niesprawdzone w tej konfiguracji):
 

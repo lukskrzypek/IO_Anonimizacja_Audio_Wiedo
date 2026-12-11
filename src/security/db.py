@@ -17,7 +17,12 @@ CREATE TABLE IF NOT EXISTS users (
     login TEXT PRIMARY KEY, pw_hash TEXT NOT NULL, totp_secret BLOB NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('editor', 'authorized')),
     failed INTEGER NOT NULL DEFAULT 0, locked_until REAL NOT NULL DEFAULT 0,
-    last_totp_step INTEGER NOT NULL DEFAULT 0, created REAL NOT NULL
+    last_totp_step INTEGER NOT NULL DEFAULT 0, created REAL NOT NULL,
+    lock_level INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY, login TEXT NOT NULL, issued REAL NOT NULL,
+    expires REAL NOT NULL, revoked INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS audit (
     id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, event TEXT NOT NULL,
@@ -29,6 +34,16 @@ BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 """
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Dodaje kolumny, których nie było w starszych bazach (`CREATE IF NOT EXISTS` ich nie doda)."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
+    if "lock_level" not in cols:
+        try:
+            conn.execute("ALTER TABLE users ADD COLUMN lock_level INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:  # równoległe połączenie zdążyło pierwsze
+            pass
 
 
 @contextmanager
@@ -43,6 +58,7 @@ def connect() -> Iterator[sqlite3.Connection]:
             except OSError:
                 pass
         conn.executescript(_SCHEMA)
+        _migrate(conn)
         yield conn
     finally:
         conn.close()

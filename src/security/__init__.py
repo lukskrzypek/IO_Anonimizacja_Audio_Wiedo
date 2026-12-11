@@ -13,12 +13,19 @@ from .errors import (
     UserExistsError,
 )
 from .store import load_mapping, recover_original, save_mapping
-from .users import Session, authenticate, create_user
+from .users import (
+    Session,
+    authenticate,
+    authorize_restore,
+    create_user,
+    get_session,
+    logout,
+)
 
 __all__ = [
     "AuthenticationError", "AuthorizationError", "ConfigError", "DecryptionError",
     "NotFoundError", "SecurityError", "Session", "UserExistsError",
-    "audit", "authenticate", "configure", "create_user", "decrypt_blob", "derive_key",
-    "encrypt_blob", "load_mapping", "read_audit", "recover_original", "reset",
-    "save_mapping", "verify_audit_chain",
+    "audit", "authenticate", "authorize_restore", "configure", "create_user", "decrypt_blob",
+    "derive_key", "encrypt_blob", "get_session", "load_mapping", "logout", "read_audit",
+    "recover_original", "reset", "save_mapping", "verify_audit_chain",
 ]  # fmt: skip

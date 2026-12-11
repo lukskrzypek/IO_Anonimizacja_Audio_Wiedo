@@ -19,6 +19,7 @@ from security import (
 )
 
 PW = "silne-haslo"
+JOB = "job_0123456789ab"
 
 
 def login(clock, name, role):
@@ -58,33 +59,33 @@ def test_invalid_ids():
 
 
 def test_recover_denied_for_editor(clock):
-    save_mapping("job1", "d", b"oryginal")
+    save_mapping(JOB, "d", b"oryginal")
     sess = login(clock, "redaktor1", "editor")
     with pytest.raises(AuthorizationError):
-        recover_original(sess, "job1", "d")
+        recover_original(sess, JOB, "d")
     assert [e["event"] for e in read_audit()][-1] == "recover_denied"
 
 
 def test_recover_denied_for_forged_session(clock):
-    save_mapping("job1", "d", b"oryginal")
+    save_mapping(JOB, "d", b"oryginal")
     sess = login(clock, "redaktor1", "editor")
     with pytest.raises(AuthorizationError):
-        recover_original(replace(sess, role="authorized"), "job1", "d")
+        recover_original(replace(sess, role="authorized"), JOB, "d")
 
 
 def test_recover_ok_is_audited_without_content(clock):
-    save_mapping("job1", "d", b"oryginal-tajny")
+    save_mapping(JOB, "d", b"oryginal-tajny")
     sess = login(clock, "szef", "authorized")
-    assert recover_original(sess, "job1", "d") == b"oryginal-tajny"
+    assert recover_original(sess, JOB, "d") == b"oryginal-tajny"
     last = read_audit()[-1]
-    assert last["event"] == "recover" and last["job_id"] == "job1"
+    assert last["event"] == "recover" and last["job_id"] == JOB
     assert "oryginal" not in str(last) and "szef" not in str(last)
 
 
 def test_recover_missing_is_audited(clock):
     sess = login(clock, "szef", "authorized")
     with pytest.raises(NotFoundError):
-        recover_original(sess, "job1", "brak")
+        recover_original(sess, JOB, "brak")
     assert read_audit()[-1]["event"] == "recover_failed"
 
 
@@ -99,7 +100,7 @@ def test_audit_append_only(sec):
 
 def test_audit_chain_detects_tampering(sec):
     for i in range(3):
-        audit("e", "u1", "job", {"i": i})
+        audit("e", "u1", JOB, {"i": i})
     assert verify_audit_chain()
     con = sqlite3.connect(sec / "security.db")
     con.execute("DROP TRIGGER audit_no_update")
@@ -109,7 +110,7 @@ def test_audit_chain_detects_tampering(sec):
 
 
 def test_audit_sanitizes_pii():
-    audit("e", "jan.kowalski", "job", {
+    audit("e", "jan.kowalski", JOB, {
         "name": "Jan Kowalski", "plate": "WX12345", "note": "Jan Kowalski mieszka tu", "n": 3,
     })  # fmt: skip
     e = read_audit()[-1]
