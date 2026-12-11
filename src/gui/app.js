@@ -1,4 +1,4 @@
-```javascript
+
 (() => {
   const TOTAL_DURATION_MS = 60000;
   const JOB_ID = "job_001";
@@ -436,4 +436,4 @@
   loadTranslations();
 })();
 
-```
+
