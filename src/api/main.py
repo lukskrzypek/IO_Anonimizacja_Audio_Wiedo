@@ -1,4 +1,3 @@
-
 import copy
 import json
 from pathlib import Path
@@ -6,7 +5,7 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, PlainTextResponse, FileResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from .mock_data import MOCK_DETECTIONS, MOCK_REPORT, MOCK_STREAM_STATUS
@@ -29,11 +28,15 @@ app = FastAPI(title="System Anonimizacji Wideo i Audio (Mock API v0.2)")
 BASE_DIR = Path(__file__).resolve().parent.parent
 GUI_DIR = BASE_DIR / "gui"
 
+ALLOWED_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".wav", ".mp3"}
+MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB
+
 STATE = {
     "jobs": {
         "job_001": {
             "status": "review",
             "progress": 100,
+            "poll_step": 4,
             "detections": copy.deepcopy(MOCK_DETECTIONS["job_001"]),
         }
     },
@@ -77,20 +80,46 @@ def login(payload: LoginRequest):
 @app.post("/jobs")
 async def create_job(request: Request):
     content_type = request.headers.get("content-type", "")
+    filename = "reportaz_01.mp4"
+
     if "multipart/form-data" in content_type:
         form = await request.form()
+        uploaded_file = form.get("file")
+        if uploaded_file and getattr(uploaded_file, "filename", ""):
+            filename = uploaded_file.filename
+            ext = Path(filename).suffix.lower()
+            if ext not in ALLOWED_EXTENSIONS:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "code": "UNSUPPORTED_FORMAT",
+                        "message_pl": f"Nieobsługiwany format pliku ({ext or 'brak'}). Dozwolone: MP4, MOV, MKV, WEBM, WAV, MP3.",
+                    },
+                )
         config_raw = form.get("config")
         config_dict = json.loads(config_raw) if config_raw else {}
         config = JobConfig(**config_dict)
     else:
         body = await request.json()
+        filename = body.get("filename", filename)
+        ext = Path(filename).suffix.lower()
+        if ext and ext not in ALLOWED_EXTENSIONS:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "UNSUPPORTED_FORMAT",
+                    "message_pl": f"Nieobsługiwany format pliku ({ext}). Dozwolone: MP4, MOV, MKV, WEBM, WAV, MP3.",
+                },
+            )
         config_dict = body.get("config", body)
         config = JobConfig(**config_dict)
 
     job_id = "job_001"
     STATE["jobs"][job_id] = {
-        "status": "review",
-        "progress": 100,
+        "status": "queued",
+        "progress": 0,
+        "poll_step": 0,
+        "filename": filename,
         "config": config.model_dump(),
         "detections": copy.deepcopy(MOCK_DETECTIONS["job_001"]),
     }
@@ -102,6 +131,21 @@ def get_job(job_id: str):
     job = STATE["jobs"].get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message_pl": "Nie znaleziono zadania."})
+
+    # Symulacja kolejki i postępu przetwarzania na danych mockowych
+    steps = [
+        ("queued", 10),
+        ("running", 40),
+        ("running", 75),
+        ("review", 100),
+    ]
+    step_idx = job.get("poll_step", 4)
+    if step_idx < len(steps):
+        status, progress = steps[step_idx]
+        job["status"] = status
+        job["progress"] = progress
+        job["poll_step"] = step_idx + 1
+
     return JobStatusResponse(job_id=job_id, status=job["status"], progress=job["progress"])
 
 
@@ -179,7 +223,11 @@ def restore_original(job_id: str, payload: RestoreRequest, request: Request):
 
 @app.get("/jobs/{job_id}/report", response_model=FileReport)
 def get_job_report(job_id: str):
-    return MOCK_REPORT
+    job = STATE["jobs"].get(job_id)
+    report = MOCK_REPORT.model_copy()
+    if job and job.get("filename"):
+        report.file = job["filename"]
+    return report
 
 
 @app.get("/reports/global")
@@ -229,5 +277,3 @@ def serve_index():
 
 
 app.mount("/static", StaticFiles(directory=str(GUI_DIR)), name="static")
-
-

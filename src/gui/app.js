@@ -1,16 +1,20 @@
-
 (() => {
   const TOTAL_DURATION_MS = 60000;
-  const JOB_ID = "job_001";
+  const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".mkv", ".webm", ".wav", ".mp3"];
+  const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
 
   const state = {
     i18n: {},
     session: null,
+    jobId: "job_001",
+    selectedFile: null,
+    fileValid: true,
     detections: [],
     activeTab: "pending",
     currentTimeMs: 13000,
     selectedDetId: null,
     playTimer: null,
+    pollTimer: null,
   };
 
   async function loadTranslations() {
@@ -35,10 +39,171 @@
     return `${String(mins).padStart(2, "0")}:${secs}`;
   }
 
-  function showGlobalStatus(text) {
+  function formatBytes(bytes) {
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+
+  function showGlobalStatus(text, isError = false) {
     const banner = document.getElementById("global-status");
     banner.textContent = text;
+    banner.classList.toggle("status-banner-error", isError);
     banner.hidden = false;
+  }
+
+  function setFieldError(inputId, errorBoxId, message) {
+    const input = inputId ? document.getElementById(inputId) : null;
+    const box = document.getElementById(errorBoxId);
+    if (message) {
+      box.textContent = message;
+      box.hidden = false;
+      if (input) input.setAttribute("aria-invalid", "true");
+    } else {
+      box.textContent = "";
+      box.hidden = true;
+      if (input) input.removeAttribute("aria-invalid");
+    }
+  }
+
+  function validateFile(file) {
+    if (!file) {
+      state.fileValid = true;
+      setFieldError("input-file", "file-error", "");
+      return true;
+    }
+
+    const dotIdx = file.name.lastIndexOf(".");
+    const ext = dotIdx !== -1 ? file.name.slice(dotIdx).toLowerCase() : "";
+
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      state.fileValid = false;
+      setFieldError(
+        "input-file",
+        "file-error",
+        `Błąd: nieobsługiwany format pliku (${ext || "brak rozszerzenia"}). Wybierz plik MP4, MOV, MKV, WEBM, WAV lub MP3.`
+      );
+      return false;
+    }
+
+    if (file.size === 0) {
+      state.fileValid = false;
+      setFieldError("input-file", "file-error", "Błąd: wybrany plik jest pusty (0 B).");
+      return false;
+    }
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      state.fileValid = false;
+      setFieldError(
+        "input-file",
+        "file-error",
+        `Błąd: plik przekracza maksymalny rozmiar 2 GB (wybrano: ${formatBytes(file.size)}).`
+      );
+      return false;
+    }
+
+    state.fileValid = true;
+    setFieldError("input-file", "file-error", "");
+    return true;
+  }
+
+  function validateRetention() {
+    const input = document.getElementById("input-retention");
+    const raw = input.value.trim();
+    const val = Number(raw);
+
+    if (!raw || !Number.isInteger(val) || val < 5 || val > 30) {
+      setFieldError(
+        "input-retention",
+        "retention-error",
+        "Błąd: okres retencji musi być liczbą całkowitą z przedziału od 5 do 30 dni."
+      );
+      return false;
+    }
+
+    setFieldError("input-retention", "retention-error", "");
+    return true;
+  }
+
+  function validateScope() {
+    const checked = document.querySelectorAll('input[name="scope"]:checked');
+    if (checked.length === 0) {
+      setFieldError(
+        null,
+        "scope-error",
+        "Błąd: wybierz co najmniej jeden zakres anonimizacji (Twarz, Tekst lub Audio)."
+      );
+      return false;
+    }
+    setFieldError(null, "scope-error", "");
+    return true;
+  }
+
+  function updateJobProgressUI(status, progress) {
+    const statusLabels = {
+      queued: t("job_status_queued"),
+      running: t("job_status_running"),
+      review: t("job_status_review"),
+      published: t("job_status_published"),
+      rejected: t("job_status_rejected"),
+      error: t("job_status_error"),
+    };
+
+    const pct = Math.max(0, Math.min(100, Number(progress) || 0));
+    document.getElementById("job-status-text").textContent =
+      statusLabels[status] || status;
+    document.getElementById("job-progress-percent").textContent = `${pct}%`;
+
+    const bar = document.getElementById("job-progress-bar");
+    bar.value = pct;
+    bar.textContent = `${pct}%`;
+  }
+
+  function startJobPolling(jobId) {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+
+    const submitBtn = document.getElementById("btn-anonymize");
+    submitBtn.disabled = true;
+
+    const pollOnce = async () => {
+      try {
+        const res = await fetch(`/jobs/${jobId}`);
+        if (!res.ok) {
+          clearInterval(state.pollTimer);
+          state.pollTimer = null;
+          submitBtn.disabled = false;
+          showGlobalStatus("Nie udało się pobrać statusu zadania.", true);
+          return;
+        }
+
+        const data = await res.json();
+        updateJobProgressUI(data.status, data.progress);
+
+        if (data.status === "review" || data.status === "published" || data.progress >= 100) {
+          clearInterval(state.pollTimer);
+          state.pollTimer = null;
+          submitBtn.disabled = false;
+          await Promise.all([fetchDetections(), fetchReport()]);
+          showGlobalStatus(t("status_msg_anonymized"));
+        } else if (data.status === "error" || data.status === "rejected") {
+          clearInterval(state.pollTimer);
+          state.pollTimer = null;
+          submitBtn.disabled = false;
+          showGlobalStatus("Przetwarzanie zadania zakończyło się błędem.", true);
+        }
+      } catch (err) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+        submitBtn.disabled = false;
+        showGlobalStatus("Błąd połączenia z serwerem podczas sprawdzania postępu.", true);
+      }
+    };
+
+    pollOnce();
+    state.pollTimer = setInterval(pollOnce, 600);
   }
 
   document.getElementById("login-form").addEventListener("submit", async (e) => {
@@ -84,19 +249,20 @@
   document.getElementById("btn-logout").addEventListener("click", () => {
     state.session = null;
     if (state.playTimer) clearInterval(state.playTimer);
+    if (state.pollTimer) clearInterval(state.pollTimer);
     document.getElementById("app-screen").hidden = true;
     document.getElementById("login-screen").hidden = false;
     document.getElementById("input-login").focus();
   });
 
   async function fetchDetections() {
-    const res = await fetch(`/jobs/${JOB_ID}/detections`);
+    const res = await fetch(`/jobs/${state.jobId}/detections`);
     state.detections = await res.json();
     renderAll();
   }
 
   async function fetchReport() {
-    const res = await fetch(`/jobs/${JOB_ID}/report`);
+    const res = await fetch(`/jobs/${state.jobId}/report`);
     const report = await res.json();
     const container = document.getElementById("report-stats");
     const items = [
@@ -116,14 +282,49 @@
   }
 
   document.getElementById("input-file").addEventListener("change", (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files[0] || null;
+    state.selectedFile = file;
+    const isValid = validateFile(file);
+
     if (file) {
-      document.getElementById("current-file-label").textContent = file.name;
+      document.getElementById("current-file-label").textContent = `${file.name} (${formatBytes(file.size)})`;
+      if (isValid) {
+        document.getElementById("preview-file-caption").textContent = `PODGLĄD WIDEO: ${file.name}`;
+      }
+    } else {
+      document.getElementById("current-file-label").textContent = "reportaz_01.mp4";
+      document.getElementById("preview-file-caption").textContent = "PODGLĄD WIDEO: reportaz_01.mp4";
     }
+  });
+
+  document.getElementById("input-retention").addEventListener("input", () => {
+    validateRetention();
+  });
+
+  document.querySelectorAll('input[name="scope"]').forEach((cb) => {
+    cb.addEventListener("change", () => {
+      validateScope();
+    });
   });
 
   document.getElementById("job-config-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const summaryBox = document.getElementById("form-error-summary");
+    summaryBox.hidden = true;
+
+    const okFile = validateFile(state.selectedFile);
+    const okScope = validateScope();
+    const okRetention = validateRetention();
+
+    if (!okFile || !okScope || !okRetention) {
+      summaryBox.textContent = "Formularz zawiera błędy walidacji. Popraw zaznaczone pola przed uruchomieniem.";
+      summaryBox.hidden = false;
+      if (!okFile) document.getElementById("input-file").focus();
+      else if (!okScope) document.getElementById("scope-face").focus();
+      else document.getElementById("input-retention").focus();
+      return;
+    }
+
     const scopes = Array.from(
       document.querySelectorAll('input[name="scope"]:checked')
     ).map((cb) => cb.value);
@@ -143,20 +344,30 @@
       language: "pl",
     };
 
+    const formData = new FormData();
+    formData.append("config", JSON.stringify(config));
+    if (state.selectedFile) {
+      formData.append("file", state.selectedFile);
+    }
+
     const res = await fetch("/jobs", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ config }),
+      body: formData,
     });
 
+    const data = await res.json();
     if (!res.ok) {
-      const err = await res.json();
-      showGlobalStatus(err.message_pl || "Błąd konfiguracji zadania.");
+      const msg = data.detail?.message_pl || data.message_pl || "Błąd konfiguracji zadania.";
+      summaryBox.textContent = msg;
+      summaryBox.hidden = false;
+      showGlobalStatus(msg, true);
       return;
     }
 
-    await fetchDetections();
-    showGlobalStatus(t("status_msg_anonymized"));
+    state.jobId = data.job_id || "job_001";
+    updateJobProgressUI("queued", 0);
+    showGlobalStatus(t("status_msg_job_started"));
+    startJobPolling(state.jobId);
   });
 
   const slider = document.getElementById("timeline-slider");
@@ -187,7 +398,7 @@
       label: "manual_mask",
     };
 
-    const res = await fetch(`/jobs/${JOB_ID}/detections`, {
+    const res = await fetch(`/jobs/${state.jobId}/detections`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -225,7 +436,7 @@
   }
 
   async function updateDetectionStatus(detId, newStatus) {
-    const res = await fetch(`/jobs/${JOB_ID}/detections/${detId}`, {
+    const res = await fetch(`/jobs/${state.jobId}/detections/${detId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: newStatus }),
@@ -239,13 +450,15 @@
   }
 
   document.getElementById("btn-approve-job").addEventListener("click", async () => {
-    const res = await fetch(`/jobs/${JOB_ID}/approve`, { method: "POST" });
+    const res = await fetch(`/jobs/${state.jobId}/approve`, { method: "POST" });
     if (res.ok) {
+      updateJobProgressUI("published", 100);
       showGlobalStatus(t("status_msg_published"));
     }
   });
 
   document.getElementById("btn-reject-job").addEventListener("click", () => {
+    updateJobProgressUI("rejected", 100);
     showGlobalStatus(t("status_msg_rejected"));
   });
 
@@ -266,7 +479,7 @@
     errBox.hidden = true;
 
     const totp_code = document.getElementById("restore-totp").value.trim();
-    const res = await fetch(`/jobs/${JOB_ID}/restore`, {
+    const res = await fetch(`/jobs/${state.jobId}/restore`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -435,5 +648,3 @@
 
   loadTranslations();
 })();
-
-
