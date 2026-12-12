@@ -227,3 +227,24 @@ Zapis z A2.3 („wejście H.265 jest przekodowane do H.264") przestaje obowiązy
 H.265 na wejściu idzie w `libx265` (profil z `h264_nvenc` w ustawieniach bierze `hevc_nvenc`), ze znacznikiem `hvc1` także przy składaniu w `core.media.mux`.
 `h264_nvenc` / `hevc_nvenc` są używane tylko wtedy, gdy `ffmpeg -encoders` je wymienia **i** kodowanie jednej klatki kończy się kodem 0. Inaczej zostaje `libx264`.
 Próba jednej klatki nie jest pomiarem na RTX: w logu `nvenc=unverified_on_gpu`. **Niesprawdzone na GPU.**
+
+## 2026-12-12 · Modele pobierane przez `scripts/download_models.py` (przypięte wersje i SHA-256)
+
+Tabela jest czytana przez skrypt (wiersze zaczynające się od `| `klucz` | `sha256``): to jedyne źródło skrótów.
+Skróty `model.bin` zgodne z SHA-256 LFS na Hugging Face; pozostałe policzone po pobraniu przypiętej rewizji.
+
+- YuNet: `opencv/opencv_zoo` commit `48b10fa505aeb51fbd127fc60a5c660040e823b7`, katalog `models/face_detection_yunet`, licencja MIT.
+- Whisper (CTranslate2): `Systran/faster-whisper-base` rewizja `ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66`; `Systran/faster-whisper-small` rewizja `536b0662742c02347bc0e980a01041f333bce120`. Karta modelu na HF: licencja `mit` (**wagi i dane treningowe Whispera: niepotwierdzone poza kartą modelu**).
+- Profil `dev`: YuNet + Whisper base. Profil `gpu`: YuNet + Whisper small. Wagi YOLOX nie są pobierane (jeszcze ich nie ma).
+
+| Klucz | SHA-256 | Rozmiar |
+|---|---|---|
+| `yunet/face_detection_yunet_2023mar.onnx` | `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` | 232 589 B |
+| `faster-whisper-base/config.json` | `56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a` | 2 309 B |
+| `faster-whisper-base/model.bin` | `d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9` | 145 217 532 B |
+| `faster-whisper-base/tokenizer.json` | `fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab` | 2 203 239 B |
+| `faster-whisper-base/vocabulary.txt` | `34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913` | 459 861 B |
+| `faster-whisper-small/config.json` | `b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828` | 2 370 B |
+| `faster-whisper-small/model.bin` | `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671` | 483 546 902 B |
+| `faster-whisper-small/tokenizer.json` | `fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab` | 2 203 239 B |
+| `faster-whisper-small/vocabulary.txt` | `34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913` | 459 861 B |

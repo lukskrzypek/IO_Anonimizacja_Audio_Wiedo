@@ -63,8 +63,9 @@ python -c "import onnxruntime as o; print(o.get_available_providers())"   # ocze
 Na CPU (sprawdzone, patrz `STATUS.md`) wystarcza extra `cpu`: `import onnxruntime` i VAD z `faster_whisper.vad`
 na syntetycznym sygnale. Tej procedury GPU nie uruchamiano.
 
-Modele pobierz raz (potrzebny internet): `python scripts/download_models.py base small` (ASR);
-wagi YuNet opisuje `src/vision/README.md`.
+Modele pobierz raz (potrzebny internet): `python scripts/download_models.py --profile dev` (YuNet + Whisper base)
+albo `--profile gpu` (YuNet + Whisper small) do `models/`; skróty SHA-256 są w `docs/decyzje.md`. Potem
+`$env:ANON_AUDIO_MODEL_DIR = "models"`. *Profil `dev` sprawdzony; `gpu` (Whisper small) niesprawdzony.*
 
 ## Profile `dev` i `gpu`
 
@@ -111,9 +112,10 @@ Konta zakłada się tylko lokalnie skryptem (API nie ma endpointu tworzenia kont
 
 ```powershell
 python scripts/create_user.py --login redaktor1 --role editor      # rola: editor (domyślnie) | authorized
+python scripts/create_user.py                                      # bez opcji: pyta o login i rolę
 ```
 
-Skrypt pyta o hasło (min. 10 znaków) i wypisuje sekret TOTP raz; wymaga `ANON_SECURITY_DIR` i
+Skrypt pyta o hasło (min. 10 znaków; getpass, bez echa) i wypisuje sekret TOTP (base32) oraz URI `otpauth://` raz; wymaga `ANON_SECURITY_DIR` i
 `ANON_MASTER_PASSPHRASE`. *Sprawdzone testem z atrapą `getpass` (`tests/security/test_create_user_script.py`),
 interaktywnie niesprawdzone.*
 
@@ -148,7 +150,18 @@ node --test tests/gui/logic.test.js
 
 `node --test` (Node 18+; sprawdzone na Node 24) uruchamia testy logiki GUI (`src/gui/logic.js`: walidacja formularza, ostrzeżenia, obsługa kodów restore). Podanie samego katalogu `tests/gui` nie działa w Node 24.
 
-Testy z prawdziwym ASR wymagają zmiennych `ANON_AUDIO_TEST_PL` i `ANON_AUDIO_TEST_EN` (inaczej są pomijane).
+Testy z prawdziwym ASR wymagają zmiennych `ANON_AUDIO_TEST_PL` i `ANON_AUDIO_TEST_EN` (inaczej są pomijane):
+
+```powershell
+python scripts/make_speech_samples.py        # syntetyczne nagrania TTS + adnotacje (Windows, System.Speech)
+$env:ANON_AUDIO_MODEL_DIR = "models"
+$env:ANON_AUDIO_TEST_PL = "data\samples\speech_pl.wav"; $env:ANON_AUDIO_TEST_EN = "data\samples\speech_en.wav"
+pytest tests/audio
+python scripts/bench_audio.py data\samples\speech_pl.wav --profile dev --lang pl --repeat 3
+python scripts/eval_audio_pii.py data\samples\speech_pl.wav --profile dev --model-dir models   # WER + recall
+```
+
+Nagrania TTS **nie są reprezentatywne dla FR-07**: służą do sprawdzenia mechaniki i wstępnych liczb. *Sprawdzone na Windows 11, PowerShell 5.1.*
 
 ## Struktura repozytorium
 

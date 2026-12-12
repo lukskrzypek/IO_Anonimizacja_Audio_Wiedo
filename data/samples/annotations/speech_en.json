@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "language": "en",
+  "synthetic": true,
+  "note": "TTS, nie reprezentatywne dla FR-07; dane osobowe wymyślone.",
+  "engine": "System.Speech (PowerShell 5.1)",
+  "voice": "Microsoft Zira Desktop",
+  "sample_rate": 16000,
+  "gap_ms": 500,
+  "duration_ms": 26695,
+  "reference_text": "Good evening everyone. My name is John Smith and I am a reporter. Please call me on two zero two five five five zero one four seven. I live at 221 Baker Street in London. You can write to me at sarah dot miller at example dot com. Doctor Emily Brown filed the request at the city office. It will be sunny tomorrow.",
+  "sentences": [
+    {
+      "index": 0,
+      "text": "Good evening everyone.",
+      "start_ms": 0,
+      "end_ms": 1975,
+      "has_pii": false,
+      "pii": []
+    },
+    {
+      "index": 1,
+      "text": "My name is John Smith and I am a reporter.",
+      "start_ms": 2475,
+      "end_ms": 5630,
+      "has_pii": true,
+      "pii": [
+        {
+          "label": "name",
+          "text": "John Smith",
+          "keys": [
+            "john",
+            "smith"
+          ],
+          "digits": ""
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "text": "Please call me on two zero two five five five zero one four seven.",
+      "start_ms": 6130,
+      "end_ms": 11005,
+      "has_pii": true,
+      "pii": [
+        {
+          "label": "phone",
+          "text": "202 555 0147",
+          "keys": [],
+          "digits": "2025550147"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "text": "I live at 221 Baker Street in London.",
+      "start_ms": 11505,
+      "end_ms": 15085,
+      "has_pii": true,
+      "pii": [
+        {
+          "label": "address",
+          "text": "221 Baker Street",
+          "keys": [
+            "221",
+            "baker"
+          ],
+          "digits": ""
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "text": "You can write to me at sarah dot miller at example dot com.",
+      "start_ms": 15585,
+      "end_ms": 19585,
+      "has_pii": true,
+      "pii": [
+        {
+          "label": "email",
+          "text": "sarah.miller@example.com",
+          "keys": [
+            "sarah",
+            "miller",
+            "example"
+          ],
+          "digits": ""
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "text": "Doctor Emily Brown filed the request at the city office.",
+      "start_ms": 20085,
+      "end_ms": 24080,
+      "has_pii": true,
+      "pii": [
+        {
+          "label": "name",
+          "text": "Emily Brown",
+          "keys": [
+            "emily",
+            "brown"
+          ],
+          "digits": ""
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "text": "It will be sunny tomorrow.",
+      "start_ms": 24580,
+      "end_ms": 26695,
+      "has_pii": false,
+      "pii": []
+    }
+  ]
+}

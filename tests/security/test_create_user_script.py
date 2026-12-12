@@ -82,3 +82,19 @@ def test_missing_config_exit_1(monkeypatch, capsys, sec):
     passwords(monkeypatch, PW, PW)
     assert script.main(["--login", "redaktor1"]) == 1
     assert "konfiguracji" in capsys.readouterr().err
+
+
+def test_prompts_for_login_and_role_when_not_given(env, monkeypatch, capsys):
+    answers = iter(["redaktor2", "authorized"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
+    passwords(monkeypatch, PW, PW)
+    assert script.main([]) == 0
+    out = capsys.readouterr().out
+    assert "'redaktor2' (authorized)" in out and "otpauth://totp/" in out and PW not in out
+
+
+def test_prompted_invalid_role_exit_2(env, monkeypatch, capsys):
+    answers = iter(["redaktor3", "admin"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
+    assert script.main([]) == 2
+    assert "Nieznana rola" in capsys.readouterr().err
