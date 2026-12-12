@@ -39,6 +39,27 @@ def now() -> float:
     return time.time()
 
 
+def atomic_write_bytes(path: Path, data: bytes) -> None:
+    """Zapis atomowy: plik tymczasowy w tym samym katalogu, fsync, `os.replace`.
+
+    Plik powstaje z trybem 0600 (POSIX). Na Windows `mode` w `os.open` jest ignorowany poza
+    flagą tylko-do-odczytu, więc ochronę zapewniają uprawnienia katalogu użytkownika (README)."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{os.urandom(4).hex()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def configure(
     data_dir: str | os.PathLike[str] | None = None, passphrase: str | None = None
 ) -> None:
@@ -63,7 +84,7 @@ def configure(
         salt = salt_path.read_bytes()
     else:
         salt = os.urandom(16)
-        salt_path.write_bytes(salt)
+        atomic_write_bytes(salt_path, salt)
     master = derive_key(p, salt)
 
     check_path = path / _CHECK_FILE
@@ -75,7 +96,7 @@ def configure(
         if not ok:
             raise ConfigError("Błędne hasło główne.")
     else:
-        check_path.write_bytes(encrypt_blob(_CHECK_PLAINTEXT, master))
+        atomic_write_bytes(check_path, encrypt_blob(_CHECK_PLAINTEXT, master))
 
     _state = _State(path, master)
 

@@ -8,8 +8,14 @@ dev:
   samples_dir: data/samples
   output_dir: data/output
   mappings_dir: data/mappings
+  max_upload_bytes: 2147483648
+  reporter_photos_dir: data/reporter_photos
   vision:
     face_score_threshold: 0.6
+    face_tiling: auto
+    face_tile_size: 960
+    face_tile_overlap: 0.2
+    face_tiling_min_side: 1920
     plate_score_threshold: 0.4
     plate_tiling: "off"
     video_encoder: libx264
@@ -24,8 +30,14 @@ gpu:
   samples_dir: data/samples
   output_dir: data/output
   mappings_dir: data/mappings
+  max_upload_bytes: 2147483648
+  reporter_photos_dir: data/reporter_photos
   vision:
     face_score_threshold: 0.6
+    face_tiling: auto
+    face_tile_size: 960
+    face_tile_overlap: 0.2
+    face_tiling_min_side: 1920
     plate_score_threshold: 0.4
     plate_tiling: auto
     plate_tile_size: 960

@@ -13,12 +13,18 @@ from audio import AudioModelError, AudioSettings, JobConfig, process_audio
 CASES = [("pl", "ANON_AUDIO_TEST_PL"), ("en", "ANON_AUDIO_TEST_EN")]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(("lang", "env"), CASES)
 def test_real_asr(lang, env, tmp_path):
     sample = os.environ.get(env)
     if not sample or not os.path.exists(sample):
         pytest.skip(f"brak próbki ({env})")
-    settings = AudioSettings("dev", model="tiny", model_dir=os.environ.get("ANON_AUDIO_MODEL_DIR"))
+    # model: ANON_AUDIO_MODEL albo domyślny dla profilu dev (base, patrz scripts/download_models.py)
+    settings = AudioSettings(
+        "dev",
+        model=os.environ.get("ANON_AUDIO_MODEL") or None,
+        model_dir=os.environ.get("ANON_AUDIO_MODEL_DIR"),
+    )
     try:
         dets = process_audio(
             sample, str(tmp_path / "o.wav"), JobConfig(scope=["audio"], language=lang),

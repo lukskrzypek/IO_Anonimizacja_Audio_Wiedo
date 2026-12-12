@@ -1,6 +1,9 @@
-# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.2)
+﻿# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.4)
 
-> v0.2: dodano `authorize_restore` (sekcja 5), endpointy transmisji `/streams` i ponowne 2FA przy `restore` (sekcja 6).
+> **Changelog**
+> - **v0.4 (2026-12-12):** `core.restore_original(session, job_id, totp_code)` sam woła `authorize_restore`; podgląd z krótkotrwałym tokenem (`preview-link`, `/preview/{token}`); `POST /jobs/{id}/render`; pole `preview_stale`; uwaga o bbox bez śledzenia. Szczegóły w sekcji 10.
+> - **v0.3 (2026-12-12):** decyzje stabilizacyjne, szczegóły w sekcji 9 (konta i sesje, `authorize_restore`, zasady API, upload, typy wspólne, zakresy, id detekcji, `voice_mode=modify`, `warnings`).
+> - v0.2: dodano `authorize_restore` (sekcja 5), endpointy transmisji `/streams` i ponowne 2FA przy `restore` (sekcja 6).
 
 Zmiany tylko po uzgodnieniu całego zespołu. Po każdej zmianie podnieś wersję i powiadom osoby B i C,
 bo ich paczki zadań zawierają kopię tego pliku.
@@ -39,6 +42,7 @@ bo ich paczki zadań zawierają kopię tego pliku.
 - `label` (opcjonalnie): rodzaj danych osobowych, np. `phone`, `pesel`, `email`, `name`.
 - `status`: `auto` | `approved` | `rejected` | `manual` (dodane ręcznie przez redaktora).
 - Czas w milisekundach od początku materiału.
+- **Uwaga (v0.4):** do tygodnia 5 (śledzenie) `bbox` detekcji wideo opisuje sumę ramek całego odcinka, nie pozycję w danej klatce.
 
 ## 3. Moduł audio (`src/audio`)
 ```python
@@ -70,14 +74,17 @@ def authenticate(login: str, password: str, totp_code: str) -> Session  # wyjąt
 def audit(event: str, user: str, job_id: str | None, details: dict) -> None  # log, bez danych osobowych
 def authorize_restore(session: Session, job_id: str, totp_code: str) -> None  # wyjątek, jeśli brak roli `authorized` lub zły kod 2FA; zapisuje audit("restore", ...)
 ```
-Podział odpowiedzialności przy odzyskiwaniu: **autoryzację** (`authorize_restore`, rola, ponowne 2FA, audyt) robi B (`security`), a **mechanikę odtworzenia** (`restore_original(job_id)` w `core`: odszyfrowanie fragmentów i złożenie materiału) robi A. `restore_original` wywołuje `authorize_restore` przed jakimkolwiek odszyfrowaniem.
+Podział odpowiedzialności przy odzyskiwaniu: **autoryzację** (`authorize_restore`, rola, ponowne 2FA, audyt) robi B (`security`), a **mechanikę odtworzenia** (`restore_original(session, job_id, totp_code)` w `core`, od v0.4: odszyfrowanie fragmentów i złożenie materiału) robi A. `restore_original` sam wywołuje `authorize_restore` przed jakimkolwiek odszyfrowaniem (jedno źródło prawdy, patrz sekcja 10 a).
 
 ## 6. API (GUI ↔ core), FastAPI
 | Metoda | Ścieżka | Opis |
 |---|---|---|
 | POST | `/auth/login` | login + hasło + kod 2FA, zwraca sesję |
 | POST | `/jobs` | plik lub adres RTSP + `JobConfig`, zwraca `job_id` |
-| GET | `/jobs/{id}` | status: `queued`, `running`, `review`, `published`, `rejected`, `error` + postęp 0–100 |
+| GET | `/jobs/{id}` | status: `queued`, `running`, `review`, `published`, `rejected`, `error` + postęp 0–100 + `warnings` + `preview_stale` (v0.4) |
+| POST | `/jobs/{id}/preview-link` | (v0.4) link do podglądu: `{"url": "/preview/<token>", "expires_in": 300}` |
+| GET | `/preview/{token}` | (v0.4) anonimizowany wynik, bez nagłówka Authorization, z Range |
+| POST | `/jobs/{id}/render` | (v0.4) 202, ponowne nałożenie masek na oryginał wg aktualnych detekcji |
 | GET | `/jobs/{id}/detections` | lista `Detection` |
 | PATCH | `/jobs/{id}/detections/{det_id}` | zmiana `status`/`bbox` (korekta redaktora) |
 | POST | `/jobs/{id}/detections` | dodanie maski ręcznej (`status: manual`) |
@@ -104,3 +111,68 @@ Podział odpowiedzialności przy odzyskiwaniu: **autoryzację** (`authorize_rest
 ## 8. Błędy walidacji (komunikaty dla użytkownika po polsku)
 Nieobsługiwany format/kodek, materiał dłuższy niż 30 min, rozdzielczość poza 720p–4K, retencja poza 5–30 dni, brak 2FA.
 Moduły zgłaszają je jako wyjątek `ValidationError(code, message_pl)`.
+
+## 9. Ustalenia v0.3
+Obowiązują ponad wcześniejszymi sekcjami, tam gdzie się z nimi różnią.
+
+**a) Konta.** `create_user(login: str, password: str, role: str = "editor") -> str` (zwraca sekret TOTP); `role`: `"editor"` | `"authorized"`.
+Konta zakłada się tylko lokalnie skryptem `scripts/create_user.py`. API nie ma endpointu tworzenia kont.
+
+**b) Sesje.** `authenticate(login, password, totp_code) -> Session` (pola: `token`, `login`, `role`, `expires`).
+`get_session(token: str) -> Session`: wyjątek, gdy sesja wygasła lub została unieważniona; rola jest czytana z bazy, nie z tokenu.
+`logout(token: str) -> None` unieważnia sesję.
+
+**c) Odzyskiwanie.** `authorize_restore(session, job_id, totp_code) -> None` wymaga roli `authorized` (czytanej z bazy) i kodu TOTP
+z NOWEGO kroku czasu (innego niż użyty przy logowaniu). Zapisuje `audit("restore", ...)` także przy odmowie (`restore_denied`).
+
+**d) API.**
+- Każdy endpoint poza `POST /auth/login` wymaga nagłówka `Authorization: Bearer <token>`.
+- Każdy błąd ma kształt `{"code": "...", "message_pl": "..."}` na najwyższym poziomie (bez klucza `detail`).
+- Nowy endpoint `POST /jobs/{id}/reject`.
+- Metody GET nie mają efektów ubocznych.
+- `job_id` jest nieprzewidywalny: `job_` + 12 znaków hex.
+- `POST /jobs/{id}/restore` zwraca 501 z `code: "restore_unavailable"`, dopóki nie istnieje `core.restore_original`
+  (nigdy `restored: true` bez odszyfrowania).
+- `?format` przyjmuje tylko `json` lub `csv`.
+- `POST /streams` przyjmuje wyłącznie adresy `rtsp://`.
+
+**e) Upload.** Tylko MP4, MOV i MP3. Limit `max_upload_bytes` z profilu (domyślnie 2 GB), egzekwowany w trakcie zapisu strumienia.
+Sprawdzenie sygnatury kontenera oraz `validate_media`.
+
+**f) Typy wspólne.** `Detection` = `core.types.Detection`, `JobConfig` = `core.config.JobConfig`,
+`ValidationError` = `core.errors.ValidationError`. Moduły nie mają własnych kopii ani „atrap typów".
+
+**g) Zakresy (`scope`).** `face` obejmuje twarze i tablice, `txt` to tekst w kadrze (OCR), `audio` to mowa i głos.
+
+**h) Id detekcji.** Niepusty, unikalny w obrębie zadania; prefiksy: `det_v` (wideo), `det_a` (audio), `det_m` (ręczne).
+
+**i) `voice_mode=modify`.** Do tygodnia 5 backend zwraca `ValidationError("voice_mode_unavailable", <komunikat po polsku>)`,
+a GUI wyłącza tę opcję.
+
+**j) Ostrzeżenia.** Wynik pipeline ma pole `warnings: list[str]` (np. `plates_inactive`, `audio_stub`, `video_stub`).
+API zwraca je w `GET /jobs/{id}`, a GUI je pokazuje.
+
+## 10. Ustalenia v0.4
+Obowiązują ponad wcześniejszymi sekcjami, tam gdzie się z nimi różnią.
+
+**a) Odzyskiwanie: jedno źródło prawdy.** `core.restore_original(session, job_id, totp_code)` sam woła `security.authorize_restore`
+(jedno wywołanie). Dopóki tej funkcji nie ma, API zostaje przy: `authorize_restore`, potem 501 `restore_unavailable`.
+Gdy powstanie (A3.3), API przestaje wołać `authorize_restore` samo i woła wyłącznie `restore_original`.
+
+**b) Podgląd bez nagłówka Authorization** (element `<video>` go nie wysyła, a pobieranie całego pliku jako blob nie działa dla dużych plików).
+- `POST /jobs/{id}/preview-link` (wymaga sesji) zwraca `{"url": "/preview/<token>", "expires_in": 300}`.
+  Token: losowy, podpisany HMAC, krótkotrwały (5 min), powiązany z `job_id` i sesją, nieprzewidywalny.
+- `GET /preview/{token}` zwraca anonimizowany wynik (`video/mp4` albo `audio/mpeg`), obsługuje Range (206),
+  zwraca 410 po wygaśnięciu oraz 409 `{"code","message_pl"}`, gdy status zadania nie jest `review` ani `published`.
+  Token niepoprawny lub podrobiony: 403 `preview_token_invalid`. Wygasły lub unieważniony: 410 `preview_token_expired`.
+- Token nie może trafiać do logów dostępowych (maskuj ścieżkę `/preview/*`).
+- CSP: dodane `media-src 'self'`. Wylogowanie unieważnia wydane tokeny.
+
+**c) Render.** `POST /jobs/{id}/render` (202): ponowne nałożenie masek na ORYGINAŁ wg aktualnych detekcji.
+Maskowane są detekcje o statusie `auto`, `approved`, `manual`; status `rejected` nie jest maskowany.
+Status zadania: `review` -> `running` (postęp 0–100) -> `review`. 409 `job_not_in_review`, gdy zadanie nie jest w `review`.
+
+**d) Podgląd jest nieaktualny do czasu renderu.** PATCH i POST detekcji nie zmieniają podglądu do momentu `render`.
+`GET /jobs/{id}` ma pole `preview_stale: bool` (true, gdy są zmiany detekcji od ostatniego renderu).
+
+**e) Uwaga o bbox.** Do tygodnia 5 (śledzenie) `bbox` detekcji wideo opisuje sumę ramek całego odcinka, nie pozycję w danej klatce.

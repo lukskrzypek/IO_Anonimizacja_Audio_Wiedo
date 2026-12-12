@@ -45,7 +45,7 @@ Kod powstaje na słabych laptopach bez GPU, testy i demo idą na RTX 3060 Ti (8 
 - Python 3.11, typy (`mypy` czysty), `ruff`, `pytest`. Każda funkcja publiczna ma test na próbce z `data/samples/`.
 - Modele ML ładuj leniwie i jednokrotnie. Ścieżki i progi bierz z konfiguracji, bez magicznych liczb w kodzie.
 - Żadnych danych osobowych ani surowych oryginałów w logach. Klucze i poświadczenia nie trafiają do repo.
-- Sprawdzaj licencje bibliotek (np. YOLO od Ultralytics jest AGPL, a produkt jest komercyjny dla klienta). Zanotuj wybór w `docs/decyzje.md`.
+- Każdą zależność, model i zbiór wpisuj do `docs/decyzje.md` z licencją; GPL/AGPL/NC są dozwolone w projekcie akademickim.
 - Komunikaty dla użytkownika po polsku, kod i komentarze po angielsku lub polsku, ale spójnie.
 
 ## Definicja „gotowe" dla zadania
@@ -85,3 +85,12 @@ bez czekania na prośbę. Zasady:
 - Jeśli wymaganie jest niejasne, zapytaj, zamiast zgadywać (źródło prawdy: dokumentacja IO i notatki klienta).
 - Nie dodawaj funkcji spoza bieżącego tygodnia z `PLAN.md`.
 - `README.md` aktualizuj, gdy zmienia się instalacja, uruchomienie, skrypty lub zależności. Komendy w README muszą być sprawdzone: jeśli ich nie uruchomiłeś, oznacz je w README jako niesprawdzone i zapisz to w `STATUS.md`.
+
+
+## Tryb stabilizacji
+Obowiązuje do odwołania (kontrakty v0.3).
+- Praca na gałęzi `fix/stabilizacja` (tag startowy `tydzien-2-przed-naprawa`).
+- [PROBLEM] zamykasz dopiero z dowodem: nazwa testu, który przechodzi, oraz wpis w dzienniku `STATUS.md`. Bez dowodu zostaje otwarty.
+- Moduły importują typy z `core` (`core.types.Detection`, `core.config.JobConfig`, `core.errors.ValidationError`). Zakaz własnych kopii i „atrap typów".
+- Pipeline nie może zakończyć się „sukcesem" po cichu, gdy detektor lub moduł jest atrapą: wynik zawsze ma `warnings` (np. `plates_inactive`, `audio_stub`, `video_stub`).
+- PowerShell 5.1: bez `&&` (osobne polecenia albo `;`).

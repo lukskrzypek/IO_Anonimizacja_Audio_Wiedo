@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -27,7 +27,7 @@ class Transcriber(Protocol):
     def transcribe(self, audio_16k_mono: np.ndarray, language: str) -> list[Word]: ...
 
 
-_models: dict[tuple, object] = {}
+_models: dict[tuple[Any, ...], Any] = {}
 _lock = threading.RLock()
 
 
@@ -36,7 +36,7 @@ class FasterWhisperTranscriber:
         self.settings = (settings or AudioSettings.from_env()).resolved()
         self.device, self.compute_type = effective_device(self.settings)
 
-    def _load(self):
+    def _load(self) -> Any:
         from faster_whisper import WhisperModel
 
         key = (self.settings.model, self.device, self.compute_type, self.settings.model_dir)
@@ -73,7 +73,7 @@ class FasterWhisperTranscriber:
             self.device, self.compute_type = "cpu", "int8"  # np. CUDA out of memory
             return self._run(self._load(), audio_16k_mono, language)
 
-    def _run(self, model, audio: np.ndarray, language: str) -> list[Word]:
+    def _run(self, model: Any, audio: np.ndarray, language: str) -> list[Word]:
         segments, _ = model.transcribe(
             audio,
             language=language,

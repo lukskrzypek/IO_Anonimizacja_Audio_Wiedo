@@ -1,35 +1,41 @@
 (() => {
+  const L = window.GuiLogic;
   const TOTAL_DURATION_MS = 60000;
-  const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".mkv", ".webm", ".wav", ".mp3"];
-  const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
+  const POLL_INTERVAL_MS = 600;
+  const NET_RETRY_MS = 2000;
+  const NET_RETRY_MAX = 5;
+  const JOB_STATUSES = ["queued", "running", "review", "published", "rejected", "error"];
+  const DET_STATUSES = ["auto", "manual", "approved", "rejected"];
 
   const state = {
     i18n: {},
-    session: null,
-    jobId: "job_001",
+    session: null, // token tylko w pamięci skryptu, nigdzie nie zapisywany
+    jobId: null,
     selectedFile: null,
-    fileValid: true,
     detections: [],
     activeTab: "pending",
-    currentTimeMs: 13000,
+    currentTimeMs: 0,
     selectedDetId: null,
     playTimer: null,
-    pollTimer: null,
+    pollTimeout: null,
+    pollRun: 0,
   };
 
+  const $ = (id) => document.getElementById(id);
+
+  // ---- teksty ------------------------------------------------------------------------------
   async function loadTranslations() {
     const res = await fetch("/static/i18n_pl.json");
     state.i18n = await res.json();
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      const key = el.getAttribute("data-i18n");
-      if (state.i18n[key]) {
-        el.textContent = state.i18n[key];
-      }
+    document.querySelectorAll("[data-i18n]").forEach((node) => {
+      const key = node.getAttribute("data-i18n");
+      if (state.i18n[key]) node.textContent = state.i18n[key];
     });
   }
 
-  function t(key) {
-    return state.i18n[key] || key;
+  function t(key, params) {
+    const template = state.i18n[key] || key;
+    return params ? L.format(template, params) : template;
   }
 
   function formatTime(ms) {
@@ -45,338 +51,455 @@
     return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   }
 
+  // ---- budowanie DOM przez createElement (dane z API i od użytkownika tylko przez textContent) -----
+  function el(tag, opts = {}, children = []) {
+    const node = document.createElement(tag);
+    if (opts.className) node.className = opts.className;
+    if (opts.text !== undefined) node.textContent = String(opts.text);
+    if (opts.attrs) {
+      Object.entries(opts.attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+    }
+    children.forEach((c) => node.appendChild(c));
+    return node;
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  // ---- komunikaty ---------------------------------------------------------------------------
   function showGlobalStatus(text, isError = false) {
-    const banner = document.getElementById("global-status");
+    const banner = $("global-status");
     banner.textContent = text;
     banner.classList.toggle("status-banner-error", isError);
     banner.hidden = false;
   }
 
-  function setFieldError(inputId, errorBoxId, message) {
-    const input = inputId ? document.getElementById(inputId) : null;
-    const box = document.getElementById(errorBoxId);
+  function setFieldError(controls, errorBoxId, message) {
+    const box = $(errorBoxId);
+    const list = controls ? (Array.isArray(controls) ? controls : [controls]) : [];
     if (message) {
       box.textContent = message;
       box.hidden = false;
-      if (input) input.setAttribute("aria-invalid", "true");
+      list.forEach((c) => {
+        c.setAttribute("aria-invalid", "true");
+        const base = (c.dataset.baseDescribedby || "").split(" ").filter(Boolean);
+        if (!base.includes(errorBoxId)) base.push(errorBoxId);
+        c.setAttribute("aria-describedby", base.join(" "));
+      });
     } else {
       box.textContent = "";
       box.hidden = true;
-      if (input) input.removeAttribute("aria-invalid");
+      list.forEach((c) => c.removeAttribute("aria-invalid"));
+      list.forEach((c) => {
+        if (c.dataset.baseDescribedby) c.setAttribute("aria-describedby", c.dataset.baseDescribedby);
+        else c.removeAttribute("aria-describedby");
+      });
     }
   }
 
-  function validateFile(file) {
-    if (!file) {
-      state.fileValid = true;
-      setFieldError("input-file", "file-error", "");
-      return true;
+  function scopeBoxes() {
+    return Array.from(document.querySelectorAll('input[name="scope"]'));
+  }
+
+  // ---- warstwa HTTP: Bearer w każdym żądaniu, 401 => logowanie --------------------------------
+  async function api(path, options = {}) {
+    const headers = Object.assign({}, options.headers || {});
+    if (state.session && state.session.token) {
+      headers.Authorization = `Bearer ${state.session.token}`;
     }
-
-    const dotIdx = file.name.lastIndexOf(".");
-    const ext = dotIdx !== -1 ? file.name.slice(dotIdx).toLowerCase() : "";
-
-    if (!ALLOWED_EXTENSIONS.includes(ext)) {
-      state.fileValid = false;
-      setFieldError(
-        "input-file",
-        "file-error",
-        `Błąd: nieobsługiwany format pliku (${ext || "brak rozszerzenia"}). Wybierz plik MP4, MOV, MKV, WEBM, WAV lub MP3.`
-      );
-      return false;
+    const res = await fetch(path, Object.assign({}, options, { headers }));
+    if (res.status === 401 && state.session) {
+      resetToLogin(t("err_session_expired"));
     }
+    return res;
+  }
 
-    if (file.size === 0) {
-      state.fileValid = false;
-      setFieldError("input-file", "file-error", "Błąd: wybrany plik jest pusty (0 B).");
-      return false;
+  async function readJson(res) {
+    try {
+      return await res.json();
+    } catch (err) {
+      return null;
     }
+  }
 
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      state.fileValid = false;
-      setFieldError(
-        "input-file",
-        "file-error",
-        `Błąd: plik przekracza maksymalny rozmiar 2 GB (wybrano: ${formatBytes(file.size)}).`
-      );
-      return false;
+  function serverMessage(data, fallbackKey) {
+    if (data && typeof data.message_pl === "string" && data.message_pl) return data.message_pl;
+    return t(fallbackKey);
+  }
+
+  function stopTimers() {
+    if (state.playTimer) clearInterval(state.playTimer);
+    state.playTimer = null;
+    stopPolling();
+  }
+
+  function resetToLogin(message) {
+    stopTimers();
+    state.session = null;
+    state.jobId = null;
+    state.selectedFile = null;
+    state.detections = [];
+    state.selectedDetId = null;
+    $("input-password").value = "";
+    $("input-totp").value = "";
+    $("job-config-form").reset();
+    resetJobUI();
+    renderAll();
+    renderReport(null);
+    if (restoreDialog.open) restoreDialog.close();
+    $("global-status").hidden = true;
+    $("app-screen").hidden = true;
+    $("login-screen").hidden = false;
+    const box = $("login-error");
+    if (message) {
+      box.textContent = message;
+      box.hidden = false;
+    } else {
+      box.hidden = true;
     }
+    $("input-login").focus();
+  }
 
-    state.fileValid = true;
-    setFieldError("input-file", "file-error", "");
-    return true;
+  // ---- walidacja formularza (reguły w logic.js, teksty w i18n) -------------------------------
+  function validateFile(file, required) {
+    const result = required ? L.validateFileRequired(file) : L.validateFileInfo(file);
+    setFieldError($("input-file"), "file-error", result.ok ? "" : t(result.key, result.params));
+    return result.ok;
   }
 
   function validateRetention() {
-    const input = document.getElementById("input-retention");
-    const raw = input.value.trim();
-    const val = Number(raw);
-
-    if (!raw || !Number.isInteger(val) || val < 5 || val > 30) {
-      setFieldError(
-        "input-retention",
-        "retention-error",
-        "Błąd: okres retencji musi być liczbą całkowitą z przedziału od 5 do 30 dni."
-      );
-      return false;
-    }
-
-    setFieldError("input-retention", "retention-error", "");
-    return true;
+    const result = L.validateRetentionValue($("input-retention").value);
+    setFieldError($("input-retention"), "retention-error", result.ok ? "" : t(result.key));
+    return result.ok;
   }
 
   function validateScope() {
-    const checked = document.querySelectorAll('input[name="scope"]:checked');
-    if (checked.length === 0) {
-      setFieldError(
-        null,
-        "scope-error",
-        "Błąd: wybierz co najmniej jeden zakres anonimizacji (Twarz, Tekst lub Audio)."
-      );
-      return false;
-    }
-    setFieldError(null, "scope-error", "");
-    return true;
+    const checked = scopeBoxes().filter((cb) => cb.checked);
+    const result = L.validateScopeList(checked);
+    setFieldError(scopeBoxes(), "scope-error", result.ok ? "" : t(result.key));
+    return result.ok;
   }
 
+  // ---- status zadania -------------------------------------------------------------------------
   function updateJobProgressUI(status, progress) {
-    const statusLabels = {
-      queued: t("job_status_queued"),
-      running: t("job_status_running"),
-      review: t("job_status_review"),
-      published: t("job_status_published"),
-      rejected: t("job_status_rejected"),
-      error: t("job_status_error"),
-    };
-
-    const pct = Math.max(0, Math.min(100, Number(progress) || 0));
-    document.getElementById("job-status-text").textContent =
-      statusLabels[status] || status;
-    document.getElementById("job-progress-percent").textContent = `${pct}%`;
-
-    const bar = document.getElementById("job-progress-bar");
+    const pct = L.clampPercent(progress);
+    const key = JOB_STATUSES.includes(status) ? `job_status_${status}` : "job_status_unknown";
+    $("job-status-text").textContent = t(key, { pct });
+    $("job-progress-percent").textContent = `${pct}%`;
+    const bar = $("job-progress-bar");
     bar.value = pct;
     bar.textContent = `${pct}%`;
   }
 
-  function startJobPolling(jobId) {
-    if (state.pollTimer) {
-      clearInterval(state.pollTimer);
-      state.pollTimer = null;
-    }
-
-    const submitBtn = document.getElementById("btn-anonymize");
-    submitBtn.disabled = true;
-
-    const pollOnce = async () => {
-      try {
-        const res = await fetch(`/jobs/${jobId}`);
-        if (!res.ok) {
-          clearInterval(state.pollTimer);
-          state.pollTimer = null;
-          submitBtn.disabled = false;
-          showGlobalStatus("Nie udało się pobrać statusu zadania.", true);
-          return;
-        }
-
-        const data = await res.json();
-        updateJobProgressUI(data.status, data.progress);
-
-        if (data.status === "review" || data.status === "published" || data.progress >= 100) {
-          clearInterval(state.pollTimer);
-          state.pollTimer = null;
-          submitBtn.disabled = false;
-          await Promise.all([fetchDetections(), fetchReport()]);
-          showGlobalStatus(t("status_msg_anonymized"));
-        } else if (data.status === "error" || data.status === "rejected") {
-          clearInterval(state.pollTimer);
-          state.pollTimer = null;
-          submitBtn.disabled = false;
-          showGlobalStatus("Przetwarzanie zadania zakończyło się błędem.", true);
-        }
-      } catch (err) {
-        clearInterval(state.pollTimer);
-        state.pollTimer = null;
-        submitBtn.disabled = false;
-        showGlobalStatus("Błąd połączenia z serwerem podczas sprawdzania postępu.", true);
-      }
-    };
-
-    pollOnce();
-    state.pollTimer = setInterval(pollOnce, 600);
+  function resetJobUI() {
+    $("job-status-text").textContent = t("job_status_none");
+    $("job-progress-percent").textContent = "0%";
+    $("job-progress-bar").value = 0;
+    $("btn-retry-poll").hidden = true;
+    $("btn-anonymize").disabled = false;
+    renderWarnings([]);
+    $("current-file-label").textContent = t("file_none_selected");
+    $("preview-file-caption").textContent = t("preview_caption_none");
+    setFieldError($("input-file"), "file-error", "");
+    setFieldError($("input-retention"), "retention-error", "");
+    setFieldError(scopeBoxes(), "scope-error", "");
+    $("form-error-summary").hidden = true;
   }
 
-  document.getElementById("login-form").addEventListener("submit", async (e) => {
+  function renderWarnings(codes) {
+    const box = $("job-warnings");
+    const list = $("job-warnings-list");
+    clear(list);
+    const entries = L.warningEntries(codes);
+    entries.forEach((e) => list.appendChild(el("li", { text: t(e.key, { code: e.code }) })));
+    box.hidden = entries.length === 0;
+  }
+
+  function stopPolling() {
+    state.pollRun += 1; // unieważnia trwające odpytywanie
+    if (state.pollTimeout) clearTimeout(state.pollTimeout);
+    state.pollTimeout = null;
+  }
+
+  function startJobPolling(jobId) {
+    stopPolling();
+    const run = state.pollRun;
+    const submitBtn = $("btn-anonymize");
+    const retryBtn = $("btn-retry-poll");
+    submitBtn.disabled = true;
+    retryBtn.hidden = true;
+    let netFailures = 0;
+
+    const finishWithError = (key) => {
+      submitBtn.disabled = false;
+      retryBtn.hidden = false;
+      showGlobalStatus(t(key), true);
+    };
+
+    const schedule = (ms) => {
+      state.pollTimeout = setTimeout(pollOnce, ms);
+    };
+
+    async function pollOnce() {
+      if (run !== state.pollRun) return;
+      let res;
+      try {
+        res = await api(`/jobs/${encodeURIComponent(jobId)}`);
+      } catch (err) {
+        if (run !== state.pollRun) return;
+        netFailures += 1;
+        if (netFailures > NET_RETRY_MAX) {
+          finishWithError("err_poll_network");
+          return;
+        }
+        showGlobalStatus(t("status_msg_net_retry", { n: netFailures, max: NET_RETRY_MAX }), true);
+        schedule(NET_RETRY_MS);
+        return;
+      }
+      if (run !== state.pollRun) return;
+      if (!res.ok) {
+        if (res.status !== 401) finishWithError("err_poll_failed");
+        return;
+      }
+      netFailures = 0;
+      const data = await readJson(res);
+      if (run !== state.pollRun) return;
+      if (!data) {
+        finishWithError("err_poll_failed");
+        return;
+      }
+      updateJobProgressUI(data.status, data.progress);
+      renderWarnings(data.warnings);
+
+      if (!L.isPollingDone(data.status)) {
+        schedule(POLL_INTERVAL_MS);
+        return;
+      }
+      submitBtn.disabled = false;
+      if (data.status === "error") {
+        showGlobalStatus(t("status_msg_job_error"), true);
+      } else if (data.status === "review") {
+        await Promise.all([fetchDetections(), fetchReport()]);
+        showGlobalStatus(t("status_msg_anonymized"));
+      } else if (data.status === "published") {
+        showGlobalStatus(t("status_msg_published"));
+      } else {
+        showGlobalStatus(t("status_msg_rejected"));
+      }
+    }
+
+    pollOnce();
+  }
+
+  $("btn-retry-poll").addEventListener("click", () => {
+    if (state.jobId) startJobPolling(state.jobId);
+  });
+
+  // ---- logowanie / wylogowanie ------------------------------------------------------------------
+  $("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const errBox = document.getElementById("login-error");
+    const errBox = $("login-error");
     errBox.hidden = true;
 
-    const login = document.getElementById("input-login").value.trim();
-    const password = document.getElementById("input-password").value;
-    const totp_code = document.getElementById("input-totp").value.trim();
+    const login = $("input-login").value.trim();
+    const password = $("input-password").value;
+    const totp_code = $("input-totp").value.trim();
 
-    const res = await fetch("/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ login, password, totp_code }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      errBox.textContent = data.detail?.message_pl || "Błąd logowania.";
+    let res;
+    try {
+      res = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login, password, totp_code }),
+      });
+    } catch (err) {
+      errBox.textContent = t("err_login_network");
+      errBox.hidden = false;
+      return;
+    }
+    const data = await readJson(res);
+    if (!res.ok || !data || !data.token) {
+      errBox.textContent = serverMessage(data, "err_login_generic");
       errBox.hidden = false;
       return;
     }
 
+    $("input-password").value = "";
+    $("input-totp").value = "";
     state.session = data;
     enterWorkspace();
   });
 
   async function enterWorkspace() {
-    document.getElementById("login-screen").hidden = true;
-    document.getElementById("app-screen").hidden = false;
-
-    const userInfo = document.getElementById("user-info");
-    userInfo.textContent = `${t("user_badge_prefix")} ${state.session.user} (${state.session.role})`;
-
-    const btnRestore = document.getElementById("btn-restore");
-    btnRestore.disabled = state.session.role !== "authorized";
-
-    await Promise.all([fetchDetections(), fetchReport()]);
-    document.getElementById("input-file").focus();
+    $("login-screen").hidden = true;
+    $("app-screen").hidden = false;
+    $("user-info").textContent = `${t("user_badge_prefix")} ${state.session.user} (${state.session.role})`;
+    $("btn-restore").disabled = state.session.role !== "authorized";
+    resetJobUI();
+    renderAll();
+    renderReport(null);
+    $("input-file").focus();
   }
 
-  document.getElementById("btn-logout").addEventListener("click", () => {
-    state.session = null;
-    if (state.playTimer) clearInterval(state.playTimer);
-    if (state.pollTimer) clearInterval(state.pollTimer);
-    document.getElementById("app-screen").hidden = true;
-    document.getElementById("login-screen").hidden = false;
-    document.getElementById("input-login").focus();
+  $("btn-logout").addEventListener("click", async () => {
+    try {
+      await api("/auth/logout", { method: "POST" });
+    } catch (err) {
+      // brak sieci: sesję i tak kasujemy lokalnie
+    }
+    if (state.session) resetToLogin("");
+    const box = $("login-error");
+    box.textContent = t("status_msg_logged_out");
+    box.hidden = false;
   });
 
+  // ---- dane zadania -------------------------------------------------------------------------------
   async function fetchDetections() {
-    const res = await fetch(`/jobs/${state.jobId}/detections`);
-    state.detections = await res.json();
-    renderAll();
+    if (!state.jobId) return;
+    try {
+      const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections`);
+      if (!res.ok) {
+        showGlobalStatus(t("err_action_failed"), true);
+        return;
+      }
+      const data = await readJson(res);
+      state.detections = Array.isArray(data) ? data : [];
+      renderAll();
+    } catch (err) {
+      showGlobalStatus(t("err_network"), true);
+    }
+  }
+
+  function renderReport(report) {
+    const container = $("report-stats");
+    clear(container);
+    $("report-empty").hidden = !!report;
+    if (!report) return;
+    const items = [
+      ["report_file", report.file],
+      ["report_faces", report.faces],
+      ["report_plates", report.plates],
+      ["report_text", report.text],
+      ["report_speech", report.speech],
+      ["report_total", report.anonymized_total],
+    ];
+    items.forEach(([key, val]) => {
+      container.appendChild(
+        el("div", { className: "report-card" }, [
+          el("dt", { text: t(key) }),
+          el("dd", { text: val === undefined || val === null ? "" : val }),
+        ])
+      );
+    });
   }
 
   async function fetchReport() {
-    const res = await fetch(`/jobs/${state.jobId}/report`);
-    const report = await res.json();
-    const container = document.getElementById("report-stats");
-    const items = [
-      { label: "Plik", val: report.file },
-      { label: "Twarze", val: report.faces },
-      { label: "Tablice", val: report.plates },
-      { label: "Tekst", val: report.text },
-      { label: "Mowa", val: report.speech },
-      { label: "Łącznie", val: report.anonymized_total },
-    ];
-    container.innerHTML = items
-      .map(
-        (i) =>
-          `<div class="report-card"><dt>${i.label}</dt><dd>${i.val}</dd></div>`
-      )
-      .join("");
+    if (!state.jobId) return;
+    try {
+      const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/report`);
+      if (!res.ok) {
+        showGlobalStatus(t("err_action_failed"), true);
+        return;
+      }
+      renderReport(await readJson(res));
+    } catch (err) {
+      showGlobalStatus(t("err_network"), true);
+    }
   }
 
-  document.getElementById("input-file").addEventListener("change", (e) => {
+  // ---- formularz zadania ----------------------------------------------------------------------------
+  $("input-file").addEventListener("change", (e) => {
     const file = e.target.files[0] || null;
     state.selectedFile = file;
-    const isValid = validateFile(file);
+    const isValid = validateFile(file, false);
 
     if (file) {
-      document.getElementById("current-file-label").textContent = `${file.name} (${formatBytes(file.size)})`;
-      if (isValid) {
-        document.getElementById("preview-file-caption").textContent = `PODGLĄD WIDEO: ${file.name}`;
-      }
+      $("current-file-label").textContent = `${file.name} (${formatBytes(file.size)})`;
+      if (isValid) $("preview-file-caption").textContent = t("preview_caption_file", { name: file.name });
     } else {
-      document.getElementById("current-file-label").textContent = "reportaz_01.mp4";
-      document.getElementById("preview-file-caption").textContent = "PODGLĄD WIDEO: reportaz_01.mp4";
+      $("current-file-label").textContent = t("file_none_selected");
+      $("preview-file-caption").textContent = t("preview_caption_none");
     }
   });
 
-  document.getElementById("input-retention").addEventListener("input", () => {
-    validateRetention();
-  });
+  $("input-retention").addEventListener("input", validateRetention);
+  scopeBoxes().forEach((cb) => cb.addEventListener("change", validateScope));
 
-  document.querySelectorAll('input[name="scope"]').forEach((cb) => {
-    cb.addEventListener("change", () => {
-      validateScope();
-    });
-  });
-
-  document.getElementById("job-config-form").addEventListener("submit", async (e) => {
+  $("job-config-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const summaryBox = document.getElementById("form-error-summary");
+    const summaryBox = $("form-error-summary");
     summaryBox.hidden = true;
 
-    const okFile = validateFile(state.selectedFile);
+    const okFile = validateFile(state.selectedFile, true);
     const okScope = validateScope();
     const okRetention = validateRetention();
+    const language = $("input-language").value;
+    const okLanguage = L.validateLanguage(language);
 
-    if (!okFile || !okScope || !okRetention) {
-      summaryBox.textContent = "Formularz zawiera błędy walidacji. Popraw zaznaczone pola przed uruchomieniem.";
+    if (!okFile || !okScope || !okRetention || !okLanguage) {
+      summaryBox.textContent = t(okLanguage ? "err_form_summary" : "err_language");
       summaryBox.hidden = false;
-      if (!okFile) document.getElementById("input-file").focus();
-      else if (!okScope) document.getElementById("scope-face").focus();
-      else document.getElementById("input-retention").focus();
+      if (!okFile) $("input-file").focus();
+      else if (!okScope) $("scope-face").focus();
+      else if (!okRetention) $("input-retention").focus();
+      else $("input-language").focus();
       return;
     }
 
-    const scopes = Array.from(
-      document.querySelectorAll('input[name="scope"]:checked')
-    ).map((cb) => cb.value);
-
-    const voice_mode = document.querySelector(
-      'input[name="voice_mode"]:checked'
-    ).value;
-    const retention_days = parseInt(
-      document.getElementById("input-retention").value,
-      10
-    );
-
     const config = {
-      scope: scopes,
-      voice_mode,
-      retention_days,
-      language: "pl",
+      scope: scopeBoxes().filter((cb) => cb.checked).map((cb) => cb.value),
+      voice_mode: document.querySelector('input[name="voice_mode"]:checked').value,
+      retention_days: parseInt($("input-retention").value, 10),
+      language,
     };
 
     const formData = new FormData();
     formData.append("config", JSON.stringify(config));
-    if (state.selectedFile) {
-      formData.append("file", state.selectedFile);
+    formData.append("file", state.selectedFile);
+
+    const submitBtn = $("btn-anonymize");
+    submitBtn.disabled = true;
+    let res;
+    try {
+      res = await api("/jobs", { method: "POST", body: formData });
+    } catch (err) {
+      submitBtn.disabled = false;
+      summaryBox.textContent = t("err_network");
+      summaryBox.hidden = false;
+      showGlobalStatus(t("err_network"), true);
+      return;
     }
-
-    const res = await fetch("/jobs", {
-      method: "POST",
-      body: formData,
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      const msg = data.detail?.message_pl || data.message_pl || "Błąd konfiguracji zadania.";
+    const data = await readJson(res);
+    if (!res.ok || !data || typeof data.job_id !== "string") {
+      submitBtn.disabled = false;
+      if (res.status === 401) return;
+      const msg = serverMessage(data, "err_job_config");
       summaryBox.textContent = msg;
       summaryBox.hidden = false;
       showGlobalStatus(msg, true);
       return;
     }
 
-    state.jobId = data.job_id || "job_001";
+    state.jobId = data.job_id;
+    state.detections = [];
+    state.selectedDetId = null;
+    renderAll();
+    renderReport(null);
+    renderWarnings([]);
     updateJobProgressUI("queued", 0);
     showGlobalStatus(t("status_msg_job_started"));
     startJobPolling(state.jobId);
   });
 
-  const slider = document.getElementById("timeline-slider");
+  // ---- podgląd i oś czasu -----------------------------------------------------------------------------
+  const slider = $("timeline-slider");
   slider.addEventListener("input", (e) => {
     state.currentTimeMs = parseInt(e.target.value, 10);
     renderPreviewAndTimeline();
   });
 
-  document.getElementById("btn-play-pause").addEventListener("click", () => {
+  $("btn-play-pause").addEventListener("click", () => {
     if (state.playTimer) {
       clearInterval(state.playTimer);
       state.playTimer = null;
@@ -389,39 +512,48 @@
     }, 500);
   });
 
-  document.getElementById("btn-add-manual").addEventListener("click", async () => {
+  $("btn-add-manual").addEventListener("click", async () => {
+    if (!state.jobId) {
+      showGlobalStatus(t("err_no_job"), true);
+      return;
+    }
     const payload = {
       type: "face",
       start_ms: state.currentTimeMs,
       end_ms: Math.min(state.currentTimeMs + 4000, TOTAL_DURATION_MS),
       bbox: [0.42, 0.35, 0.12, 0.16],
-      label: "manual_mask",
+      label: null,
     };
-
-    const res = await fetch(`/jobs/${state.jobId}/detections`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (res.ok) {
-      const created = await res.json();
-      state.detections.push(created);
-      state.selectedDetId = created.id;
+    try {
+      const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await readJson(res);
+      if (!res.ok) {
+        if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
+        return;
+      }
+      state.detections.push(data);
+      state.selectedDetId = data.id;
       renderAll();
       showGlobalStatus(t("status_msg_manual_added"));
+    } catch (err) {
+      showGlobalStatus(t("err_network"), true);
     }
   });
 
-  const tabButtons = document.querySelectorAll(".tab-btn");
+  // ---- zakładki: strzałki, Home, End -------------------------------------------------------------------
+  const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
   tabButtons.forEach((btn, idx) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.filter));
     btn.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-        const nextIdx = (idx + 1) % tabButtons.length;
-        tabButtons[nextIdx].focus();
-        switchTab(tabButtons[nextIdx].dataset.filter);
-      }
+      const next = L.nextTabIndex(e.key, idx, tabButtons.length);
+      if (next === null) return;
+      e.preventDefault();
+      tabButtons[next].focus();
+      switchTab(tabButtons[next].dataset.filter);
     });
   });
 
@@ -431,73 +563,113 @@
       const isActive = b.dataset.filter === filter;
       b.classList.toggle("active", isActive);
       b.setAttribute("aria-selected", String(isActive));
+      b.setAttribute("tabindex", isActive ? "0" : "-1");
     });
     renderDetectionList();
   }
 
   async function updateDetectionStatus(detId, newStatus) {
-    const res = await fetch(`/jobs/${state.jobId}/detections/${detId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: newStatus }),
-    });
-    if (res.ok) {
-      const updated = await res.json();
+    try {
+      const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections/${encodeURIComponent(detId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) {
+        if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
+        return;
+      }
       const idx = state.detections.findIndex((d) => d.id === detId);
-      if (idx !== -1) state.detections[idx] = updated;
+      if (idx !== -1) state.detections[idx] = data;
       renderAll();
+    } catch (err) {
+      showGlobalStatus(t("err_network"), true);
     }
   }
 
-  document.getElementById("btn-approve-job").addEventListener("click", async () => {
-    const res = await fetch(`/jobs/${state.jobId}/approve`, { method: "POST" });
-    if (res.ok) {
-      updateJobProgressUI("published", 100);
-      showGlobalStatus(t("status_msg_published"));
+  // ---- zatwierdzenie / odrzucenie zadania (potwierdza API) ---------------------------------------------------
+  async function finishJob(action, successKey) {
+    if (!state.jobId) {
+      showGlobalStatus(t("err_no_job"), true);
+      return;
     }
-  });
+    try {
+      const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/${action}`, { method: "POST" });
+      const data = await readJson(res);
+      if (!res.ok) {
+        if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
+        return;
+      }
+      updateJobProgressUI(data && data.status ? data.status : action === "approve" ? "published" : "rejected", 100);
+      showGlobalStatus(t(successKey));
+    } catch (err) {
+      showGlobalStatus(t("err_network"), true);
+    }
+  }
 
-  document.getElementById("btn-reject-job").addEventListener("click", () => {
-    updateJobProgressUI("rejected", 100);
-    showGlobalStatus(t("status_msg_rejected"));
-  });
+  $("btn-approve-job").addEventListener("click", () => finishJob("approve", "status_msg_published"));
+  $("btn-reject-job").addEventListener("click", () => finishJob("reject", "status_msg_rejected"));
 
-  const restoreDialog = document.getElementById("restore-dialog");
-  document.getElementById("btn-restore").addEventListener("click", () => {
-    document.getElementById("restore-error").hidden = true;
-    document.getElementById("restore-totp").value = "";
+  // ---- odzyskanie oryginału --------------------------------------------------------------------------------------
+  const restoreDialog = $("restore-dialog");
+  $("btn-restore").addEventListener("click", () => {
+    $("restore-error").hidden = true;
+    $("restore-totp").value = "";
     restoreDialog.showModal();
   });
 
-  document.getElementById("btn-cancel-restore").addEventListener("click", () => {
-    restoreDialog.close();
-  });
+  $("btn-cancel-restore").addEventListener("click", () => restoreDialog.close());
 
-  document.getElementById("restore-form").addEventListener("submit", async (e) => {
+  $("restore-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const errBox = document.getElementById("restore-error");
+    const errBox = $("restore-error");
+    const showErr = (text) => {
+      errBox.textContent = text;
+      errBox.hidden = false;
+    };
     errBox.hidden = true;
 
-    const totp_code = document.getElementById("restore-totp").value.trim();
-    const res = await fetch(`/jobs/${state.jobId}/restore`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-User-Role": state.session?.role || "editor",
-      },
-      body: JSON.stringify({ totp_code }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      errBox.textContent = data.detail?.message_pl || "Błąd autoryzacji.";
-      errBox.hidden = false;
+    if (!state.jobId) {
+      showErr(t("err_no_job"));
       return;
     }
-
+    const totp_code = $("restore-totp").value.trim();
+    let res;
+    try {
+      res = await api(`/jobs/${encodeURIComponent(state.jobId)}/restore`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ totp_code }),
+      });
+    } catch (err) {
+      showErr(t("err_restore_network"));
+      return;
+    }
+    if (res.status === 401) return; // resetToLogin już pokazał komunikat
+    const data = await readJson(res);
+    if (!res.ok) {
+      showErr(t(L.classifyRestoreError(res.status, data && data.code)));
+      return;
+    }
+    if (!L.isRestoreConfirmed(res.status, data)) {
+      showErr(t("err_restore_unconfirmed"));
+      return;
+    }
+    $("restore-totp").value = "";
     restoreDialog.close();
-    showGlobalStatus(data.message_pl);
+    showGlobalStatus(t("status_msg_restored"));
   });
+
+  // ---- render -------------------------------------------------------------------------------------------------------
+  function detStatusLabel(status) {
+    return DET_STATUSES.includes(status) ? t(`det_status_${status}`) : "";
+  }
+
+  function detTypeLabel(type) {
+    const key = `type_${type}`;
+    return state.i18n[key] || "";
+  }
 
   function renderAll() {
     renderPreviewAndTimeline();
@@ -505,36 +677,38 @@
   }
 
   function renderPreviewAndTimeline() {
-    document.getElementById("time-display").textContent = `${formatTime(
-      state.currentTimeMs
-    )} / ${formatTime(TOTAL_DURATION_MS)}`;
+    $("time-display").textContent = `${formatTime(state.currentTimeMs)} / ${formatTime(TOTAL_DURATION_MS)}`;
 
     const activeDets = state.detections.filter(
-      (d) =>
-        d.status !== "rejected" &&
-        state.currentTimeMs >= d.start_ms &&
-        state.currentTimeMs <= d.end_ms
+      (d) => d.status !== "rejected" && state.currentTimeMs >= d.start_ms && state.currentTimeMs <= d.end_ms
     );
 
-    const overlay = document.getElementById("bbox-overlay");
-    overlay.innerHTML = "";
+    const overlay = $("bbox-overlay");
+    clear(overlay);
     activeDets.forEach((det) => {
-      if (!det.bbox) return;
-      const [x, y, w, h] = det.bbox;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `bbox-item ${det.status === "approved" ? "approved" : ""} ${
-        state.selectedDetId === det.id ? "active-highlight" : ""
-      }`;
+      if (!Array.isArray(det.bbox)) return;
+      const [x, y, w, h] = det.bbox.map(Number);
+      const btn = el(
+        "button",
+        {
+          className: `bbox-item${det.status === "approved" ? " approved" : ""}${
+            state.selectedDetId === det.id ? " active-highlight" : ""
+          }`,
+          attrs: {
+            type: "button",
+            "aria-label": t("det_aria", {
+              id: det.id,
+              type: detTypeLabel(det.type),
+              status: detStatusLabel(det.status),
+            }),
+          },
+        },
+        [el("span", { className: "bbox-tag", text: detTypeLabel(det.type) })]
+      );
       btn.style.left = `${x * 100}%`;
       btn.style.top = `${y * 100}%`;
       btn.style.width = `${w * 100}%`;
       btn.style.height = `${h * 100}%`;
-      btn.setAttribute(
-        "aria-label",
-        `Wykrycie ${det.id}: ${t("type_" + det.type)}, status ${det.status}`
-      );
-      btn.innerHTML = `<span class="bbox-tag">${t("type_" + det.type)}</span>`;
       btn.addEventListener("click", () => {
         state.selectedDetId = det.id;
         renderAll();
@@ -542,25 +716,22 @@
       overlay.appendChild(btn);
     });
 
-    const markers = document.getElementById("timeline-markers");
-    markers.innerHTML = "";
+    const markers = $("timeline-markers");
+    clear(markers);
     state.detections
       .filter((d) => d.status !== "rejected")
       .forEach((det) => {
         const leftPct = (det.start_ms / TOTAL_DURATION_MS) * 100;
-        const widthPct = Math.max(
-          ((det.end_ms - det.start_ms) / TOTAL_DURATION_MS) * 100,
-          1.5
-        );
-        const marker = document.createElement("button");
-        marker.type = "button";
-        marker.className = `marker-bar ${det.status === "approved" ? "approved" : ""}`;
+        const widthPct = Math.max(((det.end_ms - det.start_ms) / TOTAL_DURATION_MS) * 100, 1.5);
+        const marker = el("button", {
+          className: `marker-bar${det.status === "approved" ? " approved" : ""}`,
+          attrs: {
+            type: "button",
+            "aria-label": t("marker_aria", { id: det.id, time: formatTime(det.start_ms) }),
+          },
+        });
         marker.style.left = `${leftPct}%`;
         marker.style.width = `${widthPct}%`;
-        marker.setAttribute(
-          "aria-label",
-          `Przejdź do wykrycia ${det.id} (${formatTime(det.start_ms)})`
-        );
         marker.addEventListener("click", () => {
           state.currentTimeMs = det.start_ms;
           state.selectedDetId = det.id;
@@ -572,56 +743,57 @@
   }
 
   function renderDetectionList() {
-    const pendingList = state.detections.filter(
-      (d) => d.status === "auto" || d.status === "manual"
-    );
+    const pendingList = state.detections.filter((d) => d.status === "auto" || d.status === "manual");
     const approvedList = state.detections.filter((d) => d.status === "approved");
 
-    document.getElementById("count-pending").textContent = pendingList.length;
-    document.getElementById("count-approved").textContent = approvedList.length;
+    $("count-pending").textContent = pendingList.length;
+    $("count-approved").textContent = approvedList.length;
 
-    const visibleItems =
-      state.activeTab === "pending" ? pendingList : approvedList;
-    const ul = document.getElementById("detections-list");
-    ul.innerHTML = "";
+    const visibleItems = state.activeTab === "pending" ? pendingList : approvedList;
+    const ul = $("detections-list");
+    clear(ul);
 
     if (visibleItems.length === 0) {
-      const li = document.createElement("li");
-      li.textContent = t("empty_list");
-      ul.appendChild(li);
+      ul.appendChild(el("li", { text: t("empty_list") }));
       return;
     }
 
     visibleItems.forEach((det) => {
-      const li = document.createElement("li");
-      li.className = `det-card ${
-        state.selectedDetId === det.id ? "selected" : ""
-      }`;
-
       const labelInfo = det.label ? ` [${det.label}]` : "";
-      li.innerHTML = `
-        <div class="det-header">
-          <span>${t("type_" + det.type)}${labelInfo}</span>
-          <span>#${det.id}</span>
-        </div>
-        <div class="det-meta">
-          Czas: ${formatTime(det.start_ms)} – ${formatTime(det.end_ms)} | Pewność: ${Math.round(
-        det.confidence * 100
-      )}% | Status: ${det.status}
-        </div>
-        <div class="det-actions">
-          ${
-            det.status !== "approved"
-              ? `<button type="button" class="btn btn-success btn-approve-item">${t(
-                  "btn_det_approve"
-                )}</button>`
-              : ""
-          }
-          <button type="button" class="btn btn-danger btn-reject-item">${t(
-            "btn_det_reject"
-          )}</button>
-        </div>
-      `;
+      const confidence = Math.round((Number(det.confidence) || 0) * 100);
+      const actions = [];
+      if (det.status !== "approved") {
+        const approveBtn = el("button", {
+          className: "btn btn-success btn-approve-item",
+          text: t("btn_det_approve"),
+          attrs: { type: "button" },
+        });
+        approveBtn.addEventListener("click", () => updateDetectionStatus(det.id, "approved"));
+        actions.push(approveBtn);
+      }
+      const rejectBtn = el("button", {
+        className: "btn btn-danger btn-reject-item",
+        text: t("btn_det_reject"),
+        attrs: { type: "button" },
+      });
+      rejectBtn.addEventListener("click", () => updateDetectionStatus(det.id, "rejected"));
+      actions.push(rejectBtn);
+
+      const li = el("li", { className: `det-card${state.selectedDetId === det.id ? " selected" : ""}` }, [
+        el("div", { className: "det-header" }, [
+          el("span", { text: `${detTypeLabel(det.type)}${labelInfo}` }),
+          el("span", { text: `#${det.id}` }),
+        ]),
+        el("div", {
+          className: "det-meta",
+          text: [
+            t("det_item_time", { start: formatTime(det.start_ms), end: formatTime(det.end_ms) }),
+            t("det_item_confidence", { pct: confidence }),
+            t("det_item_status", { status: detStatusLabel(det.status) }),
+          ].join(" | "),
+        }),
+        el("div", { className: "det-actions" }, actions),
+      ]);
 
       li.addEventListener("click", (e) => {
         if (e.target.tagName === "BUTTON") return;
@@ -630,21 +802,18 @@
         slider.value = state.currentTimeMs;
         renderAll();
       });
-
-      const approveBtn = li.querySelector(".btn-approve-item");
-      if (approveBtn) {
-        approveBtn.addEventListener("click", () =>
-          updateDetectionStatus(det.id, "approved")
-        );
-      }
-
-      li.querySelector(".btn-reject-item").addEventListener("click", () =>
-        updateDetectionStatus(det.id, "rejected")
-      );
-
       ul.appendChild(li);
     });
   }
 
-  loadTranslations();
+  // zapamiętaj bazowe aria-describedby, żeby po poprawie błędu je przywrócić
+  document.querySelectorAll("input").forEach((c) => {
+    const base = c.getAttribute("aria-describedby");
+    if (base) c.dataset.baseDescribedby = base;
+  });
+
+  loadTranslations().then(() => {
+    resetJobUI();
+    renderAll();
+  });
 })();

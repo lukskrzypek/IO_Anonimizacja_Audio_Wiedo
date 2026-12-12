@@ -19,17 +19,17 @@
       <form id="login-form">
         <div class="form-group">
           <label for="input-login" data-i18n="label_login">Login użytkownika</label>
-          <input type="text" id="input-login" name="login" required autocomplete="username" value="admin">
+          <input type="text" id="input-login" name="login" required autocomplete="username">
         </div>
 
         <div class="form-group">
           <label for="input-password" data-i18n="label_password">Hasło</label>
-          <input type="password" id="input-password" name="password" required autocomplete="current-password" value="haslo123">
+          <input type="password" id="input-password" name="password" required autocomplete="current-password">
         </div>
 
         <div class="form-group">
           <label for="input-totp" data-i18n="label_totp">Kod weryfikacyjny 2FA (6 cyfr)</label>
-          <input type="text" id="input-totp" name="totp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required value="123456">
+          <input type="text" id="input-totp" name="totp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code">
         </div>
 
         <button type="submit" class="btn btn-primary btn-block" data-i18n="btn_login">Zaloguj się</button>
@@ -56,44 +56,52 @@
 
         <form id="job-config-form" novalidate>
           <div class="form-group">
-            <label for="input-file" data-i18n="label_file">Plik wideo / audio</label>
-            <input type="file" id="input-file" name="file" accept=".mp4,.mov,.mkv,.webm,.wav,.mp3,video/mp4,video/quicktime,video/x-matroska,video/webm,audio/wav,audio/mpeg" aria-describedby="file-hint file-error">
-            <small id="file-hint" class="hint-text" data-i18n="file_hint_formats">Dozwolone formaty: MP4, MOV, MKV, WEBM, WAV, MP3 (maks. 2 GB).</small>
-            <small id="current-file-label" class="file-tag">reportaz_01.mp4</small>
+            <label for="input-file" data-i18n="label_file">Plik wideo lub audio</label>
+            <input type="file" id="input-file" name="file" accept=".mp4,.mov,.mp3,video/mp4,video/quicktime,audio/mpeg" aria-describedby="file-hint file-error">
+            <small id="file-hint" class="hint-text" data-i18n="file_hint_formats">Dozwolone formaty: MP4, MOV, MP3.</small>
+            <small id="current-file-label" class="file-tag" data-i18n="file_none_selected">Nie wybrano pliku.</small>
             <div id="file-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
           </div>
 
-          <fieldset class="form-fieldset" aria-describedby="scope-error">
+          <fieldset class="form-fieldset">
             <legend data-i18n="fieldset_scope">Zakres anonimizacji</legend>
             <div class="checkbox-row">
               <input type="checkbox" id="scope-face" name="scope" value="face" checked>
-              <label for="scope-face" data-i18n="scope_face">Twarz (Face)</label>
+              <label for="scope-face" data-i18n="scope_face">Twarze i tablice (Face)</label>
             </div>
             <div class="checkbox-row">
               <input type="checkbox" id="scope-txt" name="scope" value="txt" checked>
-              <label for="scope-txt" data-i18n="scope_txt">Tekst (TXT)</label>
+              <label for="scope-txt" data-i18n="scope_txt">Tekst na ekranie (TXT)</label>
             </div>
             <div class="checkbox-row">
               <input type="checkbox" id="scope-audio" name="scope" value="audio" checked>
-              <label for="scope-audio" data-i18n="scope_audio">Audio</label>
+              <label for="scope-audio" data-i18n="scope_audio">Mowa i głos (Audio)</label>
             </div>
             <div id="scope-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
           </fieldset>
 
           <fieldset class="form-fieldset">
-            <legend data-i18n="fieldset_voice">Tryb głosu</legend>
+            <legend data-i18n="fieldset_voice">Tryb przetwarzania głosu</legend>
             <div class="radio-row">
               <input type="radio" id="voice-mute" name="voice_mode" value="mute" checked>
               <label for="voice-mute" data-i18n="voice_mute">Wyciszenie</label>
             </div>
             <div class="radio-row">
-              <input type="radio" id="voice-modify" name="voice_mode" value="modify">
-              <label for="voice-modify" data-i18n="voice_modify">Modyfikacja</label>
+              <input type="radio" id="voice-modify" name="voice_mode" value="modify" disabled aria-describedby="voice-modify-hint">
+              <label for="voice-modify"><span data-i18n="voice_modify">Modyfikacja głosu</span> <small id="voice-modify-hint" class="hint-text" data-i18n="voice_modify_soon">Dostępne wkrótce.</small></label>
             </div>
           </fieldset>
 
           <div class="form-group">
-            <label for="input-retention" data-i18n="label_retention">Retencja (5–30 dni)</label>
+            <label for="input-language" data-i18n="label_language">Język materiału</label>
+            <select id="input-language" name="language">
+              <option value="pl" data-i18n="lang_pl" selected>polski</option>
+              <option value="en" data-i18n="lang_en">angielski</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="input-retention" data-i18n="label_retention">Okres retencji (5–30 dni)</label>
             <input type="number" id="input-retention" name="retention_days" min="5" max="30" value="14" required aria-describedby="retention-error">
             <div id="retention-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
           </div>
@@ -104,10 +112,16 @@
         <section id="job-progress-box" class="progress-box" aria-labelledby="heading-job-status">
           <h3 id="heading-job-status" data-i18n="job_status_title">Status zadania</h3>
           <div class="progress-meta">
-            <span id="job-status-text" role="status" aria-live="polite">Gotowy do weryfikacji (review)</span>
-            <strong id="job-progress-percent">100%</strong>
+            <span id="job-status-text" role="status" aria-live="polite" data-i18n="job_status_none">Brak uruchomionego zadania</span>
+            <strong id="job-progress-percent" aria-hidden="true">0%</strong>
           </div>
-          <progress id="job-progress-bar" max="100" value="100" aria-labelledby="heading-job-status">100%</progress>
+          <progress id="job-progress-bar" max="100" value="0" aria-labelledby="heading-job-status">0%</progress>
+          <button type="button" id="btn-retry-poll" class="btn btn-secondary" data-i18n="btn_retry_poll" hidden>Ponów sprawdzanie statusu</button>
+          <div id="job-warnings" class="warnings-box" role="status" aria-live="polite" hidden>
+            <h4 id="job-warnings-title" data-i18n="warnings_title">Ostrzeżenia dotyczące wyniku</h4>
+            <p id="job-warnings-summary" class="warnings-summary" data-i18n="warnings_not_full"></p>
+            <ul id="job-warnings-list"></ul>
+          </div>
         </section>
       </aside>
 
@@ -119,7 +133,7 @@
 
         <div id="video-viewport" class="video-viewport" role="region" aria-label="Podgląd klatki wideo z wykryciami">
           <div class="video-placeholder-grid" aria-hidden="true">
-            <span id="preview-file-caption">PODGLĄD WIDEO: reportaz_01.mp4</span>
+            <span id="preview-file-caption" data-i18n="preview_caption_none">PODGLĄD: brak wybranego materiału</span>
           </div>
 
           <div id="bbox-overlay" class="bbox-overlay"></div>
@@ -129,15 +143,16 @@
           <button type="button" id="btn-play-pause" class="btn btn-secondary" data-i18n="btn_play_pause">Odtwórz / Wstrzymaj</button>
           <div class="slider-wrapper">
             <label for="timeline-slider" class="sr-only" data-i18n="timeline_label">Oś czasu</label>
-            <input type="range" id="timeline-slider" min="0" max="60000" step="100" value="13000">
+            <input type="range" id="timeline-slider" min="0" max="60000" step="100" value="0">
           </div>
-          <output id="time-display" for="timeline-slider" aria-live="off">00:13.0 / 01:00.0</output>
+          <output id="time-display" for="timeline-slider" aria-live="off">00:00.0 / 01:00.0</output>
         </div>
 
         <div id="timeline-markers" class="timeline-markers" aria-label="Znaczniki czasowe wykryć"></div>
 
         <div class="report-box" aria-labelledby="heading-report">
           <h3 id="heading-report" data-i18n="report_summary_title">Podsumowanie raportu pliku</h3>
+          <p id="report-empty" class="hint-text" data-i18n="report_empty"></p>
           <dl id="report-stats" class="report-grid"></dl>
         </div>
       </section>
@@ -146,10 +161,10 @@
         <h2 id="heading-detections" data-i18n="panel_detections_title">Wykryte elementy</h2>
 
         <div class="tabs" role="tablist" aria-label="Filtrowanie wykrytych elementów">
-          <button type="button" role="tab" id="tab-pending" aria-selected="true" aria-controls="panel-det-list" class="tab-btn active" data-filter="pending">
+          <button type="button" role="tab" id="tab-pending" aria-selected="true" aria-controls="panel-det-list" tabindex="0" class="tab-btn active" data-filter="pending">
             <span data-i18n="tab_pending">Do sprawdzenia</span> (<span id="count-pending">0</span>)
           </button>
-          <button type="button" role="tab" id="tab-approved" aria-selected="false" aria-controls="panel-det-list" class="tab-btn" data-filter="approved">
+          <button type="button" role="tab" id="tab-approved" aria-selected="false" aria-controls="panel-det-list" tabindex="-1" class="tab-btn" data-filter="approved">
             <span data-i18n="tab_approved">Zatwierdzone</span> (<span id="count-approved">0</span>)
           </button>
         </div>
@@ -179,8 +194,9 @@
       <div id="restore-error" class="alert-error" role="alert" aria-live="assertive" hidden></div>
 
       <div class="form-group">
-        <label for="restore-totp" data-i18n="label_totp">Kod weryfikacyjny 2FA (6 cyfr)</label>
-        <input type="text" id="restore-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+        <label for="restore-totp" data-i18n="label_restore_totp">NOWY kod 2FA (6 cyfr)</label>
+        <input type="text" id="restore-totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" aria-describedby="restore-totp-hint">
+        <small id="restore-totp-hint" class="hint-text" data-i18n="restore_totp_hint"></small>
       </div>
 
       <div class="modal-buttons">
@@ -190,6 +206,7 @@
     </form>
   </dialog>
 
+  <script src="/static/logic.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

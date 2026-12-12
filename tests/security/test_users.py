@@ -95,4 +95,4 @@ def test_session_expires(clock):
     sess = authenticate("a-user", PW, code(s, clock["t"]))
     clock["t"] += users_mod.SESSION_TTL + 1
     with pytest.raises(security.AuthorizationError):
-        users_mod.verify_session(sess)
+        security.get_session(sess.token)

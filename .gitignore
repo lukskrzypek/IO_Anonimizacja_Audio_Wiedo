@@ -111,3 +111,12 @@ Thumbs.db
 PACZKI_B_C.md
 PROMPTY_A.md
 STATUS.md
+make_pack.py
+B_audio_tydzien3-4.md
+C_gui_tydzien3-4.md
+B_security_tydzien3-4.md
+PLAN_TYDZIEN3.md
+
+
+# ===== Paczki zadań (wynik make_pack.py zawiera kopie kodu) =====
+packs/out/

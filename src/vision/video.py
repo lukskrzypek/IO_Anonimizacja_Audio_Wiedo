@@ -11,6 +11,7 @@ ale bezpieczna), a ``hold_ms`` przedłuża maskę po chwilowej utracie detekcji.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -26,9 +27,9 @@ import numpy as np
 
 from core.config import DEFAULT_PROFILE, ENV_PROFILE, JobConfig
 from core.errors import MediaError
-from core.registry import register_video
+from core.registry import register_video, set_plates_active
 from core.types import Detection
-from vision.detectors import Detector, build_detectors
+from vision.detectors import Detector, build_detectors, plates_weights_ready
 from vision.masking import MaskSettings, apply_masks
 from vision.settings import VisionSettings, load_vision_settings
 
@@ -38,8 +39,12 @@ logger = logging.getLogger(__name__)
 _OPEN = "Nie udało się otworzyć nagrania wideo."
 _FPS = "Nie udało się odczytać liczby klatek na sekundę."
 _NO_FFMPEG = "Nie znaleziono programu ffmpeg. Zainstaluj FFmpeg i dodaj go do PATH."
+_NO_FFPROBE = "Nie znaleziono programu ffprobe. Zainstaluj FFmpeg i dodaj go do PATH."
 _ENCODE = "Nie udało się zakodować obrazu."
+_PROBE = "Nie udało się odczytać parametrów obrazu."
 _MAX_GROWTH = 2.0  # największy dopuszczalny wzrost ramki odcinka przy scalaniu
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_encoder_cache: dict[tuple[str, str], str] = {}
 
 
 @dataclass
@@ -150,20 +155,39 @@ class VideoInfo:
     fps: float
 
 
+@dataclass(frozen=True)
+class _VideoMeta:
+    """Rozmiar zakodowany, kodek i obrót z displaymatrix (stopnie przeciwnie do zegara)."""
+
+    codec: str
+    width: int
+    height: int
+    rotation: int
+
+
 def _open_capture(path: str) -> Any:
     import cv2
 
     capture = cv2.VideoCapture(path)
     if not capture.isOpened():
         raise MediaError("video_open_failed", _OPEN)
+    # 1: OpenCV samo obraca klatkę według displaymatrix. Gdy build tego nie robi,
+    # ``_frames`` obraca ją z metadanych ffprobe, żeby nie zrobić tego dwa razy.
+    capture.set(cv2.CAP_PROP_ORIENTATION_AUTO, 1)
     return capture
 
 
 def _frames(path: str) -> Iterator[tuple[int, np.ndarray[Any, Any], float]]:
-    """Kolejne klatki ``(indeks, BGR, fps)``; czas klatki to ``indeks * 1000 / fps``."""
+    """Kolejne klatki ``(indeks, BGR, fps)`` już w orientacji do wyświetlenia.
+
+    Czas klatki to ``indeks * 1000 / fps``. Wyjście nie dostaje metadanych obrotu:
+    piksele są już obrócone, więc maska jest w tym samym miejscu co na podglądzie.
+    """
     import cv2
 
+    meta = _probe_video(path)
     capture = _open_capture(path)
+    manual: bool | None = None
     try:
         fps = float(capture.get(cv2.CAP_PROP_FPS))
         if not fps > 0:
@@ -173,10 +197,93 @@ def _frames(path: str) -> Iterator[tuple[int, np.ndarray[Any, Any], float]]:
             ok, frame = capture.read()
             if not ok:
                 break
+            if manual is None:
+                manual = _opencv_left_rotation(frame, meta)
+            if manual:
+                frame = _rotate_ccw(frame, meta.rotation)
             yield index, frame, fps
             index += 1
     finally:
         capture.release()
+
+
+def _opencv_left_rotation(frame: np.ndarray[Any, Any], meta: _VideoMeta) -> bool:
+    """Prawda, gdy klatka ma wciąż rozmiar zakodowany, a metadane każą ją obrócić o 90°."""
+    quarter = meta.rotation % 360 in {90, 270}
+    if not quarter:
+        return False
+    height, width = frame.shape[:2]
+    return width == meta.width and height == meta.height
+
+
+def _rotate_ccw(frame: np.ndarray[Any, Any], degrees: int) -> np.ndarray[Any, Any]:
+    import cv2
+
+    turns = degrees % 360
+    if turns == 90:
+        return np.asarray(cv2.rotate(frame, cv2.ROTATE_90_COUNTERCLOCKWISE))
+    if turns == 180:
+        return np.asarray(cv2.rotate(frame, cv2.ROTATE_180))
+    if turns == 270:
+        return np.asarray(cv2.rotate(frame, cv2.ROTATE_90_CLOCKWISE))
+    return frame
+
+
+def _probe_video(path: str) -> _VideoMeta:
+    executable = shutil.which("ffprobe")
+    if executable is None:
+        raise MediaError("ffprobe_missing", _NO_FFPROBE)
+    command = [
+        executable, "-v", "error", "-print_format", "json", "-show_streams", path,
+    ]  # fmt: skip
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            check=False,
+            timeout=30,
+            creationflags=_NO_WINDOW if sys.platform == "win32" else 0,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise MediaError("video_probe_failed", _PROBE) from exc
+    if completed.returncode != 0:
+        raise MediaError("video_probe_failed", _PROBE)
+    try:
+        data = json.loads(completed.stdout)
+    except json.JSONDecodeError as exc:
+        raise MediaError("video_probe_failed", _PROBE) from exc
+    streams = data.get("streams") if isinstance(data, dict) else None
+    if not isinstance(streams, list):
+        raise MediaError("video_probe_failed", _PROBE)
+    for stream in streams:
+        if isinstance(stream, dict) and stream.get("codec_type") == "video":
+            return _meta_from_stream(stream)
+    raise MediaError("video_probe_failed", _PROBE)
+
+
+def _meta_from_stream(stream: dict[str, Any]) -> _VideoMeta:
+    codec = stream.get("codec_name")
+    width = stream.get("width")
+    height = stream.get("height")
+    if not isinstance(codec, str) or not isinstance(width, int) or not isinstance(height, int):
+        raise MediaError("video_probe_failed", _PROBE)
+    return _VideoMeta(codec.lower(), width, height, _rotation_ccw(stream))
+
+
+def _rotation_ccw(stream: dict[str, Any]) -> int:
+    """Stopnie przeciwnie do zegara z displaymatrix (albo ze znacznika ``rotate``)."""
+    side = stream.get("side_data_list")
+    if isinstance(side, list):
+        for item in side:
+            if isinstance(item, dict) and isinstance(item.get("rotation"), (int, float)):
+                return int(round(float(item["rotation"]))) % 360
+    tags = stream.get("tags")
+    if isinstance(tags, dict) and isinstance(tags.get("rotate"), str):
+        try:
+            return int(round(float(tags["rotate"]))) % 360
+        except ValueError:
+            return 0
+    return 0
 
 
 def detect_video(
@@ -202,14 +309,22 @@ def detect_video(
         builder.add_frame(t_ms, found)
         sampled += 1
     result = builder.finish() if builder is not None else []
+    elapsed = time.perf_counter() - started
+    per_frame = (elapsed / sampled * 1000) if sampled else 0.0
     perf_logger.info(
-        "perf stage=detect_video seconds=%.6f profile=%s frames=%d segments=%d",
-        time.perf_counter() - started,
+        "perf stage=detect_video seconds=%.6f profile=%s frames=%d segments=%d ms_per_frame=%.3f",
+        elapsed,
         profile_name,
         sampled,
         len(result),
+        per_frame,
     )
     return result
+
+
+def clear_encoder_cache() -> None:
+    """Czyści zapamiętany wybór kodera (testy i zmiana buildu FFmpeg w tym samym procesie)."""
+    _encoder_cache.clear()
 
 
 def _encoder_available(executable: str, name: str) -> bool:
@@ -225,11 +340,68 @@ def _encoder_available(executable: str, name: str) -> bool:
     return completed.returncode == 0 and name.encode() in completed.stdout
 
 
-def _choose_encoder(executable: str, wanted: str) -> str:
-    if wanted == "libx264" or _encoder_available(executable, wanted):
+def _probe_encode(executable: str, name: str) -> bool:
+    """Jedna klatka próbna. NVENC bywa na liście koderów, a i tak nie wstaje bez karty."""
+    command = [
+        executable, "-y", "-hide_banner", "-loglevel", "error",
+        "-f", "lavfi", "-i", "color=c=black:s=256x256:r=1",
+        "-frames:v", "1", "-c:v", name, "-f", "null", "-",
+    ]  # fmt: skip
+    try:
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            check=False,
+            timeout=20,
+            creationflags=_NO_WINDOW if sys.platform == "win32" else 0,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return completed.returncode == 0
+
+
+def choose_encoder(executable: str, wanted: str) -> str:
+    """Wybiera koder. ``h264_nvenc`` i ``hevc_nvenc`` tylko po udanej próbie jednej klatki.
+
+    Inaczej ``libx264``. Wynik jest zapamiętywany. NVENC jest oznaczany w logu jako
+    niesprawdzony na GPU: próba jednej klatki nie jest pomiarem na RTX.
+    """
+    key = (executable, wanted)
+    cached = _encoder_cache.get(key)
+    if cached is not None:
+        return cached
+    chosen = _select_encoder(executable, wanted)
+    _encoder_cache[key] = chosen
+    nvenc = "unverified_on_gpu" if "nvenc" in wanted else "n/a"
+    logger.info("encoder wanted=%s chosen=%s nvenc=%s", wanted, chosen, nvenc)
+    return chosen
+
+
+def _select_encoder(executable: str, wanted: str) -> str:
+    if wanted == "libx264":
+        return "libx264"
+    listed = _encoder_available(executable, wanted)
+    if "nvenc" in wanted:
+        if listed and _probe_encode(executable, wanted):
+            return wanted
+        logger.warning(
+            "Koder %s niedostępny albo próba kodowania nieudana: używam libx264.",
+            wanted,
+        )
+        return "libx264"
+    if listed:
         return wanted
     logger.warning("Koder %s niedostępny w ffmpeg: używam libx264.", wanted)
     return "libx264"
+
+
+def _wanted_encoder(settings: VisionSettings, codec: str) -> str:
+    """H.265 na wejściu zostaje H.265: ``libx265`` albo, w profilu z NVENC, ``hevc_nvenc``."""
+    if codec in {"hevc", "h265"}:
+        if "nvenc" in settings.video_encoder:
+            return "hevc_nvenc"
+        return "libx265"
+    return settings.video_encoder
 
 
 def mask_video(
@@ -241,11 +413,14 @@ def mask_video(
 ) -> int:
     """Drugi przebieg: nakłada maski z listy na pełnej rozdzielczości i koduje obraz (bez dźwięku).
 
-    Zwraca liczbę nałożonych masek. Klatki idą potokiem do ffmpeg (``libx264`` albo ``h264_nvenc``).
+    Zwraca liczbę nałożonych masek. Klatki idą potokiem do ffmpeg. H.265 zostaje H.265
+    (``libx265``, a przy koderze NVENC w profilu ``hevc_nvenc``). NVENC tylko po próbie.
     """
     executable = shutil.which("ffmpeg")
     if executable is None:
         raise MediaError("ffmpeg_missing", _NO_FFMPEG)
+    meta = _probe_video(input_path)
+    encoder = choose_encoder(executable, _wanted_encoder(settings, meta.codec))
     mask_settings = MaskSettings.from_vision(settings)
     ordered = sorted(
         (d for d in detections if d.bbox is not None and d.status != "rejected"),
@@ -261,7 +436,9 @@ def mask_video(
         for index, frame, fps in _frames(input_path):
             height, width = frame.shape[:2]
             if process is None:
-                process = _start_encoder(executable, output_path, width, height, fps, settings)
+                process = _start_encoder(
+                    executable, output_path, width, height, fps, settings, encoder
+                )
             t_ms = round(index * 1000 / fps)
             while cursor < len(ordered) and ordered[cursor].start_ms <= t_ms:
                 active.append(ordered[cursor])
@@ -286,12 +463,15 @@ def mask_video(
                 raise MediaError("video_encode_failed", _ENCODE)
     if process is None:
         raise MediaError("video_open_failed", _OPEN)
+    elapsed = time.perf_counter() - started
+    per_frame = (elapsed / frames_written * 1000) if frames_written else 0.0
     perf_logger.info(
-        "perf stage=mask_video seconds=%.6f profile=%s frames=%d masks=%d",
-        time.perf_counter() - started,
+        "perf stage=mask_video seconds=%.6f profile=%s frames=%d masks=%d ms_per_frame=%.3f",
+        elapsed,
         profile_name,
         frames_written,
         applied,
+        per_frame,
     )
     return applied
 
@@ -303,19 +483,21 @@ def _start_encoder(
     height: int,
     fps: float,
     settings: VisionSettings,
+    encoder: str,
 ) -> subprocess.Popen[bytes]:
-    encoder = _choose_encoder(executable, settings.video_encoder)
     quality = (
         ["-cq", str(settings.video_crf)]
         if "nvenc" in encoder
         else ["-crf", str(settings.video_crf)]
     )
+    speed = ["-preset", "veryfast"] if encoder == "libx265" else []
+    tag = ["-tag:v", "hvc1"] if encoder in {"libx265", "hevc_nvenc"} else []
     command = [
         executable, "-y", "-hide_banner", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", f"{fps:.6f}",
         "-i", "-",
         "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-        "-c:v", encoder, *quality, "-pix_fmt", "yuv420p", "-an",
+        "-c:v", encoder, *speed, *quality, *tag, "-pix_fmt", "yuv420p", "-an",
         output_path,
     ]  # fmt: skip
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
@@ -353,8 +535,21 @@ def process_video(input_path: str, output_path: str, config: JobConfig) -> list[
 
 
 def register() -> None:
-    """Podpina ``process_video`` pod rejestr pipeline (zamiast atrapy)."""
+    """Podpina ``process_video`` i sondę wag tablic. Nie jest wołane przy imporcie.
+
+    Przy starcie robi to ``core.bootstrap.register_all`` (także z ``python -m core.pipeline``
+    i, w P5, przy starcie API).
+    """
     register_video(process_video)
+    set_plates_active(plates_weights_ready)
 
 
-__all__ = ["SegmentBuilder", "detect_video", "mask_video", "process_video", "register"]
+__all__ = [
+    "SegmentBuilder",
+    "choose_encoder",
+    "clear_encoder_cache",
+    "detect_video",
+    "mask_video",
+    "process_video",
+    "register",
+]

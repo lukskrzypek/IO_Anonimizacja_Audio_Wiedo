@@ -1,5 +1,29 @@
 # Decyzje techniczne
 
+## Kontekst licencyjny
+
+Projekt jest akademicki (praca zaliczeniowa): nie jest komercyjny i nie jest dystrybuowany poza zespół i prowadzącego.
+Dlatego licencje GPL, AGPL i niekomercyjne (np. CC-BY-NC) są dopuszczalne, o ile **każda zależność, model i zbiór danych**
+ma wpis (nazwa, wersja, licencja, źródło) w tym pliku albo w `THIRD_PARTY_LICENSES.md`.
+Zakaz pozostaje dla kodu bez licencji i dla kopiowania cudzego kodu bez atrybucji.
+Przy publikacji repozytorium lub dystrybucji produktu licencje trzeba ocenić od nowa.
+Wcześniejsze wpisy poniżej, które odrzucają coś „przez licencję komercyjną" (SCRFD, YOLO/Ultralytics, PyAV), są zapisem historycznym.
+Zob. też sekcje: „PyAV (`av`): zaakceptowane" i „Wagi YuNet i COCO".
+
+## PyAV (`av`): zaakceptowane (projekt akademicki)
+
+- `av` 19.0.2 to powiązania Pythona z bibliotekami FFmpeg (BSD-3-Clause).
+- `faster-whisper` używa go do dekodowania plików audio; kod `src/audio` go nie importuje.
+- Koło (wheel) zawiera GPL-owe kodeki (`libx264`/`libx265`).
+- Decyzja: zaakceptowane w projekcie akademickim. Przy dystrybucji produktu wymaga to ponownej oceny.
+  Wpis „Odrzucenie PyAV" niżej jest historyczny.
+
+## Wagi YuNet i COCO (notatka licencyjna)
+
+- YuNet (`face_detection_yunet_2023mar.onnx`): kod i plik w `opencv_zoo` na MIT; model trenowany na WIDER FACE (CC-BY-NC-ND). Użycie niekomercyjne jest w porządku w projekcie akademickim.
+- YOLOX-s: kod Apache-2.0; wagi wstępne COCO (licencja zbioru: obrazy Flickr, adnotacje CC-BY 4.0) niepotwierdzone co do szczegółów. Wagi nie są jeszcze pobierane.
+- Przy dystrybucji produktu ocenić od nowa (zwłaszcza WIDER FACE NC-ND).
+
 ## 2026-12-01 · FFmpeg jako proces i rejestr modułów
 
 - FFmpeg i ffprobe są wołane przez `subprocess`, bez wiązania biblioteki z procesem Pythona.
@@ -146,3 +170,105 @@ Obrazy Open Images wymagają atrybucji CC BY (plik `ATTRIBUTION` z autorami i ad
   na libx264, jeśli koder niedostępny). Dźwięk dokłada pipeline (`mux`). Wejście H.265 jest przekodowane do H.264.
 - **Wpięcie:** `vision.register()` podmienia atrapę w rejestrze `core`; `core` nie importuje `vision`.
   Kto woła `register()` przy starcie aplikacji (API), jeszcze nie ustalono.
+
+
+## 2026-12-12 · Zależności bazowe i API (kontrakt v0.3)
+
+Licencje odczytane z metadanych pakietów zainstalowanych w czystym venv (Python 3.13); „potwierdzone” = pole `License-Expression`/`License`/Classifier w metadanych.
+Metadane pakietu nie mówią nic o licencjach zależności tranzytywnych ani modeli.
+
+| Pakiet (wersja) | Rola | Licencja z metadanych | Status |
+|---|---|---|---|
+| `cryptography` 51.0.1 | AES-256-GCM, scrypt/HKDF w `security` | Apache-2.0 OR BSD-3-Clause | potwierdzone |
+| `pyotp` 2.12.5 | kody TOTP (2FA) | MIT | potwierdzone |
+| `fastapi` 0.168.0 | API | MIT | potwierdzone |
+| `pydantic` 2.14.4 | schematy API | MIT | potwierdzone |
+| `uvicorn` 0.56.0 | serwer ASGI | BSD-3-Clause | potwierdzone |
+| `python-multipart` 0.0.34 | upload plików (formularz multipart) | Apache-2.0 | potwierdzone |
+| `httpx` 0.29.0 (extra `dev`) | `TestClient` FastAPI w testach | BSD-3-Clause | potwierdzone |
+
+Wybór: `cryptography` (a nie `pycryptodome`) bo to standardowa biblioteka z AES-GCM i scrypt, aktywnie utrzymywana; `pyotp` to minimalna implementacja RFC 6238.
+FastAPI + Pydantic + Uvicorn to stos z CONTRACTS.md (sekcja 6); `python-multipart` jest wymagany przez FastAPI do `Form`/`UploadFile`.
+
+Upload (2026-12-12): `POST /jobs` nie używa `request.form()` (Starlette buforowałby cały plik przed sprawdzeniem limitu), tylko strumieniowego `python_multipart.MultipartParser` z tej samej, już zatwierdzonej biblioteki, więc limit `max_upload_bytes` działa w trakcie zapisu. Reszta to biblioteka standardowa (`secrets`, `csv`, `asyncio.to_thread`); nowych zależności nie ma.
+
+## 2026-12-12 · faster-whisper + CTranslate2 (ASR)
+
+| Pakiet (wersja) | Licencja z metadanych | Status |
+|---|---|---|
+| `faster-whisper` 1.2.1 | MIT | potwierdzone |
+| `ctranslate2` 4.9.2 | MIT | potwierdzone |
+| `av` 19.0.2 (rozważane, **odrzucone**) | BSD-3-Clause (binding); koło Windows zawiera `libx264`/`libx265` (GPL) | odrzucone 2026-12-12, usunięte z extra `audio` |
+| `onnxruntime` 1.32.0 (extra `cpu`) | MIT | potwierdzone |
+
+- Wagi modeli Whisper (konwersje CTranslate2 pobierane z Hugging Face) mają własną licencję, nieobjętą metadanymi pakietu: **niepotwierdzone** (do sprawdzenia przy pobraniu, zob. `scripts/download_models.py`).
+- `faster-whisper` 1.2.1 wymaga CPU `onnxruntime` (potwierdzone: pip doinstalował go w czystym venv). Extras `cpu` i `gpu` wykluczają się; procedura dla GPU w `README.md` (niesprawdzone na GPU).
+- `av` (PyAV) zostało odrzucone tego samego dnia: patrz sekcja poniżej. Dekodowanie MP3 idzie przez FFmpeg.
+
+## 2026-12-12 · Odrzucenie PyAV (odczyt i zapis audio)
+
+Produkt jest komercyjny. Binding PyAV jest na BSD-3-Clause, ale koło Windows (delvewheel, PyAV 19.0.2)
+dostarcza `libx264` i `libx265`, które są na GPL. Tego nie da się oddzielić od instalacji `av` z pip,
+więc pakiet nie wchodzi do zależności.
+
+Zamiast tego:
+- WAV (1–2 kanały, PCM 8/16/24/32-bit) czytamy i zapisujemy biblioteką standardową `wave` oraz numpy.
+  Zapis jest zawsze PCM 16-bit. Więcej niż dwa kanały odrzucamy (`unsupported_channels`).
+- MP3 dekodujemy i kodujemy przez FFmpeg uruchamiany jako proces (`core.media.split_streams` i `mux`),
+  z przejściem przez tymczasowy WAV. Licencja FFmpeg (LGPL albo GPL) zależy od builda i zostaje poza pip,
+  tak jak w decyzji z 2026-12-01.
+- Bitrate MP3 po wyciszeniu nie jest zachowany: `mux` woła `libmp3lame` bez `-b:a`.
+
+`faster-whisper` i CTranslate2 zostają (MIT). VAD Silero w faster-whisper korzysta z `onnxruntime` (extra `cpu`).
+
+**Zostaje:** `faster-whisper` 1.2.1 deklaruje `av>=11`. Czysty `pip install -e ".[dev,vision,audio,cpu]"`
+i tak instaluje PyAV 19.0.2 (koło Windows z `libx264`/`libx265`, GPL), choć kod `src/audio` go nie importuje.
+`pip check` jest wtedy czysty, bo zależność jest spełniona. To nie zamyka problemu licencji.
+
+## 2026-12-12 · YuNet: wariant dynamiczny i kafelkowanie (zostaje plik 2023mar)
+
+Sprawdzone w `opencv/opencv_zoo`, katalog `models/face_detection_yunet` (README i lista plików z API GitHub, 2026-12-12):
+
+| Plik | Wejście ONNX | Licencja | SHA-256 | Decyzja |
+|---|---|---|---|---|
+| `face_detection_yunet_2023mar.onnx` | stałe 640×640 (już w użyciu) | MIT (plik `LICENSE` w tym katalogu, „Copyright (c) 2020 Shiqi Yu") | `8F2383E4DD3CFBB4553EA8718107FC0423210DC964F9F4280604804ED2552FA4` (wcześniej) | zostaje |
+| `face_detection_yunet_2023mar_int8.onnx` | stałe (kwantyzacja) | MIT, ten sam katalog | nie pobierano | odrzucone: nie rozwiązuje stałego wejścia |
+| `face_detection_yunet_2023mar_int8bq.onnx` | stałe (kwantyzacja blokowa) | MIT, ten sam katalog | nie pobierano | odrzucone: j.w. |
+| `face_detection_yunet_2026may.onnx` | dynamiczne: `[1, 3, height, width]` (symboliczne `height` i `width`); głowy `cls`/`obj`/`bbox`/`kps` na stride 8/16/32 | MIT, ten sam plik `LICENSE` | `EBAFCE4E3C118D6554634BE5C27AB333B4C047A9A8C3FAF1D7CF93101C22F0F0`, 229 738 B, pobrane do katalogu tymczasowego, **nie** dodane do repo | ocenione, niepodmieniane |
+
+README Zoo mówi, że `2026may` to reeksport `2023mar` ze statycznych wymiarów H/W na symboliczne, pod silnik ONNX Runtime w OpenCV 5. Potwierdzone sesją ONNX Runtime (CPU): wejście ma wymiary symboliczne. Zakres twarzy z treningu zostaje około 10–300 px **na tensorze**, nie na klatce 4K.
+
+Nie podmieniam zatwierdzonego pliku `2023mar`, bo:
+- to te same wagi, tylko inny kształt grafu;
+- jeden przebieg na pełnym 4K jest cięższy niż kafelki 640 px i wymagałby przerobienia dekodera zakotwiczonego na 640;
+- skuteczności i tak nie da się zmierzyć bez prawdziwych twarzy.
+
+Zamiast tego klatki o dłuższym boku ≥ 1920 px (powyżej 1080p) dostają kafelkowanie, tak jak tablice (`face_tiling: auto` w `config/profiles.yaml`). To czas, nie recall.
+
+## 2026-12-12 · Koder wideo: H.265 zostaje H.265, NVENC tylko po próbie
+
+Zapis z A2.3 („wejście H.265 jest przekodowane do H.264") przestaje obowiązywać.
+H.265 na wejściu idzie w `libx265` (profil z `h264_nvenc` w ustawieniach bierze `hevc_nvenc`), ze znacznikiem `hvc1` także przy składaniu w `core.media.mux`.
+`h264_nvenc` / `hevc_nvenc` są używane tylko wtedy, gdy `ffmpeg -encoders` je wymienia **i** kodowanie jednej klatki kończy się kodem 0. Inaczej zostaje `libx264`.
+Próba jednej klatki nie jest pomiarem na RTX: w logu `nvenc=unverified_on_gpu`. **Niesprawdzone na GPU.**
+
+## 2026-12-12 · Modele pobierane przez `scripts/download_models.py` (przypięte wersje i SHA-256)
+
+Tabela jest czytana przez skrypt (wiersze zaczynające się od `| `klucz` | `sha256``): to jedyne źródło skrótów.
+Skróty `model.bin` zgodne z SHA-256 LFS na Hugging Face; pozostałe policzone po pobraniu przypiętej rewizji.
+
+- YuNet: `opencv/opencv_zoo` commit `48b10fa505aeb51fbd127fc60a5c660040e823b7`, katalog `models/face_detection_yunet`, licencja MIT.
+- Whisper (CTranslate2): `Systran/faster-whisper-base` rewizja `ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66`; `Systran/faster-whisper-small` rewizja `536b0662742c02347bc0e980a01041f333bce120`. Karta modelu na HF: licencja `mit` (**wagi i dane treningowe Whispera: niepotwierdzone poza kartą modelu**).
+- Profil `dev`: YuNet + Whisper base. Profil `gpu`: YuNet + Whisper small. Wagi YOLOX nie są pobierane (jeszcze ich nie ma).
+
+| Klucz | SHA-256 | Rozmiar |
+|---|---|---|
+| `yunet/face_detection_yunet_2023mar.onnx` | `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` | 232 589 B |
+| `faster-whisper-base/config.json` | `56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a` | 2 309 B |
+| `faster-whisper-base/model.bin` | `d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9` | 145 217 532 B |
+| `faster-whisper-base/tokenizer.json` | `fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab` | 2 203 239 B |
+| `faster-whisper-base/vocabulary.txt` | `34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913` | 459 861 B |
+| `faster-whisper-small/config.json` | `b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828` | 2 370 B |
+| `faster-whisper-small/model.bin` | `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671` | 483 546 902 B |
+| `faster-whisper-small/tokenizer.json` | `fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab` | 2 203 239 B |
+| `faster-whisper-small/vocabulary.txt` | `34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913` | 459 861 B |

@@ -26,6 +26,7 @@ Sprzęt: rozwój na laptopach (profil `dev`, CPU, małe modele), testy i demo na
 - **Fraza:** „Pierwsze maskowanie obrazu i mowy"
 
 ## Tydzień 3 – Integracja
+> B i C pracują nad tygodniami 3 i 4 łącznie (jedna paczka na moduł: `packs/*_tydzien3-4.md`), dostarczają w czwartek tygodnia 4. W połowie tylko szybki test dymny ich gałęzi. Przegląd (P4) po obu tygodniach naraz.
 - **A:** OCR tekstu w kadrze, wpięcie modułu audio do pipeline (jeśli audio od B nie jest gotowe: atrapa, wpięcie w tyg. 4), pseudonimizacja (zaszyfrowane fragmenty przez `security`) wraz z mechaniką odtwarzania oryginału (`restore_original`, z atrapą autoryzacji).
 - **B:** dopracowanie ASR pod próg WER, zarządzanie kluczami (rotacja, kopia zapasowa), sprawdzenie `security` na danych z pipeline'u. (Magazyn mapowań powstał już w tyg. 1.)
 - **C:** podgląd z maską, lista wykrytych elementów, korekta (dodaj/usuń maskę), zatwierdzenie.

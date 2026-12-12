@@ -78,8 +78,9 @@ def mux(
         return
     if video_path is None:
         raise MediaError("media_empty", _EMPTY)
+    tag = _hevc_tag(video_path)
     if audio_path is None:
-        _ffmpeg(["-i", str(video_path), "-c", "copy", str(output_path)])
+        _ffmpeg(["-i", str(video_path), "-c", "copy", *tag, str(output_path)])
         return
     _ffmpeg(
         [
@@ -93,11 +94,30 @@ def mux(
             "1:a:0",
             "-c:v",
             "copy",
+            *tag,
             "-c:a",
             "aac",
             str(output_path),
         ]
     )
+
+
+def _hevc_tag(video_path: Path) -> list[str]:
+    """``hvc1`` pozwala odtworzyć H.265 w MP4. Inny kodek nie dostaje znacznika."""
+    if _video_codec(video_path) in {"hevc", "h265"}:
+        return ["-tag:v", "hvc1"]
+    return []
+
+
+def _video_codec(path: Path) -> str | None:
+    streams = _probe(path).get("streams")
+    if not isinstance(streams, list):
+        return None
+    for item in streams:
+        if isinstance(item, dict) and item.get("codec_type") == "video":
+            codec = item.get("codec_name")
+            return codec.lower() if isinstance(codec, str) else None
+    return None
 
 
 def _ffmpeg(args: list[str]) -> None:
