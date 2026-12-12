@@ -56,7 +56,10 @@ warn_redundant_casts = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "scripts"]
-addopts = "-q"
+addopts = ["-q", "-m", "not slow"]
+markers = [
+    "slow: ładuje Whisper, liczy scrypt albo składa duże media (pomijane przez zwykłe pytest)",
+]
 
 [[tool.mypy.overrides]]
 module = ["onnxruntime", "cv2", "faster_whisper", "faster_whisper.*", "ctranslate2"]

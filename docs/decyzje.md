@@ -1,5 +1,29 @@
 # Decyzje techniczne
 
+## Kontekst licencyjny
+
+Projekt jest akademicki (praca zaliczeniowa): nie jest komercyjny i nie jest dystrybuowany poza zespół i prowadzącego.
+Dlatego licencje GPL, AGPL i niekomercyjne (np. CC-BY-NC) są dopuszczalne, o ile **każda zależność, model i zbiór danych**
+ma wpis (nazwa, wersja, licencja, źródło) w tym pliku albo w `THIRD_PARTY_LICENSES.md`.
+Zakaz pozostaje dla kodu bez licencji i dla kopiowania cudzego kodu bez atrybucji.
+Przy publikacji repozytorium lub dystrybucji produktu licencje trzeba ocenić od nowa.
+Wcześniejsze wpisy poniżej, które odrzucają coś „przez licencję komercyjną" (SCRFD, YOLO/Ultralytics, PyAV), są zapisem historycznym.
+Zob. też sekcje: „PyAV (`av`): zaakceptowane" i „Wagi YuNet i COCO".
+
+## PyAV (`av`): zaakceptowane (projekt akademicki)
+
+- `av` 19.0.2 to powiązania Pythona z bibliotekami FFmpeg (BSD-3-Clause).
+- `faster-whisper` używa go do dekodowania plików audio; kod `src/audio` go nie importuje.
+- Koło (wheel) zawiera GPL-owe kodeki (`libx264`/`libx265`).
+- Decyzja: zaakceptowane w projekcie akademickim. Przy dystrybucji produktu wymaga to ponownej oceny.
+  Wpis „Odrzucenie PyAV" niżej jest historyczny.
+
+## Wagi YuNet i COCO (notatka licencyjna)
+
+- YuNet (`face_detection_yunet_2023mar.onnx`): kod i plik w `opencv_zoo` na MIT; model trenowany na WIDER FACE (CC-BY-NC-ND). Użycie niekomercyjne jest w porządku w projekcie akademickim.
+- YOLOX-s: kod Apache-2.0; wagi wstępne COCO (licencja zbioru: obrazy Flickr, adnotacje CC-BY 4.0) niepotwierdzone co do szczegółów. Wagi nie są jeszcze pobierane.
+- Przy dystrybucji produktu ocenić od nowa (zwłaszcza WIDER FACE NC-ND).
+
 ## 2026-12-01 · FFmpeg jako proces i rejestr modułów
 
 - FFmpeg i ffprobe są wołane przez `subprocess`, bez wiązania biblioteki z procesem Pythona.

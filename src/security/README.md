@@ -9,11 +9,11 @@ Zgodny z CONTRACTS v0.3 (sekcja 5 i 9 a–c).
 ```python
 import security as sec
 
-sec.configure("/ścieżka/do/danych", passphrase=None)   # hasło z ANON_MASTER_PASSPHRASE, jeśli None
-secret = sec.create_user("redaktor1", "silne-haslo")                 # rola domyślnie "editor"; secret -> QR
-session = sec.authenticate("redaktor1", "silne-haslo", "123456")     # kod z aplikacji TOTP
-sec.get_session(session.token)                                       # rola zawsze z bazy
-sec.authorize_restore(session, "job_0123456789ab", "654321")         # rola authorized + NOWY kod TOTP
+sec.configure("/ścieżka/do/danych", passphrase=None)  # hasło z ANON_MASTER_PASSPHRASE, jeśli None
+secret = sec.create_user("redaktor1", "silne-haslo")  # rola domyślnie "editor"; secret -> QR
+session = sec.authenticate("redaktor1", "silne-haslo", "123456")  # kod z aplikacji TOTP
+sec.get_session(session.token)  # rola zawsze z bazy
+sec.authorize_restore(session, "job_0123456789ab", "654321")  # rola authorized + NOWY kod TOTP
 sec.logout(session.token)
 ```
 
@@ -63,8 +63,8 @@ Katalog: argument `configure()` albo `ANON_SECURITY_DIR`. Dysk: `security.db` (S
    blokada z wykładniczym czasem, jednolity błąd. Nie chroni przed przejęciem działającej sesji
    (token) ani kodu TOTP przechwyconego i użytego przed właścicielem w tym samym kroku.
 4. **Nadużycie uprawnień** – `authorize_restore` wymaga roli z bazy i świeżego kodu; każda próba (także
-   odmowa) trafia do logu. **Uwaga:** `recover_original` (starsza funkcja) sprawdza rolę i sesję, ale NIE
-   wymaga ponownego 2FA; docelowo odzyskiwanie ma iść przez `authorize_restore` (A: `core.restore_original`).
+   odmowa) trafia do logu. Moduł nie oddaje oryginału z sesji. Po zgodzie core woła `load_mapping`
+   (wewnątrz `decrypt_blob`) w `core.restore_original`.
 5. **Windows** – tryby 0600/0700 są tam ignorowane; ochronę zapewniają uprawnienia NTFS katalogu danych.
 6. **Poza zakresem** – złośliwe oprogramowanie na maszynie z odblokowanym kluczem, keylogger, rotacja
    hasła głównego (brak; wymaga ponownego zaszyfrowania), zdalny dostęp i sieć, kasowanie mapowań pod

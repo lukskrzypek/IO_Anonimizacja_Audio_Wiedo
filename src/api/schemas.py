@@ -101,6 +101,12 @@ class JobStatusResponse(BaseModel):
     status: Literal["queued", "running", "review", "published", "rejected", "error"]
     progress: int = Field(ge=0, le=100)
     warnings: list[str] = Field(default_factory=list)
+    preview_stale: bool = False  # v0.4: są zmiany detekcji od ostatniego renderu
+
+
+class PreviewLinkResponse(BaseModel):
+    url: str
+    expires_in: int
 
 
 class RestoreRequest(BaseModel):

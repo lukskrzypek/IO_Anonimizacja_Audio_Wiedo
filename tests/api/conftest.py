@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 import api.main as api_main
 import core.bootstrap as bootstrap
 import security
-from api import store
+from api import previews, store
 from core.config import JobConfig
 from security import config as sec_config
 
@@ -63,10 +63,12 @@ def job_clock(monkeypatch) -> dict[str, float]:
 def _fresh_stores(job_clock) -> Iterator[None]:
     store.JOBS.clear()
     store.STREAMS.clear()
+    previews.PREVIEWS.clear()
     add_job(job_clock, RESTORE_JOB, age=100.0)  # stan `review`
     yield
     store.JOBS.clear()
     store.STREAMS.clear()
+    previews.PREVIEWS.clear()
 
 
 def add_job(

@@ -134,6 +134,7 @@ def test_segments_hold_bridges_short_misses() -> None:
     assert len(builder.finish()) == 1
 
 
+@pytest.mark.slow
 def test_mask_video_changes_only_detected_window(clip: Path, tmp_path: Path) -> None:
     settings = settings_from_dict({})
     detections = detect_video(str(clip), [_FakeDetector("face", 500, 1500)], settings)
@@ -152,6 +153,7 @@ def test_mask_video_changes_only_detected_window(clip: Path, tmp_path: Path) -> 
     assert _region_diff(before[10], after[10], inside=False) < 4  # poza maską klatki bez zmian
 
 
+@pytest.mark.slow
 def test_rejected_detection_is_not_masked(clip: Path, tmp_path: Path) -> None:
     settings = settings_from_dict({})
     detections = detect_video(str(clip), [_FakeDetector("face", 500, 1500)], settings)
@@ -162,6 +164,7 @@ def test_rejected_detection_is_not_masked(clip: Path, tmp_path: Path) -> None:
     assert _region_diff(before[10], after[10], inside=True) < 4
 
 
+@pytest.mark.slow
 def test_process_video_in_pipeline(
     clip: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -186,6 +189,7 @@ def test_process_video_in_pipeline(
     assert _region_diff(before[10], after[10], inside=True) > 8
 
 
+@pytest.mark.slow
 def test_process_video_without_face_scope_only_reencodes(
     clip: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

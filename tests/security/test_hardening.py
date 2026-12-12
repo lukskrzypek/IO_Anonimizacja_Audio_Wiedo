@@ -85,9 +85,11 @@ def _fail_until_locked(login):
 
 
 def _locked_until(sec, login):
-    return sqlite3.connect(sec / "security.db").execute(
-        "SELECT locked_until FROM users WHERE login=?", (login,)
-    ).fetchone()[0]
+    return (
+        sqlite3.connect(sec / "security.db")
+        .execute("SELECT locked_until FROM users WHERE login=?", (login,))
+        .fetchone()[0]
+    )
 
 
 def test_lockout_grows_exponentially_and_is_capped(sec, clock):

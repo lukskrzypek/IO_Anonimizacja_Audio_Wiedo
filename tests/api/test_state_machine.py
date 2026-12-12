@@ -75,6 +75,7 @@ def test_approve_then_everything_is_final(client, headers, job_clock):
         "status": "published",
         "progress": 100,
         "warnings": ["video_stub"],
+        "preview_stale": False,
     }
 
 

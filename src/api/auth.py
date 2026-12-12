@@ -37,7 +37,9 @@ def require_session(request: Request) -> security.Session:
         return security.get_session(token)
     except security.AuthorizationError:
         raise api_error(
-            401, "session_invalid", "Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie.",
+            401,
+            "session_invalid",
+            "Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie.",
             _WWW_AUTH,
         ) from None
 

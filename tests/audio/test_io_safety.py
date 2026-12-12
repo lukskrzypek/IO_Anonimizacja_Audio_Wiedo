@@ -102,9 +102,7 @@ def test_same_path_rejected(tmp_path, cfg, settings):
     transcriber = ScriptedTranscriber(sentence(TEXT, 0))
     for target in (source, alias):
         with pytest.raises(ValidationError) as exc:
-            process_audio(
-                str(source), str(target), cfg, settings=settings, transcriber=transcriber
-            )
+            process_audio(str(source), str(target), cfg, settings=settings, transcriber=transcriber)
         assert exc.value.code == "same_input_output"
     assert source.read_bytes() == before
     assert transcriber.calls == 0
@@ -169,6 +167,7 @@ def test_voice_modify_is_an_error_and_writes_nothing(tmp_path, cfg, settings):
     assert copied.read_bytes() == source.read_bytes()
 
 
+@pytest.mark.slow
 def test_mp3_mute_roundtrip_via_ffmpeg(tmp_path, cfg, settings):
     if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
         pytest.skip("brak ffmpeg/ffprobe")

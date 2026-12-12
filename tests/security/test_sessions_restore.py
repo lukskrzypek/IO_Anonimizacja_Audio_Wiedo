@@ -249,15 +249,19 @@ def test_restore_garbage_session_object(clock):
 
 
 def test_recover_original_uses_db_role(sec, clock):
+    """Rola z bazy, nie z obiektu sesji. Po zgodzie bajty idą z `load_mapping`."""
     security.save_mapping(JOB, "d", b"tajne")
-    _, sess = login(clock, "redaktor1", "editor")
+    secret, sess = login(clock, "redaktor1", "editor")
     c = db(sec)
     c.execute("UPDATE users SET role='authorized' WHERE login='redaktor1'")
     c.commit()
-    assert security.recover_original(sess, JOB, "d") == b"tajne"
+    clock["t"] += 30
+    authorize_restore(sess, JOB, totp(secret, clock["t"]))
+    assert security.load_mapping(JOB, "d") == b"tajne"
     logout(sess.token)
+    clock["t"] += 30
     with pytest.raises(AuthorizationError):
-        security.recover_original(sess, JOB, "d")
+        authorize_restore(sess, JOB, totp(secret, clock["t"]))
 
 
 # --- TOTP: wejście (pkt 4) -----------------------------------------------------------------------

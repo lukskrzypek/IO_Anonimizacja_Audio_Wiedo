@@ -133,6 +133,7 @@ def test_validation_errors(tmp_path, cfg, settings):
     assert e.value.code == "bad_language"
 
 
+@pytest.mark.slow
 def test_too_long(tmp_path, cfg, settings):
     p = make_wav(tmp_path / "long.wav", 31 * 60, sr=8000)
     with pytest.raises(ValidationError) as e:
@@ -189,6 +190,7 @@ def test_detection_at_file_edges(tmp_path, settings, cfg):
     assert len(res) == 3 * 16000
 
 
+@pytest.mark.slow
 def test_mp3_roundtrip(tmp_path, cfg, settings):
     import shutil
 

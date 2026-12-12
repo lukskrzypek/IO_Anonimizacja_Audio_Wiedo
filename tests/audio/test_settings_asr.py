@@ -66,6 +66,7 @@ def test_bad_margin_env_is_audio_config_error(monkeypatch):
         AudioSettings.from_env()
 
 
+@pytest.mark.slow
 def test_missing_model_gives_clear_error_without_network(tmp_path):
     tr = FasterWhisperTranscriber(AudioSettings("dev", model_dir=str(tmp_path)))
     with pytest.raises(AudioModelError, match="download_models"):

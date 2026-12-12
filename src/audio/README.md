@@ -5,9 +5,10 @@ e-mail, PESEL, adres) -> wyciszanie z miękkimi krawędziami. Działa offline.
 
 ```python
 from audio import process_audio, extract_original_segments, apply_detections
-dets = process_audio("in.wav", "out.wav", config)            # kontrakt §3
-orig = extract_original_segments("in.wav", dets)             # det_id -> WAV PCM16 z oryginałem
-apply_detections("in.wav", "out.wav", dets_po_korekcie)      # ponowne wyciszenie po review
+
+dets = process_audio("in.wav", "out.wav", config)  # kontrakt §3
+orig = extract_original_segments("in.wav", dets)  # det_id -> WAV PCM16 z oryginałem
+apply_detections("in.wav", "out.wav", dets_po_korekcie)  # ponowne wyciszenie po review
 ```
 
 ## Konfiguracja (`AudioSettings` lub zmienne `ANON_AUDIO_*`)

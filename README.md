@@ -18,7 +18,8 @@ Stan prac i znane problemy: `STATUS.md`. Kontrakty między modułami: `CONTRACTS
 
 ## Instalacja
 
-Zawsze w osobnym środowisku wirtualnym (PowerShell):
+Zawsze w osobnym środowisku wirtualnym (PowerShell). Na laptopie venv powstaje z extra `cpu`,
+na komputerze z RTX z extra `gpu` — nigdy z obu w tym samym środowisku:
 
 ```powershell
 py -3.13 -m venv .venv
@@ -141,12 +142,23 @@ Interfejs: `http://127.0.0.1:8000/static/index.html`. Inne skrypty: `scripts/mak
 
 ## Testy i jakość
 
+Zwykłe `pytest` pomija marker `slow` (ładowanie Whispera, scrypt haseł, składanie klipów wideo i MP3)
+i na tym laptopie mieści się poniżej minuty. Pełny zestaw, łącznie z pominiętymi:
+
 ```powershell
 pytest
-ruff check .
-mypy src
-node --test tests/gui/logic.test.js
+cmd /c 'pytest -m ""'    # PowerShell 5.1 gubi puste ""; cmd przekazuje je do pytest
 ```
+
+Szybka bramka (kod wyjścia różny od zera, gdy którykolwiek krok padnie; bez Node wypisuje „pominięto”):
+
+```powershell
+.\scripts\check.ps1
+.\scripts\check.ps1 -Full    # dodatkowo pytest -m "" oraz python scripts/smoke_api.py
+```
+
+`check.ps1` uruchamia `pytest` (bez `slow`), `ruff check .`, `ruff format --check .`, `mypy src`
+oraz `node --test tests/gui/logic.test.js`, gdy `node` jest na PATH.
 
 `node --test` (Node 18+; sprawdzone na Node 24) uruchamia testy logiki GUI (`src/gui/logic.js`: walidacja formularza, ostrzeżenia, obsługa kodów restore). Podanie samego katalogu `tests/gui` nie działa w Node 24.
 
@@ -156,7 +168,7 @@ Testy z prawdziwym ASR wymagają zmiennych `ANON_AUDIO_TEST_PL` i `ANON_AUDIO_TE
 python scripts/make_speech_samples.py        # syntetyczne nagrania TTS + adnotacje (Windows, System.Speech)
 $env:ANON_AUDIO_MODEL_DIR = "models"
 $env:ANON_AUDIO_TEST_PL = "data\samples\speech_pl.wav"; $env:ANON_AUDIO_TEST_EN = "data\samples\speech_en.wav"
-pytest tests/audio
+cmd /c 'pytest -m "" tests/audio'
 python scripts/bench_audio.py data\samples\speech_pl.wav --profile dev --lang pl --repeat 3
 python scripts/eval_audio_pii.py data\samples\speech_pl.wav --profile dev --model-dir models   # WER + recall
 ```

@@ -45,7 +45,7 @@ Kod powstaje na słabych laptopach bez GPU, testy i demo idą na RTX 3060 Ti (8 
 - Python 3.11, typy (`mypy` czysty), `ruff`, `pytest`. Każda funkcja publiczna ma test na próbce z `data/samples/`.
 - Modele ML ładuj leniwie i jednokrotnie. Ścieżki i progi bierz z konfiguracji, bez magicznych liczb w kodzie.
 - Żadnych danych osobowych ani surowych oryginałów w logach. Klucze i poświadczenia nie trafiają do repo.
-- Sprawdzaj licencje bibliotek (np. YOLO od Ultralytics jest AGPL, a produkt jest komercyjny dla klienta). Zanotuj wybór w `docs/decyzje.md`.
+- Każdą zależność, model i zbiór wpisuj do `docs/decyzje.md` z licencją; GPL/AGPL/NC są dozwolone w projekcie akademickim.
 - Komunikaty dla użytkownika po polsku, kod i komentarze po angielsku lub polsku, ale spójnie.
 
 ## Definicja „gotowe" dla zadania

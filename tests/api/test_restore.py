@@ -68,20 +68,41 @@ def test_authorized_ok_without_core_restore_is_501_with_audit(client, accounts, 
     assert security.verify_audit_chain()
 
 
-def test_authorized_ok_calls_core_restore_when_it_exists(client, accounts, monkeypatch):
-    called: list[str] = []
-    monkeypatch.setattr(core, "restore_original", called.append, raising=False)
+def test_api_calls_only_core_restore_when_it_exists(client, accounts, monkeypatch):
+    """v0.4 pkt a: API nie woła authorize_restore samo; robi to core.restore_original."""
+    called: list[tuple[str, str, str]] = []
+
+    def fake(session, job_id: str, totp_code: str) -> None:
+        called.append((session.login, job_id, totp_code))
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("API nie woła authorize_restore, gdy jest core.restore_original")
+
+    monkeypatch.setattr(core, "restore_original", fake, raising=False)
+    monkeypatch.setattr(security, "authorize_restore", forbidden)
     headers = session_headers(client, accounts, AUTHORIZED)
     accounts.next_step()
-    resp = client.post(URL, json={"totp_code": accounts.code(AUTHORIZED[0])}, headers=headers)
+    code = accounts.code(AUTHORIZED[0])
+    resp = client.post(URL, json={"totp_code": code}, headers=headers)
     assert resp.status_code == 200
     assert resp.json()["restored"] is True
-    assert called == [RESTORE_JOB]
-    assert _events() == ["restore"]
+    assert called == [(AUTHORIZED[0], RESTORE_JOB, code)]
+
+
+def test_core_restore_denial_maps_to_403(client, accounts, monkeypatch):
+    def deny(session, job_id: str, totp_code: str) -> None:
+        raise security.AuthorizationError(code="role_denied")
+
+    monkeypatch.setattr(core, "restore_original", deny, raising=False)
+    headers = session_headers(client, accounts, EDITOR)
+    resp = client.post(URL, json={"totp_code": "000000"}, headers=headers)
+    assert resp.status_code == 403
+    assert resp.json()["code"] == "role_denied"
+    assert "restored" not in resp.json()
 
 
 def test_core_restore_failure_is_not_reported_as_success(client, accounts, monkeypatch):
-    def boom(job_id: str) -> None:
+    def boom(session, job_id: str, totp_code: str) -> None:
         raise RuntimeError("C:\\tajna\\sciezka")
 
     monkeypatch.setattr(core, "restore_original", boom, raising=False)

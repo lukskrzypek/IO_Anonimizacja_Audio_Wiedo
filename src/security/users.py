@@ -324,9 +324,7 @@ def _authorize_restore_locked(
         return AuthorizationError("Nieprawidłowa lub wygasła sesja.", code="session_invalid")
     if sess.role != "authorized":
         append(conn, "restore_denied", sess.login, job_id, {"reason": "role"})
-        return AuthorizationError(
-            "Brak uprawnień do odzyskiwania oryginałów.", code="role_denied"
-        )
+        return AuthorizationError("Brak uprawnień do odzyskiwania oryginałów.", code="role_denied")
 
     enc_secret, failed, locked_until, last_step, level = conn.execute(
         "SELECT totp_secret, failed, locked_until, last_totp_step, lock_level"

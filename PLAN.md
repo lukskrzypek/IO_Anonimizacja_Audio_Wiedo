@@ -1,4 +1,4 @@
-﻿# PLAN.md – plan projektu (7 tygodni + 1 rezerwowy)
+# PLAN.md – plan projektu (7 tygodni + 1 rezerwowy)
 
 Osoby: **A** (Cursor + agent; wideo, integracja, RTSP), **B** Kamil (dźwięk, bezpieczeństwo, 2FA), **C** Arkadiusz (GUI, API, raporty, retencja).
 B i C pracują z chatbotem, więc dostają samodzielne paczki zadań (`PACZKI_B_C.md`).
@@ -23,10 +23,10 @@ Sprzęt: rozwój na laptopach (profil `dev`, CPU, małe modele), testy i demo na
 - **B:** moduł `audio`: ASR (Whisper/faster-whisper, PL/EN), wykrywanie danych osobowych (regex + NER), wyciszanie.
 - **C:** ekran wczytania pliku, wybór zakresu (Face/TXT/Audio), tryb głosu, retencja, status zadania z mock API.
 - **Gotowe gdy:** na próbce 30 s powstaje plik z zamaskowanymi twarzami/tablicami; audio zwraca `Detection`.
-- **Uwaga (2026-12-12):** tablice (FR-04) zależą od treningu na GPU (YOLOX-s, wagi do wytrenowania na RTX/Colab); do tego czasu detektor tablic jest atrapą z ostrzeżeniem `plates_inactive`, a tydzień 3 idzie dalej bez nich. `restore` w API zwraca 501 (`restore_unavailable`) do czasu powstania `core.restore_original`.
 - **Fraza:** „Pierwsze maskowanie obrazu i mowy"
 
 ## Tydzień 3 – Integracja
+> B i C pracują nad tygodniami 3 i 4 łącznie (jedna paczka na moduł: `packs/*_tydzien3-4.md`), dostarczają w czwartek tygodnia 4. W połowie tylko szybki test dymny ich gałęzi. Przegląd (P4) po obu tygodniach naraz.
 - **A:** OCR tekstu w kadrze, wpięcie modułu audio do pipeline (jeśli audio od B nie jest gotowe: atrapa, wpięcie w tyg. 4), pseudonimizacja (zaszyfrowane fragmenty przez `security`) wraz z mechaniką odtwarzania oryginału (`restore_original`, z atrapą autoryzacji).
 - **B:** dopracowanie ASR pod próg WER, zarządzanie kluczami (rotacja, kopia zapasowa), sprawdzenie `security` na danych z pipeline'u. (Magazyn mapowań powstał już w tyg. 1.)
 - **C:** podgląd z maską, lista wykrytych elementów, korekta (dodaj/usuń maskę), zatwierdzenie.

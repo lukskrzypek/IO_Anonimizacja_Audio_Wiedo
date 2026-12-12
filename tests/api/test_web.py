@@ -55,13 +55,14 @@ def test_unhandled_error_is_polish_without_details(client, accounts, monkeypatch
     def boom(job_id: str):
         raise RuntimeError("C:\\tajna\\sciezka.py")
 
-    monkeypatch.setattr(api_main.JOBS, "status", boom)
+    monkeypatch.setattr(api_main.JOBS, "status_full", boom)
     headers = session_headers(client, accounts, EDITOR)
     resp = client.get(f"/jobs/{RESTORE_JOB}", headers=headers)
     assert resp.status_code == 500
     _assert_shape(resp.json())
     assert resp.json()["code"] == "internal_error"
     assert "Traceback" not in resp.text and ".py" not in resp.text and "tajna" not in resp.text
+
 
 # --- pliki GUI ---------------------------------------------------------------------------------
 @pytest.mark.parametrize("name", ["index.html", "app.js", "logic.js", "styles.css", "i18n_pl.json"])

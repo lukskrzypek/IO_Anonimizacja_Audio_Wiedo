@@ -76,13 +76,24 @@ def _box(t_ms: int = 0) -> Detection:
     )
 
 
+@pytest.mark.slow
 def test_hevc_input_stays_hevc(tmp_path: Path) -> None:
     if not _has_encoder("libx265"):
         pytest.skip("Build FFmpeg nie ma libx265.")
     source = tmp_path / "in.mp4"
     _ffmpeg(
-        "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=10:duration=0.4",
-        "-c:v", "libx265", "-preset", "veryfast", "-tag:v", "hvc1", "-pix_fmt", "yuv420p",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=1280x720:rate=10:duration=0.4",
+        "-c:v",
+        "libx265",
+        "-preset",
+        "veryfast",
+        "-tag:v",
+        "hvc1",
+        "-pix_fmt",
+        "yuv420p",
         str(source),
     )
     output = tmp_path / "out.mp4"
@@ -93,8 +104,16 @@ def test_hevc_input_stays_hevc(tmp_path: Path) -> None:
     assert info.width == 1280 and info.height == 720
     probe = subprocess.run(
         [
-            "ffprobe", "-v", "error", "-select_streams", "v:0",
-            "-show_entries", "stream=codec_tag_string", "-of", "csv=p=0", str(output),
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=codec_tag_string",
+            "-of",
+            "csv=p=0",
+            str(output),
         ],
         capture_output=True,
         check=False,
@@ -115,15 +134,30 @@ def _read_upright(path: Path) -> list[np.ndarray[Any, Any]]:
     return frames
 
 
+@pytest.mark.slow
 def test_display_matrix_mask_lands_on_upright_frame(tmp_path: Path) -> None:
     """Lewa połowa czerwona, prawa to testsrc. Obrót 90° CCW przenosi wzór na górę kadru."""
     base = tmp_path / "base.mp4"
     rotated = tmp_path / "rotated.mp4"
     _ffmpeg(
-        "-f", "lavfi", "-i", "color=c=red:s=640x720:r=10:d=0.3",
-        "-f", "lavfi", "-i", "testsrc=size=640x720:rate=10:duration=0.3",
-        "-filter_complex", "hstack=inputs=2", "-frames:v", "3",
-        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=red:s=640x720:r=10:d=0.3",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=640x720:rate=10:duration=0.3",
+        "-filter_complex",
+        "hstack=inputs=2",
+        "-frames:v",
+        "3",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
         str(base),
     )
     _ffmpeg("-display_rotation", "90", "-i", str(base), "-c", "copy", str(rotated))
@@ -142,17 +176,25 @@ def test_display_matrix_mask_lands_on_upright_frame(tmp_path: Path) -> None:
     assert bottom_diff < 8
 
 
-def test_synthetic_4k_logs_frame_time(
-    caplog: pytest.LogCaptureFixture, tmp_path: Path
-) -> None:
+@pytest.mark.slow
+def test_synthetic_4k_logs_frame_time(caplog: pytest.LogCaptureFixture, tmp_path: Path) -> None:
     weights = ROOT / "models" / "face_detection_yunet_2023mar.onnx"
     if not weights.is_file():
         pytest.skip("brak wag YuNet (models/)")
     source = tmp_path / "uhd.mp4"
     _ffmpeg(
-        "-f", "lavfi", "-i", "testsrc=size=3840x2160:rate=12:duration=1",
-        "-frames:v", "12",
-        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=3840x2160:rate=12:duration=1",
+        "-frames:v",
+        "12",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
         str(source),
     )
     output = tmp_path / "uhd_out.mp4"

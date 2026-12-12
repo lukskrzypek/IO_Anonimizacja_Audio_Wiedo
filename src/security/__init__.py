@@ -12,7 +12,7 @@ from .errors import (
     SecurityError,
     UserExistsError,
 )
-from .store import load_mapping, recover_original, save_mapping
+from .store import load_mapping, save_mapping
 from .users import (
     Session,
     authenticate,
@@ -27,5 +27,5 @@ __all__ = [
     "NotFoundError", "SecurityError", "Session", "UserExistsError",
     "audit", "authenticate", "authorize_restore", "configure", "create_user", "decrypt_blob",
     "derive_key", "encrypt_blob", "get_session", "load_mapping", "logout", "read_audit",
-    "recover_original", "reset", "save_mapping", "verify_audit_chain",
+    "reset", "save_mapping", "verify_audit_chain",
 ]  # fmt: skip

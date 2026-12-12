@@ -1,5 +1,6 @@
 import sqlite3
 from dataclasses import replace
+from pathlib import Path
 
 import pyotp
 import pytest
@@ -10,10 +11,10 @@ from security import (
     NotFoundError,
     audit,
     authenticate,
+    authorize_restore,
     create_user,
     load_mapping,
     read_audit,
-    recover_original,
     save_mapping,
     verify_audit_chain,
 )
@@ -23,8 +24,12 @@ JOB = "job_0123456789ab"
 
 
 def login(clock, name, role):
-    s = create_user(name, PW, role)
-    return authenticate(name, PW, pyotp.TOTP(s).at(clock["t"]))
+    secret = create_user(name, PW, role)
+    return secret, authenticate(name, PW, pyotp.TOTP(secret).at(clock["t"]))
+
+
+def _totp(secret, clock):
+    return pyotp.TOTP(secret).at(clock["t"])
 
 
 def test_mapping_roundtrip_and_encrypted_at_rest(sec):
@@ -59,34 +64,42 @@ def test_invalid_ids():
 
 
 def test_recover_denied_for_editor(clock):
+    """Editor nie dostaje zgody. Bajty mapowania zostają za `load_mapping` (odczyt pipeline'u)."""
     save_mapping(JOB, "d", b"oryginal")
-    sess = login(clock, "redaktor1", "editor")
+    secret, sess = login(clock, "redaktor1", "editor")
+    clock["t"] += 30
     with pytest.raises(AuthorizationError):
-        recover_original(sess, JOB, "d")
-    assert [e["event"] for e in read_audit()][-1] == "recover_denied"
+        authorize_restore(sess, JOB, _totp(secret, clock))
+    assert [e["event"] for e in read_audit()][-1] == "restore_denied"
+    assert load_mapping(JOB, "d") == b"oryginal"
 
 
 def test_recover_denied_for_forged_session(clock):
     save_mapping(JOB, "d", b"oryginal")
-    sess = login(clock, "redaktor1", "editor")
+    secret, sess = login(clock, "redaktor1", "editor")
+    clock["t"] += 30
     with pytest.raises(AuthorizationError):
-        recover_original(replace(sess, role="authorized"), JOB, "d")
+        authorize_restore(replace(sess, role="authorized"), JOB, _totp(secret, clock))
 
 
 def test_recover_ok_is_audited_without_content(clock):
     save_mapping(JOB, "d", b"oryginal-tajny")
-    sess = login(clock, "szef", "authorized")
-    assert recover_original(sess, JOB, "d") == b"oryginal-tajny"
+    secret, sess = login(clock, "szef", "authorized")
+    clock["t"] += 30
+    authorize_restore(sess, JOB, _totp(secret, clock))
+    assert load_mapping(JOB, "d") == b"oryginal-tajny"
     last = read_audit()[-1]
-    assert last["event"] == "recover" and last["job_id"] == JOB
+    assert last["event"] == "restore" and last["job_id"] == JOB
     assert "oryginal" not in str(last) and "szef" not in str(last)
 
 
 def test_recover_missing_is_audited(clock):
-    sess = login(clock, "szef", "authorized")
+    secret, sess = login(clock, "szef", "authorized")
+    clock["t"] += 30
+    authorize_restore(sess, JOB, _totp(secret, clock))
     with pytest.raises(NotFoundError):
-        recover_original(sess, JOB, "brak")
-    assert read_audit()[-1]["event"] == "recover_failed"
+        load_mapping(JOB, "brak")
+    assert read_audit()[-1]["event"] == "restore"
 
 
 def test_audit_append_only(sec):
@@ -128,3 +141,18 @@ def test_unconfigured():
     security.reset()
     with pytest.raises(security.ConfigError):
         save_mapping("j", "d", b"x")
+
+
+def test_recover_original_absent_outside_tests():
+    """Odzyskiwanie nie jest w publicznym API; poza testami nikt tej nazwy nie woła."""
+    assert "recover_original" not in security.__all__
+    assert not hasattr(security, "recover_original")
+    root = Path(__file__).resolve().parents[2]
+    hits = []
+    for folder in ("src", "scripts"):
+        for path in (root / folder).rglob("*"):
+            if "__pycache__" in path.parts or path.suffix not in {".py", ".md"}:
+                continue
+            if "recover_original" in path.read_text(encoding="utf-8"):
+                hits.append(path.relative_to(root).as_posix())
+    assert hits == []

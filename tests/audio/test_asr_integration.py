@@ -13,6 +13,7 @@ from audio import AudioModelError, AudioSettings, JobConfig, process_audio
 CASES = [("pl", "ANON_AUDIO_TEST_PL"), ("en", "ANON_AUDIO_TEST_EN")]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(("lang", "env"), CASES)
 def test_real_asr(lang, env, tmp_path):
     sample = os.environ.get(env)

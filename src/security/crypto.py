@@ -44,15 +44,11 @@ def decrypt_blob(blob: bytes, key: bytes, aad: bytes = b"") -> bytes:
         raise DecryptionError("Deszyfrowanie nie powiodło się.") from None
 
 
-def scrypt_raw(
-    secret: bytes, salt: bytes, n: int, r: int, p: int, dklen: int, op: str
-) -> bytes:
+def scrypt_raw(secret: bytes, salt: bytes, n: int, r: int, p: int, dklen: int, op: str) -> bytes:
     """scrypt z pomiarem czasu (log `perf`: tylko nazwa operacji i czas, nigdy dane wejściowe)."""
     started = time.perf_counter()
     try:
-        return hashlib.scrypt(
-            secret, salt=salt, n=n, r=r, p=p, maxmem=SCRYPT_MAXMEM, dklen=dklen
-        )
+        return hashlib.scrypt(secret, salt=salt, n=n, r=r, p=p, maxmem=SCRYPT_MAXMEM, dklen=dklen)
     finally:
         perf_logger.info(
             "perf stage=scrypt op=%s seconds=%.6f n=%d", op, time.perf_counter() - started, n

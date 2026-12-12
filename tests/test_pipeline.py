@@ -23,6 +23,8 @@ from core.registry import (
 from core.types import Detection
 from core.validation import validate_media
 
+pytestmark = pytest.mark.slow  # 10 s, 720p: kodowanie klipu i ponowne składanie w wielu testach
+
 
 def _require_ffmpeg() -> None:
     if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
@@ -241,13 +243,13 @@ def _expected_warnings(
 @pytest.mark.parametrize("scope", _SCOPES)
 @pytest.mark.parametrize(
     ("video_real", "plates_real", "audio_real"),
-        [
-            (False, False, False),
-            (True, False, False),
-            (True, True, False),
-            (False, False, True),
-            (True, True, True),
-        ],
+    [
+        (False, False, False),
+        (True, False, False),
+        (True, True, False),
+        (False, False, True),
+        (True, True, True),
+    ],
 )
 def test_warnings_cover_every_scope_and_stub(
     clip: dict[str, Path],

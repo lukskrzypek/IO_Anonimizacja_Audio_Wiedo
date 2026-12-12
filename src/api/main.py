@@ -1,4 +1,4 @@
-"""API (FastAPI) zgodne z CONTRACTS v0.3. Atrapa przetwarzania: postęp liczony z czasu."""
+"""API (FastAPI) zgodne z CONTRACTS v0.4. Atrapa przetwarzania: postęp liczony z czasu."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from core.validation import validate_media
 from .auth import CurrentSession, bearer_token, require_session
 from .errors import api_error, register_error_handlers
 from .middleware import add_security_headers
+from .previews import PREVIEW_TTL_SECONDS, PREVIEWS, file_response, pick_preview_file
 from .schemas import (
     Detection,
     DetectionCreate,
@@ -38,6 +39,7 @@ from .schemas import (
     FileReport,
     JobStatusResponse,
     LoginRequest,
+    PreviewLinkResponse,
     RestoreRequest,
     SessionResponse,
     StreamStartRequest,
@@ -169,6 +171,7 @@ def logout(request: Request) -> dict[str, bool]:
     token = bearer_token(request)
     if token is not None:  # require_session już sprawdziło, że sesja istnieje
         security.logout(token)
+        PREVIEWS.revoke_session(token)  # v0.4 pkt b: wylogowanie unieważnia tokeny podglądu
     return {"logged_out": True}
 
 
@@ -219,10 +222,36 @@ async def create_job(request: Request) -> dict[str, str]:
 
 @protected.get("/jobs/{job_id}", response_model=JobStatusResponse)
 def get_job(job_id: str) -> JobStatusResponse:
-    status, progress, warnings = JOBS.status(job_id)  # czysty odczyt
+    status, progress, warnings, stale = JOBS.status_full(job_id)  # czysty odczyt
     return JobStatusResponse.model_validate(
-        {"job_id": job_id, "status": status, "progress": progress, "warnings": warnings}
+        {
+            "job_id": job_id,
+            "status": status,
+            "progress": progress,
+            "warnings": warnings,
+            "preview_stale": stale,
+        }
     )
+
+
+# --- podgląd i render (CONTRACTS v0.4 pkt b-d; atrapa) -------------------------------------------
+@protected.post("/jobs/{job_id}/preview-link", response_model=PreviewLinkResponse)
+def create_preview_link(job_id: str, request: Request) -> PreviewLinkResponse:
+    JOBS.status(job_id)  # 404 dla nieistniejącego zadania
+    token = bearer_token(request)
+    assert token is not None  # require_session już to sprawdziło
+    ident = PREVIEWS.issue(job_id, token, JOBS.clock())
+    return PreviewLinkResponse(url=f"/preview/{ident}", expires_in=PREVIEW_TTL_SECONDS)
+
+
+@protected.post("/jobs/{job_id}/render", status_code=202)
+def render_job(job_id: str) -> dict[str, str]:
+    JOBS.start_render(job_id)
+    return {
+        "job_id": job_id,
+        "status": "running",
+        "message_pl": "Rozpoczęto ponowne nakładanie masek na oryginał.",
+    }
 
 
 @protected.get("/jobs/{job_id}/detections", response_model=list[Detection])
@@ -269,8 +298,14 @@ def restore_original(
         raise api_error(404, "NOT_FOUND", "Nie znaleziono zadania.")
     JOBS.status(job_id)  # 404 dla nieistniejącego zadania
 
+    # CONTRACTS v0.4 pkt a: jedno źródło prawdy. Gdy istnieje core.restore_original, API woła
+    # wyłącznie ją (ona sama woła security.authorize_restore). Bez niej: authorize + 501.
+    restore = getattr(core, "restore_original", None)
     try:
-        security.authorize_restore(session, job_id, payload.totp_code)
+        if restore is None:
+            security.authorize_restore(session, job_id, payload.totp_code)
+        else:
+            restore(session, job_id, payload.totp_code)
     except security.AuthorizationError as exc:  # rola lub sesja; wpis audytu robi security
         if exc.code == "session_invalid":
             raise api_error(
@@ -283,7 +318,6 @@ def restore_original(
         code = exc.code if exc.code in _RESTORE_DENIED_PL else "totp_invalid"
         raise api_error(403, code, _RESTORE_DENIED_PL[code]) from None
 
-    restore = getattr(core, "restore_original", None)
     if restore is None:
         security.audit("restore_unavailable", session.login, job_id, {"reason": "no_core_restore"})
         raise api_error(
@@ -291,7 +325,7 @@ def restore_original(
             "restore_unavailable",
             "Odzyskiwanie oryginału nie jest jeszcze dostępne. Autoryzacja została zapisana.",
         )
-    restore(job_id)  # wyjątek => 500 z handlera; `restored: true` tylko po udanym wywołaniu
+    # wyjątek innego typu => 500 z handlera; `restored: true` tylko po udanym wywołaniu
     return {
         "job_id": job_id,
         "restored": True,
@@ -394,6 +428,14 @@ def stop_stream(stream_id: str) -> dict[str, str]:
 
 
 app.include_router(protected)
+
+
+# Publiczne, bo <video> nie wysyła Authorization: dostęp daje krótkotrwały token (v0.4 pkt b).
+@app.get("/preview/{token}", include_in_schema=False)
+def serve_preview(token: str, request: Request) -> Any:
+    job_id = PREVIEWS.resolve(token, JOBS.clock())  # 403 / 410
+    path = pick_preview_file(JOBS.preview_candidates(job_id))  # 409 poza review/published
+    return file_response(path, request.headers.get("range"))
 
 
 # Publiczne: strona GUI i jej zasoby (bez nich nie da się wyświetlić ekranu logowania).
