@@ -119,7 +119,11 @@ def _as_tuple(value: Any, field_name: str) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class JobConfig:
-    """Konfiguracja jednego zadania anonimizacji (CONTRACTS.md sekcja 1)."""
+    """Konfiguracja jednego zadania anonimizacji (CONTRACTS.md sekcja 1).
+
+    ``scope``: ``face`` to twarze i tablice (CONTRACTS v0.3 pkt g), ``txt`` to tekst
+    w kadrze, ``audio`` to mowa i głos.
+    """
 
     scope: tuple[str, ...]
     voice_mode: str = "mute"

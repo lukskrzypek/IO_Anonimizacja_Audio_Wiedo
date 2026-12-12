@@ -178,7 +178,12 @@ def _to_detections(
 
 
 class YuNetFaceDetector:
-    """Detektor twarzy YuNet (OpenCV Zoo, ``..._2023mar.onnx``, wejście 640×640)."""
+    """Detektor twarzy YuNet (OpenCV Zoo, ``..._2023mar.onnx``, wejście 640×640).
+
+    Plik ma stałe wejście, więc klatka większa niż 1080p (dłuższy bok ≥ ``face_tiling_min_side``)
+    idzie też w kafelkach, tak jak tablice. Inaczej mała twarz po zmniejszeniu do 640 px
+    spada poniżej zakresu modelu (ok. 10 px).
+    """
 
     type = "face"
 
@@ -192,27 +197,62 @@ class YuNetFaceDetector:
     def detect(self, frame: Frame, t_ms: int = 0) -> list[Detection]:
         _check_frame(frame)
         started = time.perf_counter()
+        height, width = frame.shape[:2]
         scaled = limit_height(frame, self._max_height)
-        canvas, scale, _pad_x, _pad_y = letterbox(scaled, _YUNET_SIZE, 0)
+        factor_x = width / scaled.shape[1]
+        factor_y = height / scaled.shape[0]
+        boxes, scores = self._infer(scaled)
+        boxes_list = [boxes * np.array([factor_x, factor_y, factor_x, factor_y], np.float32)]
+        scores_list = [scores]
+        tiles = 0
+        if self._use_tiling(width, height):
+            for x0, y0, x1, y1 in tile_grid(
+                width, height, self._settings.face_tile_size, self._settings.face_tile_overlap
+            ):
+                tile_boxes, tile_scores = self._infer(frame[y0:y1, x0:x1])
+                boxes_list.append(tile_boxes + np.array([x0, y0, x0, y0], np.float32))
+                scores_list.append(tile_scores)
+                tiles += 1
+        all_boxes = np.concatenate(boxes_list)
+        all_scores = np.concatenate(scores_list)
+        keep = nms(all_boxes, all_scores, self._settings.face_nms_iou)
+        detections = _to_detections("face", all_boxes[keep], all_scores[keep], width, height, t_ms)
+        elapsed = time.perf_counter() - started
+        perf_logger.info(
+            "perf stage=detect_face seconds=%.6f profile=%s device=%s width=%d height=%d "
+            "tiles=%d faces=%d ms_per_frame=%.3f",
+            elapsed,
+            self._profile_name,
+            self._device,
+            width,
+            height,
+            tiles,
+            len(detections),
+            elapsed * 1000,
+        )
+        return detections
+
+    def _use_tiling(self, width: int, height: int) -> bool:
+        mode = self._settings.face_tiling
+        if mode == "off":
+            return False
+        if mode == "on":
+            return True
+        return max(width, height) >= self._settings.face_tiling_min_side
+
+    def _infer(self, image: Frame) -> tuple[FloatArray, FloatArray]:
+        """Jeden przebieg 640×640. Ramki ``x1, y1, x2, y2`` w pikselach ``image``."""
+        canvas, scale, _pad_x, _pad_y = letterbox(image, _YUNET_SIZE, 0)
         blob = canvas.transpose(2, 0, 1)[None].astype(np.float32)
         session = self._session.get()
         outputs = session.run(None, {session.get_inputs()[0].name: blob})
         boxes, scores = self._decode(outputs)
-        keep = nms(boxes, scores, self._settings.face_nms_iou)
-        boxes = boxes[keep] / scale
-        scores = scores[keep]
-        height, width = scaled.shape[:2]
-        detections = _to_detections("face", boxes, scores, width, height, t_ms)
-        perf_logger.info(
-            "perf stage=detect_face seconds=%.6f profile=%s device=%s width=%d height=%d faces=%d",
-            time.perf_counter() - started,
-            self._profile_name,
-            self._device,
-            frame.shape[1],
-            frame.shape[0],
-            len(detections),
-        )
-        return detections
+        if len(boxes) == 0:
+            return boxes, scores
+        boxes = boxes / scale
+        boxes[:, [0, 2]] = np.clip(boxes[:, [0, 2]], 0, image.shape[1])
+        boxes[:, [1, 3]] = np.clip(boxes[:, [1, 3]], 0, image.shape[0])
+        return boxes, scores
 
     def _decode(self, outputs: list[Any]) -> tuple[FloatArray, FloatArray]:
         all_boxes: list[FloatArray] = []
@@ -389,6 +429,14 @@ class YoloxPlateDetector:
 
 
 # --- fabryka ------------------------------------------------------------------------
+
+
+def plates_weights_ready() -> bool:
+    """Prawda, gdy plik wag tablic istnieje (``YoloxPlateDetector`` nie jest atrapą)."""
+    resolved = os.environ.get(ENV_PROFILE, DEFAULT_PROFILE)
+    profile = load_profile(resolved)
+    settings = load_vision_settings(resolved)
+    return not YoloxPlateDetector(settings, profile, resolved).is_stub
 
 
 def build_detectors(

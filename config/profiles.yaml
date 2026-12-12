@@ -10,6 +10,10 @@ dev:
   mappings_dir: data/mappings
   vision:
     face_score_threshold: 0.6
+    face_tiling: auto
+    face_tile_size: 960
+    face_tile_overlap: 0.2
+    face_tiling_min_side: 1920
     plate_score_threshold: 0.4
     plate_tiling: "off"
     video_encoder: libx264
@@ -26,6 +30,10 @@ gpu:
   mappings_dir: data/mappings
   vision:
     face_score_threshold: 0.6
+    face_tiling: auto
+    face_tile_size: 960
+    face_tile_overlap: 0.2
+    face_tiling_min_side: 1920
     plate_score_threshold: 0.4
     plate_tiling: auto
     plate_tile_size: 960

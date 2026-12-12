@@ -94,6 +94,19 @@ Wzór: `.env.example` (plik `.env` nie jest wczytywany automatycznie; ustaw zmie
 
 ## Uruchomienie
 
+Jedno zadanie z konsoli (katalog `src` na `PYTHONPATH` albo po `pip install -e .`).
+`face` w `--scope` oznacza twarze i tablice. Przy starcie rejestrowane są moduły wideo i audio;
+atrapa nie jest cichym sukcesem (wypisane zostają ostrzeżenia, na przykład `plates_inactive`).
+Start API (P5) ma wołać to samo (`core.bootstrap.register_all`).
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m core.pipeline WEJSCIE.mp4 WYJSCIE.mp4 --scope face audio
+```
+
+*Sprawdzone: komenda startuje i przy tej samej ścieżce wejścia i wyjścia kończy się kodem 1
+z komunikatem po polsku. Pełne przetwarzanie na próbce zależy od wag modeli.*
+
 Konta zakłada się tylko lokalnie skryptem (API nie ma endpointu tworzenia kont):
 
 ```powershell

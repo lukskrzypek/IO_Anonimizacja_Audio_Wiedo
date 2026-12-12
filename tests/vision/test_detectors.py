@@ -89,6 +89,8 @@ def test_settings_profiles_and_validation() -> None:
     gpu = load_vision_settings("gpu")
     assert dev.plate_tiling == "off"
     assert gpu.plate_tiling == "auto"
+    assert dev.face_tiling == "auto"
+    assert dev.face_tiling_min_side == 1920
     assert dev.face_model_path.is_absolute()
     with pytest.raises(ConfigError):
         settings_from_dict({"unknown": 1})
@@ -124,6 +126,68 @@ def test_yunet_decodes_to_normalized_bbox(monkeypatch: pytest.MonkeyPatch) -> No
     assert item.bbox is not None
     assert item.bbox == pytest.approx((0.44375, 0.19375, 0.125, 0.125), abs=1e-4)
     assert item.confidence == pytest.approx(1.0)
+
+
+def _yunet_outputs(hot: tuple[int, int, int] | None) -> list[Any]:
+    """Puste głowy YuNet; ``hot`` = (stride_index 0..2, cell, box side in cells of that stride)."""
+    outputs: list[Any] = []
+    sizes = [6400, 1600, 400]
+    for dim in (1, 1, 4, 10):
+        for n in sizes:
+            outputs.append(np.zeros((1, n, dim), np.float32))
+    if hot is not None:
+        level, index, side = hot
+        outputs[level][0, index, 0] = 1.0
+        outputs[level + 3][0, index, 0] = 1.0
+        outputs[level + 6][0, index] = [0.5, 0.5, np.log(side), np.log(side)]
+    return outputs
+
+
+def test_yunet_tiling_shifts_box_by_tile_origin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Wykrycie z kafelka (nie z przebiegu globalnego) dostaje przesunięcie narożnika kafelka."""
+    width, height, tile = 2000, 1200, 960
+    tiles = tile_grid(width, height, tile, 0.2)
+    target = next(item for item in tiles if item[0] > 0)
+    target_call = 2 + tiles.index(target)  # 1 = przebieg globalny
+
+    class _LaterTile:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def get_inputs(self) -> list[_FakeInput]:
+            return [_FakeInput()]
+
+        def run(self, _names: Any, feeds: dict[str, Any]) -> list[Any]:
+            self.calls += 1
+            hot = (0, 0, 4) if self.calls == target_call else None
+            return _yunet_outputs(hot)
+
+    session = _LaterTile()
+    _patch_session(monkeypatch, session)
+    settings = settings_from_dict(
+        {"face_tiling": "on", "face_tile_size": tile, "face_tile_overlap": 0.2}
+    )
+    detector = YuNetFaceDetector(settings, load_profile("dev"), "dev")
+    found = detector.detect(_frame(width, height))
+    assert session.calls == 1 + len(tiles)
+    assert len(found) == 1
+    assert found[0].bbox is not None
+    x0, y0, _x1, _y1 = target
+    # komórka (0, 0), stride 8: środek 4 px, bok 32 px, więc lewy/górny brzeg jest ujemny
+    # i zostaje obcięty do 0 kafelka. Przesunięcie o narożnik zostaje w ramce pełnej klatki.
+    assert found[0].bbox[0] == pytest.approx(x0 / width, abs=1e-3)
+    assert found[0].bbox[1] == pytest.approx(y0 / height, abs=1e-3)
+    # kafelek 960 px jest skalowany do 640: bok 20 px na tensorze to 30 px na kafelku
+    assert found[0].bbox[2] == pytest.approx(30 / width, abs=1e-3)
+
+
+def test_yunet_tiling_auto_skips_720p(monkeypatch: pytest.MonkeyPatch) -> None:
+    session = _FakeSession(_yunet_outputs(None))
+    _patch_session(monkeypatch, session)
+    settings = settings_from_dict({"face_tiling": "auto", "face_tiling_min_side": 1920})
+    detector = YuNetFaceDetector(settings, load_profile("dev"), "dev")
+    assert detector.detect(_frame(1280, 720)) == []
+    assert session.calls == 1
 
 
 def test_yunet_bbox_is_relative_to_full_frame(monkeypatch: pytest.MonkeyPatch) -> None:

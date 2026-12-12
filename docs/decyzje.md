@@ -198,3 +198,30 @@ Zamiast tego:
 **Zostaje:** `faster-whisper` 1.2.1 deklaruje `av>=11`. Czysty `pip install -e ".[dev,vision,audio,cpu]"`
 i tak instaluje PyAV 19.0.2 (koło Windows z `libx264`/`libx265`, GPL), choć kod `src/audio` go nie importuje.
 `pip check` jest wtedy czysty, bo zależność jest spełniona. To nie zamyka problemu licencji.
+
+## 2026-12-12 · YuNet: wariant dynamiczny i kafelkowanie (zostaje plik 2023mar)
+
+Sprawdzone w `opencv/opencv_zoo`, katalog `models/face_detection_yunet` (README i lista plików z API GitHub, 2026-12-12):
+
+| Plik | Wejście ONNX | Licencja | SHA-256 | Decyzja |
+|---|---|---|---|---|
+| `face_detection_yunet_2023mar.onnx` | stałe 640×640 (już w użyciu) | MIT (plik `LICENSE` w tym katalogu, „Copyright (c) 2020 Shiqi Yu") | `8F2383E4DD3CFBB4553EA8718107FC0423210DC964F9F4280604804ED2552FA4` (wcześniej) | zostaje |
+| `face_detection_yunet_2023mar_int8.onnx` | stałe (kwantyzacja) | MIT, ten sam katalog | nie pobierano | odrzucone: nie rozwiązuje stałego wejścia |
+| `face_detection_yunet_2023mar_int8bq.onnx` | stałe (kwantyzacja blokowa) | MIT, ten sam katalog | nie pobierano | odrzucone: j.w. |
+| `face_detection_yunet_2026may.onnx` | dynamiczne: `[1, 3, height, width]` (symboliczne `height` i `width`); głowy `cls`/`obj`/`bbox`/`kps` na stride 8/16/32 | MIT, ten sam plik `LICENSE` | `EBAFCE4E3C118D6554634BE5C27AB333B4C047A9A8C3FAF1D7CF93101C22F0F0`, 229 738 B, pobrane do katalogu tymczasowego, **nie** dodane do repo | ocenione, niepodmieniane |
+
+README Zoo mówi, że `2026may` to reeksport `2023mar` ze statycznych wymiarów H/W na symboliczne, pod silnik ONNX Runtime w OpenCV 5. Potwierdzone sesją ONNX Runtime (CPU): wejście ma wymiary symboliczne. Zakres twarzy z treningu zostaje około 10–300 px **na tensorze**, nie na klatce 4K.
+
+Nie podmieniam zatwierdzonego pliku `2023mar`, bo:
+- to te same wagi, tylko inny kształt grafu;
+- jeden przebieg na pełnym 4K jest cięższy niż kafelki 640 px i wymagałby przerobienia dekodera zakotwiczonego na 640;
+- skuteczności i tak nie da się zmierzyć bez prawdziwych twarzy.
+
+Zamiast tego klatki o dłuższym boku ≥ 1920 px (powyżej 1080p) dostają kafelkowanie, tak jak tablice (`face_tiling: auto` w `config/profiles.yaml`). To czas, nie recall.
+
+## 2026-12-12 · Koder wideo: H.265 zostaje H.265, NVENC tylko po próbie
+
+Zapis z A2.3 („wejście H.265 jest przekodowane do H.264") przestaje obowiązywać.
+H.265 na wejściu idzie w `libx265` (profil z `h264_nvenc` w ustawieniach bierze `hevc_nvenc`), ze znacznikiem `hvc1` także przy składaniu w `core.media.mux`.
+`h264_nvenc` / `hevc_nvenc` są używane tylko wtedy, gdy `ffmpeg -encoders` je wymienia **i** kodowanie jednej klatki kończy się kodem 0. Inaczej zostaje `libx264`.
+Próba jednej klatki nie jest pomiarem na RTX: w logu `nvenc=unverified_on_gpu`. **Niesprawdzone na GPU.**

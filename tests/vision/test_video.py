@@ -17,7 +17,7 @@ import cv2  # noqa: E402
 
 from core.config import JobConfig, ProfileConfig  # noqa: E402
 from core.pipeline import run_pipeline  # noqa: E402
-from core.registry import register_video, stub_process_video  # noqa: E402
+from core.registry import register_video, set_plates_active, stub_process_video  # noqa: E402
 from core.types import Detection  # noqa: E402
 from vision import video  # noqa: E402
 from vision.settings import settings_from_dict  # noqa: E402
@@ -57,8 +57,10 @@ class _FakeDetector:
 @pytest.fixture(autouse=True)
 def _registry_default() -> Iterator[None]:
     register_video(stub_process_video)
+    set_plates_active(lambda: False)
     yield
     register_video(stub_process_video)
+    set_plates_active(lambda: False)
 
 
 @pytest.fixture(scope="module")

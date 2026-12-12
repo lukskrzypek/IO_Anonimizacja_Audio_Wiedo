@@ -16,6 +16,7 @@ from core.pipeline import run_pipeline
 from core.registry import (
     register_audio,
     register_video,
+    set_plates_active,
     stub_process_audio,
     stub_process_video,
 )
@@ -57,9 +58,11 @@ def _profile(root: Path) -> ProfileConfig:
 def _registry_defaults() -> Iterator[None]:
     register_audio(stub_process_audio)
     register_video(stub_process_video)
+    set_plates_active(lambda: False)
     yield
     register_audio(stub_process_audio)
     register_video(stub_process_video)
+    set_plates_active(lambda: False)
 
 
 @pytest.fixture(scope="module")
@@ -196,6 +199,99 @@ def test_invalid_file_is_rejected_and_temp_is_removed(tmp_path: Path) -> None:
     assert "MP4" in caught.value.message_pl
     assert list(profile.data_dir.glob("job-*")) == []
     assert not profile.output_dir.exists()
+
+
+_SCOPES = [
+    ("face",),
+    ("txt",),
+    ("audio",),
+    ("face", "txt"),
+    ("face", "audio"),
+    ("txt", "audio"),
+    ("face", "txt", "audio"),
+]
+
+
+def _copy_media(input_path: str, output_path: str, config: JobConfig) -> list[Detection]:
+    del config
+    shutil.copyfile(input_path, output_path)
+    return []
+
+
+def _expected_warnings(
+    scope: tuple[str, ...],
+    *,
+    video_real: bool,
+    plates_real: bool,
+    audio_real: bool,
+) -> list[str]:
+    selected = set(scope)
+    found: list[str] = []
+    if selected & {"face", "txt"} and not video_real:
+        found.append("video_stub")
+    if "face" in selected and (not video_real or not plates_real):
+        found.append("plates_inactive")
+    if "audio" in selected and not audio_real:
+        found.append("audio_stub")
+    if "txt" in selected:
+        found.append("txt_inactive")
+    return found
+
+
+@pytest.mark.parametrize("scope", _SCOPES)
+@pytest.mark.parametrize(
+    ("video_real", "plates_real", "audio_real"),
+        [
+            (False, False, False),
+            (True, False, False),
+            (True, True, False),
+            (False, False, True),
+            (True, True, True),
+        ],
+)
+def test_warnings_cover_every_scope_and_stub(
+    clip: dict[str, Path],
+    tmp_path: Path,
+    scope: tuple[str, ...],
+    video_real: bool,
+    plates_real: bool,
+    audio_real: bool,
+) -> None:
+    if video_real:
+        register_video(_copy_media)
+    if audio_real:
+        register_audio(_copy_media)
+    set_plates_active(lambda: plates_real)
+    result = run_pipeline(clip["mp4"], JobConfig(scope=scope), _profile(tmp_path))
+    expected = _expected_warnings(
+        scope, video_real=video_real, plates_real=plates_real, audio_real=audio_real
+    )
+    assert result.warnings == expected
+    # Pełny zestaw bez ``txt`` (wideo, tablice i audio naprawdę) nie może wyglądać na atrapę.
+    if video_real and plates_real and audio_real and "txt" not in scope:
+        assert result.warnings == []
+
+
+def test_warnings_follow_scope_even_without_a_picture(
+    clip: dict[str, Path], tmp_path: Path
+) -> None:
+    result = run_pipeline(clip["mp3"], JobConfig(scope=("face", "txt")), _profile(tmp_path))
+    assert result.warnings == ["video_stub", "plates_inactive", "txt_inactive"]
+    assert "video" not in result.timings
+
+
+def test_same_input_and_output_is_rejected(clip: dict[str, Path], tmp_path: Path) -> None:
+    source = clip["mp4"]
+    profile = _profile(tmp_path)
+    with pytest.raises(ValidationError) as caught:
+        run_pipeline(source, JobConfig(scope=("face",)), profile, output_path=source)
+    assert caught.value.code == "output_same_as_input"
+    assert "tym samym" in caught.value.message_pl
+    alias = source.parent / "podkatalog" / ".." / source.name
+    with pytest.raises(ValidationError) as again:
+        run_pipeline(source, JobConfig(scope=("face",)), profile, output_path=alias)
+    assert again.value.code == "output_same_as_input"
+    assert list(profile.data_dir.glob("job-*")) == []
 
 
 def test_perf_log_has_stages_without_paths(

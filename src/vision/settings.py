@@ -32,6 +32,10 @@ class VisionSettings:
     face_model_path: Path
     face_score_threshold: float
     face_nms_iou: float
+    face_tiling: str
+    face_tile_size: int
+    face_tile_overlap: float
+    face_tiling_min_side: int
     plate_model_path: Path
     plate_input_size: int
     plate_score_threshold: float
@@ -58,16 +62,24 @@ class VisionSettings:
         for name in ("face_nms_iou", "plate_nms_iou"):
             if not 0.0 < getattr(self, name) <= 1.0:
                 raise ConfigError(f"{name} musi być z zakresu (0, 1].")
-        for name in ("plate_input_size", "plate_tile_size", "plate_tiling_min_side"):
+        for name in (
+            "plate_input_size",
+            "plate_tile_size",
+            "plate_tiling_min_side",
+            "face_tile_size",
+            "face_tiling_min_side",
+        ):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 raise ConfigError(f"{name} musi być dodatnią liczbą całkowitą.")
         if self.plate_input_size % 32 != 0:
             raise ConfigError("plate_input_size musi być wielokrotnością 32.")
-        if not 0.0 <= self.plate_tile_overlap < 1.0:
-            raise ConfigError("plate_tile_overlap musi być z zakresu [0, 1).")
-        if self.plate_tiling not in VALID_TILING:
-            raise ConfigError("plate_tiling musi być off, auto albo on.")
+        for name in ("plate_tile_overlap", "face_tile_overlap"):
+            if not 0.0 <= getattr(self, name) < 1.0:
+                raise ConfigError(f"{name} musi być z zakresu [0, 1).")
+        for name in ("plate_tiling", "face_tiling"):
+            if getattr(self, name) not in VALID_TILING:
+                raise ConfigError(f"{name} musi być off, auto albo on.")
         if self.mask_mode not in VALID_MASK_MODES:
             raise ConfigError("mask_mode musi być pixelate albo blur.")
         for name in ("mask_pixel_blocks", "detect_every_n_frames"):
@@ -92,6 +104,10 @@ _DEFAULTS: dict[str, Any] = {
     "face_model_path": "models/face_detection_yunet_2023mar.onnx",
     "face_score_threshold": 0.6,
     "face_nms_iou": 0.3,
+    "face_tiling": "auto",
+    "face_tile_size": 960,
+    "face_tile_overlap": 0.2,
+    "face_tiling_min_side": 1920,
     "plate_model_path": "models/plates_yolox_s.onnx",
     "plate_input_size": 640,
     "plate_score_threshold": 0.4,
@@ -140,6 +156,10 @@ def settings_from_dict(section: dict[str, Any]) -> VisionSettings:
             face_model_path=face_path if face_path.is_absolute() else root / face_path,
             face_score_threshold=float(merged["face_score_threshold"]),
             face_nms_iou=float(merged["face_nms_iou"]),
+            face_tiling=_tiling_mode(merged["face_tiling"]),
+            face_tile_size=merged["face_tile_size"],
+            face_tile_overlap=float(merged["face_tile_overlap"]),
+            face_tiling_min_side=merged["face_tiling_min_side"],
             plate_model_path=plate_path if plate_path.is_absolute() else root / plate_path,
             plate_input_size=merged["plate_input_size"],
             plate_score_threshold=float(merged["plate_score_threshold"]),
