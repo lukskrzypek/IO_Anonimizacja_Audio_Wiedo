@@ -143,7 +143,10 @@ Interfejs: `http://127.0.0.1:8000/static/index.html`. Inne skrypty: `scripts/mak
 pytest
 ruff check .
 mypy src
+node --test tests/gui/logic.test.js
 ```
+
+`node --test` (Node 18+; sprawdzone na Node 24) uruchamia testy logiki GUI (`src/gui/logic.js`: walidacja formularza, ostrzeżenia, obsługa kodów restore). Podanie samego katalogu `tests/gui` nie działa w Node 24.
 
 Testy z prawdziwym ASR wymagają zmiennych `ANON_AUDIO_TEST_PL` i `ANON_AUDIO_TEST_EN` (inaczej są pomijane).
 

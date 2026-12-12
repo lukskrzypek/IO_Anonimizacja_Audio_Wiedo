@@ -64,7 +64,7 @@ def test_unhandled_error_is_polish_without_details(client, accounts, monkeypatch
     assert "Traceback" not in resp.text and ".py" not in resp.text and "tajna" not in resp.text
 
 # --- pliki GUI ---------------------------------------------------------------------------------
-@pytest.mark.parametrize("name", ["index.html", "app.js", "styles.css", "i18n_pl.json"])
+@pytest.mark.parametrize("name", ["index.html", "app.js", "logic.js", "styles.css", "i18n_pl.json"])
 def test_whitelisted_assets_are_served_without_session(client, name):
     assert client.get(f"/static/{name}").status_code == 200
 

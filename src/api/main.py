@@ -56,6 +56,7 @@ GUI_DIR = BASE_DIR / "gui"
 GUI_ASSETS: dict[str, str] = {
     "index.html": "text/html; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
+    "logic.js": "text/javascript; charset=utf-8",
     "styles.css": "text/css; charset=utf-8",
     "i18n_pl.json": "application/json; charset=utf-8",
 }
