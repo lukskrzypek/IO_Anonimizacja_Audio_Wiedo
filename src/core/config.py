@@ -18,6 +18,7 @@ VALID_LANGUAGES = frozenset({"pl", "en"})
 
 DEFAULT_PROFILE = "dev"
 ENV_PROFILE = "APP_PROFILE"
+DEFAULT_MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024  # CONTRACTS v0.3 pkt e
 
 _PROFILE_FIELDS = (
     "device",
@@ -53,8 +54,22 @@ class ProfileConfig:
     samples_dir: Path
     output_dir: Path
     mappings_dir: Path
+    max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
+    reporter_photos_dir: Path | None = None
+
+    @property
+    def photos_dir(self) -> Path:
+        """Katalog zdjęć reportera (domyślnie ``data_dir/reporter_photos``)."""
+        if self.reporter_photos_dir is not None:
+            return self.reporter_photos_dir
+        return self.data_dir / "reporter_photos"
 
     def __post_init__(self) -> None:
+        limit = self.max_upload_bytes
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ConfigError("max_upload_bytes musi być dodatnią liczbą całkowitą.")
+        if self.reporter_photos_dir is not None and not isinstance(self.reporter_photos_dir, Path):
+            raise ConfigError("reporter_photos_dir musi być ścieżką.")
         if self.device not in VALID_DEVICES:
             raise ConfigError("device musi być cpu albo cuda.")
         for name in _MODEL_FIELDS:
@@ -90,8 +105,11 @@ def load_profile(name: str | None = None, path: Path | None = None) -> ProfileCo
     missing = [field for field in _PROFILE_FIELDS if field not in data]
     if missing:
         raise ConfigError(f"Profil {profile_name} nie ma pól: {', '.join(missing)}.")
+    photos = data.get("reporter_photos_dir")
     try:
         return ProfileConfig(
+            max_upload_bytes=data.get("max_upload_bytes", DEFAULT_MAX_UPLOAD_BYTES),
+            reporter_photos_dir=None if photos is None else Path(photos),
             device=data["device"],
             face_model=data["face_model"],
             text_model=data["text_model"],

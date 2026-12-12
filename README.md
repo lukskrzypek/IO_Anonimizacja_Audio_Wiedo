@@ -128,6 +128,12 @@ Serwer API z atrapą GUI (niesprawdzone w tej konfiguracji):
 uvicorn api.main:app --app-dir src --reload
 ```
 
+Upload (`POST /jobs`, multipart z polami `file` i `config`): tylko MP4, MOV i MP3; limit `max_upload_bytes`
+z `config/profiles.yaml` (domyślnie 2 GiB, 413 `file_too_large`); zdjęcia reportera w `config.reporter_photos` to
+same nazwy plików z katalogu `reporter_photos_dir` profilu. Przetwarzanie to na razie atrapa (postęp z czasu,
+pole `warnings` w `GET /jobs/{id}`). *Sprawdzone testami `tests/api` (281 zaliczonych razem z `tests/test_config.py`);
+GUI jest jeszcze niezgodne z tym API (patrz `STATUS.md`).*
+
 Interfejs: `http://127.0.0.1:8000/static/index.html`. Inne skrypty: `scripts/make_samples.py` (próbki),
 `scripts/run_detectors.py`, `scripts/bench_gpu.py`, `scripts/bench_audio.py`, `scripts/eval_wer.py`.
 

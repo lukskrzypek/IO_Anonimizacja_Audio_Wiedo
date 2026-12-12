@@ -8,6 +8,7 @@ import security
 from tests.api.conftest import (
     AUTHORIZED,
     EDITOR,
+    RESTORE_JOB,
     Accounts,
     login,
     session_headers,
@@ -41,7 +42,7 @@ def test_missing_token_is_401(client, method, path):
 
 @pytest.mark.parametrize("header", ["Basic abc", "Bearer", "Bearer ", "bearer"])
 def test_malformed_authorization_header_is_401(client, header):
-    resp = client.get("/jobs/job_001", headers={"Authorization": header})
+    resp = client.get(f"/jobs/{RESTORE_JOB}", headers={"Authorization": header})
     assert resp.status_code == 401
     _assert_shape(resp.json())
 
@@ -49,7 +50,7 @@ def test_malformed_authorization_header_is_401(client, header):
 @pytest.mark.parametrize("token", ["garbage", "0" * 64, "zäöü", "a" * 5000])
 def test_bad_token_is_401(client, accounts, token):
     headers = {"Authorization": b"Bearer " + token.encode("latin-1")}
-    resp = client.get("/jobs/job_001", headers=headers)
+    resp = client.get(f"/jobs/{RESTORE_JOB}", headers=headers)
     assert resp.status_code == 401
     _assert_shape(resp.json())
     assert resp.json()["code"] == "session_invalid"
@@ -57,13 +58,13 @@ def test_bad_token_is_401(client, accounts, token):
 
 def test_valid_token_gives_access(client, accounts):
     headers = session_headers(client, accounts, EDITOR)
-    assert client.get("/jobs/job_001", headers=headers).status_code == 200
+    assert client.get(f"/jobs/{RESTORE_JOB}", headers=headers).status_code == 200
 
 
 def test_expired_session_is_401(client, accounts, clock):
     headers = session_headers(client, accounts, EDITOR)
     clock["t"] += security.users.SESSION_TTL + 1
-    resp = client.get("/jobs/job_001", headers=headers)
+    resp = client.get(f"/jobs/{RESTORE_JOB}", headers=headers)
     assert resp.status_code == 401
     assert resp.json()["code"] == "session_invalid"
 
@@ -71,7 +72,7 @@ def test_expired_session_is_401(client, accounts, clock):
 def test_logout_invalidates_token(client, accounts):
     headers = session_headers(client, accounts, EDITOR)
     assert client.post("/auth/logout", headers=headers).status_code == 200
-    resp = client.get("/jobs/job_001", headers=headers)
+    resp = client.get(f"/jobs/{RESTORE_JOB}", headers=headers)
     assert resp.status_code == 401
     assert resp.json()["code"] == "session_invalid"
 

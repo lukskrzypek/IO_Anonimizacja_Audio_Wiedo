@@ -8,6 +8,8 @@ dev:
   samples_dir: data/samples
   output_dir: data/output
   mappings_dir: data/mappings
+  max_upload_bytes: 2147483648
+  reporter_photos_dir: data/reporter_photos
   vision:
     face_score_threshold: 0.6
     face_tiling: auto
@@ -28,6 +30,8 @@ gpu:
   samples_dir: data/samples
   output_dir: data/output
   mappings_dir: data/mappings
+  max_upload_bytes: 2147483648
+  reporter_photos_dir: data/reporter_photos
   vision:
     face_score_threshold: 0.6
     face_tiling: auto

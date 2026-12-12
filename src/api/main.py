@@ -1,32 +1,41 @@
-import copy
+"""API (FastAPI) zgodne z CONTRACTS v0.3. Atrapa przetwarzania: postęp liczony z czasu."""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import io
 import json
 import logging
 import os
 import re
+import shutil
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse
-from starlette.datastructures import UploadFile
 
 import core
 import security
 from core import bootstrap
-from core.config import load_profile
+from core.config import JobConfig, ProfileConfig, load_profile
+from core.errors import ValidationError
+from core.pipeline import pipeline_warnings
+from core.validation import validate_media
 
 from .auth import CurrentSession, bearer_token, require_session
 from .errors import api_error, register_error_handlers
 from .middleware import add_security_headers
-from .mock_data import MOCK_DETECTIONS, MOCK_REPORT, MOCK_STREAM_STATUS
 from .schemas import (
     Detection,
     DetectionCreate,
     DetectionUpdate,
     FileReport,
-    JobConfig,
     JobStatusResponse,
     LoginRequest,
     RestoreRequest,
@@ -34,8 +43,11 @@ from .schemas import (
     StreamStartRequest,
     StreamStatusResponse,
 )
+from .store import JOBS, STREAMS, JobRecord
+from .uploads import check_signature, receive_upload
 
 logger = logging.getLogger(__name__)
+perf_logger = logging.getLogger("perf")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 GUI_DIR = BASE_DIR / "gui"
@@ -49,23 +61,8 @@ GUI_ASSETS: dict[str, str] = {
 }
 
 JOB_ID_RE = re.compile(r"^job_[0-9a-f]{12}$")  # CONTRACTS v0.3 pkt d
-
-ALLOWED_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".wav", ".mp3"}
-MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB
-
-STATE: dict[str, Any] = {
-    "jobs": {
-        "job_001": {
-            "status": "review",
-            "progress": 100,
-            "poll_step": 4,
-            "detections": copy.deepcopy(MOCK_DETECTIONS["job_001"]),
-        }
-    },
-    "streams": {
-        "stream_001": MOCK_STREAM_STATUS.model_copy(),
-    },
-}
+MAX_RTSP_URL = 2048
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
 
 _RESTORE_DENIED_PL = {
     "role_denied": "Brak uprawnień do odzyskiwania oryginałów (wymagana rola: authorized).",
@@ -96,7 +93,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="System Anonimizacji Wideo i Audio (Mock API v0.3)", lifespan=lifespan)
+app = FastAPI(title="System Anonimizacji Wideo i Audio (API v0.3)", lifespan=lifespan)
 register_error_handlers(app)
 add_security_headers(app)
 
@@ -104,15 +101,62 @@ add_security_headers(app)
 protected = APIRouter(dependencies=[Depends(require_session)])
 
 
+def _profile(request: Request) -> ProfileConfig:
+    profile: ProfileConfig = request.app.state.profile
+    return profile
+
+
+# --- konfiguracja zadania ----------------------------------------------------------------------
+def parse_config(data: Any, photos_dir: Path) -> JobConfig:
+    """``JobConfig.from_dict`` plus reguły API (v0.3 pkt i; zdjęcia tylko z katalogu profilu)."""
+    if not isinstance(data, dict):
+        raise ValidationError("config_invalid", "Konfiguracja zadania musi być obiektem.")
+    try:
+        config = JobConfig.from_dict(data)
+    except (TypeError, ValueError):
+        raise ValidationError(
+            "config_invalid", "Konfiguracja zadania zawiera niepoprawne wartości."
+        ) from None
+    if config.voice_mode == "modify":
+        raise ValidationError(
+            "voice_mode_unavailable",
+            "Zmiana głosu (modify) nie jest jeszcze dostępna. Użyj trybu mute.",
+        )
+    for name in config.reporter_photos:
+        if (
+            name in {".", ".."}
+            or any(ch in name for ch in "/\\:")
+            or not name.isprintable()
+            or not (photos_dir / name).is_file()
+        ):
+            raise ValidationError(
+                "reporter_photos_invalid",
+                "Zdjęcia reportera muszą być nazwami plików z katalogu zdjęć "
+                "(bez ścieżek) i muszą istnieć.",
+            )
+    return config
+
+
+def _parse_config_json(raw: bytes | None, photos_dir: Path) -> JobConfig:
+    if raw is None or not raw.strip():
+        return parse_config({}, photos_dir)  # => scope_empty
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        raise ValidationError(
+            "config_invalid", "Konfiguracja zadania nie jest poprawnym JSON."
+        ) from None
+    return parse_config(data, photos_dir)
+
+
+# --- uwierzytelnianie --------------------------------------------------------------------------
 @app.post("/auth/login", response_model=SessionResponse)
 def login(payload: LoginRequest) -> SessionResponse:
     try:
         session = security.authenticate(payload.login, payload.password, payload.totp_code)
     except security.AuthenticationError:
         # Jeden komunikat dla każdej przyczyny; blokadę konta liczy security.
-        raise api_error(
-            401, "invalid_credentials", "Nieprawidłowe dane logowania."
-        ) from None
+        raise api_error(401, "invalid_credentials", "Nieprawidłowe dane logowania.") from None
     role: Literal["editor", "authorized"] = (
         "authorized" if session.role == "authorized" else "editor"
     )
@@ -127,125 +171,91 @@ def logout(request: Request) -> dict[str, bool]:
     return {"logged_out": True}
 
 
+# --- zadania -----------------------------------------------------------------------------------
 @protected.post("/jobs")
 async def create_job(request: Request) -> dict[str, str]:
-    content_type = request.headers.get("content-type", "")
-    filename = "reportaz_01.mp4"
-
-    if "multipart/form-data" in content_type:
-        form = await request.form()
-        uploaded_file = form.get("file")
-        if isinstance(uploaded_file, UploadFile) and uploaded_file.filename:
-            filename = uploaded_file.filename
-            ext = Path(filename).suffix.lower()
-            if ext not in ALLOWED_EXTENSIONS:
-                raise api_error(
-                    422,
-                    "UNSUPPORTED_FORMAT",
-                    f"Nieobsługiwany format pliku ({ext or 'brak'}). "
-                    "Dozwolone: MP4, MOV, MKV, WEBM, WAV, MP3.",
-                )
-        config_raw = form.get("config")
-        config_dict = json.loads(config_raw) if isinstance(config_raw, str) and config_raw else {}
-        config = JobConfig(**config_dict)
-    else:
-        body = await request.json()
-        filename = body.get("filename", filename)
-        ext = Path(filename).suffix.lower()
-        if ext and ext not in ALLOWED_EXTENSIONS:
-            raise api_error(
-                422,
-                "UNSUPPORTED_FORMAT",
-                f"Nieobsługiwany format pliku ({ext}). Dozwolone: MP4, MOV, MKV, WEBM, WAV, MP3.",
+    """multipart: ``file`` (MP4/MOV/MP3) i ``config`` (JSON ``JobConfig``)."""
+    profile = _profile(request)
+    upload = await receive_upload(request, profile.data_dir / "tmp", profile.max_upload_bytes)
+    perf_logger.info("perf stage=upload_write bytes=%d seconds=%.6f", upload.size, upload.seconds)
+    job_id: str | None = None
+    job_dir: Path | None = None
+    done = False
+    try:
+        config = _parse_config_json(upload.config_raw, profile.photos_dir)
+        assert upload.tmp_path is not None  # receive_upload gwarantuje plik
+        check_signature(upload.tmp_path, upload.ext)
+        job_id = JOBS.reserve_id()
+        job_dir = profile.data_dir / "jobs" / job_id
+        job_dir.mkdir(parents=True)
+        input_path = job_dir / f"input{upload.ext}"
+        os.replace(upload.tmp_path, input_path)
+        upload.tmp_path = None
+        started = time.perf_counter()
+        await asyncio.to_thread(validate_media, input_path)
+        perf_logger.info("perf stage=validate_upload seconds=%.6f", time.perf_counter() - started)
+        JOBS.add(
+            JobRecord(
+                job_id=job_id,
+                created_at=JOBS.clock(),
+                config=config,
+                display_name=upload.display_name,
+                input_path=input_path,
+                warnings=pipeline_warnings(config.scope),
             )
-        config_dict = body.get("config", body)
-        config = JobConfig(**config_dict)
-
-    job_id = "job_001"
-    STATE["jobs"][job_id] = {
-        "status": "queued",
-        "progress": 0,
-        "poll_step": 0,
-        "filename": filename,
-        "config": config.model_dump(),
-        "detections": copy.deepcopy(MOCK_DETECTIONS["job_001"]),
-    }
-    return {"job_id": job_id}
-
-
-def _job_or_404(job_id: str) -> dict[str, Any]:
-    job: dict[str, Any] | None = STATE["jobs"].get(job_id)
-    if not job:
-        raise api_error(404, "NOT_FOUND", "Nie znaleziono zadania.")
-    return job
+        )
+        done = True
+    finally:
+        if not done:
+            upload.discard()
+            if job_id is not None:
+                JOBS.release_id(job_id)
+            if job_dir is not None:
+                shutil.rmtree(job_dir, ignore_errors=True)
+    logger.info("job created job_id=%s bytes=%d", job_id, upload.size)
+    return {"job_id": str(job_id)}
 
 
 @protected.get("/jobs/{job_id}", response_model=JobStatusResponse)
 def get_job(job_id: str) -> JobStatusResponse:
-    job = _job_or_404(job_id)
-
-    # Symulacja kolejki i postępu przetwarzania na danych mockowych
-    steps = [
-        ("queued", 10),
-        ("running", 40),
-        ("running", 75),
-        ("review", 100),
-    ]
-    step_idx = job.get("poll_step", 4)
-    if step_idx < len(steps):
-        status, progress = steps[step_idx]
-        job["status"] = status
-        job["progress"] = progress
-        job["poll_step"] = step_idx + 1
-
-    return JobStatusResponse(job_id=job_id, status=job["status"], progress=job["progress"])
+    status, progress, warnings = JOBS.status(job_id)  # czysty odczyt
+    return JobStatusResponse.model_validate(
+        {"job_id": job_id, "status": status, "progress": progress, "warnings": warnings}
+    )
 
 
 @protected.get("/jobs/{job_id}/detections", response_model=list[Detection])
 def get_detections(job_id: str) -> list[Detection]:
-    detections: list[Detection] = _job_or_404(job_id)["detections"]
-    return detections
+    return JOBS.detections(job_id)
 
 
 @protected.patch("/jobs/{job_id}/detections/{det_id}", response_model=Detection)
 def patch_detection(job_id: str, det_id: str, payload: DetectionUpdate) -> Detection:
-    job = _job_or_404(job_id)
-    for det in job["detections"]:
-        if det.id == det_id:
-            if payload.status is not None:
-                det.status = payload.status
-            if payload.bbox is not None:
-                det.bbox = payload.bbox
-            return det
-    raise api_error(404, "DET_NOT_FOUND", "Nie znaleziono wykrycia.")
+    return JOBS.update_detection(job_id, det_id, payload)
 
 
 @protected.post("/jobs/{job_id}/detections", response_model=Detection)
 def add_manual_detection(job_id: str, payload: DetectionCreate) -> Detection:
-    job = _job_or_404(job_id)
-    new_id = f"det_{len(job['detections']) + 1:04d}"
-    new_det = Detection(
-        id=new_id,
-        type=payload.type,
-        start_ms=payload.start_ms,
-        end_ms=payload.end_ms,
-        bbox=payload.bbox,
-        confidence=1.0,
-        label=payload.label,
-        status="manual",
-    )
-    job["detections"].append(new_det)
-    return new_det
+    return JOBS.add_manual(job_id, payload)
 
 
 @protected.post("/jobs/{job_id}/approve")
 def approve_job(job_id: str) -> dict[str, str]:
-    job = _job_or_404(job_id)
-    job["status"] = "published"
+    JOBS.finish(job_id, "published")
     return {
         "job_id": job_id,
         "status": "published",
         "message_pl": "Materiał zatwierdzony i opublikowany.",
+    }
+
+
+@protected.post("/jobs/{job_id}/reject")
+def reject_job(job_id: str) -> dict[str, str]:
+    JOBS.finish(job_id, "rejected")
+    return {
+        "job_id": job_id,
+        "status": "rejected",
+        "message_pl": "Materiał odrzucony.",
     }
 
 
@@ -254,11 +264,9 @@ def restore_original(
     job_id: str, payload: RestoreRequest, session: CurrentSession
 ) -> dict[str, Any]:
     """Odzyskanie oryginału: sesja → zadanie → ``security.authorize_restore`` → ``core``."""
-    # Id niezgodne z formatem v0.3 (np. mockowe `job_001`) nie może trafić do audytu,
-    # więc jest traktowane jak nieistniejące zadanie.
     if not JOB_ID_RE.match(job_id):
         raise api_error(404, "NOT_FOUND", "Nie znaleziono zadania.")
-    _job_or_404(job_id)
+    JOBS.status(job_id)  # 404 dla nieistniejącego zadania
 
     try:
         security.authorize_restore(session, job_id, payload.totp_code)
@@ -290,53 +298,97 @@ def restore_original(
     }
 
 
+# --- raporty -----------------------------------------------------------------------------------
+def _report(record: JobRecord) -> FileReport:
+    dets = record.detections
+    return FileReport(
+        file=record.display_name,
+        faces=sum(1 for d in dets if d.type == "face"),
+        plates=sum(1 for d in dets if d.type == "plate"),
+        text=sum(1 for d in dets if d.type == "text"),
+        speech=sum(1 for d in dets if d.type in {"speech_pii", "voice"}),
+        anonymized_total=sum(1 for d in dets if d.status != "rejected"),
+    )
+
+
+def csv_safe(value: object) -> str:
+    """Zabezpieczenie przed wstrzyknięciem formuł: komórki z ``= + - @`` dostają apostrof."""
+    text = str(value)
+    if text.startswith(CSV_FORMULA_PREFIXES) or text[:1] in {"\t", "\r"}:
+        return "'" + text
+    return text
+
+
 @protected.get("/jobs/{job_id}/report", response_model=FileReport)
 def get_job_report(job_id: str) -> FileReport:
-    job = STATE["jobs"].get(job_id)
-    report = MOCK_REPORT.model_copy()
-    if job and job.get("filename"):
-        report.file = job["filename"]
-    return report
+    return _report(JOBS.snapshot(job_id))
 
 
 @protected.get("/reports/global")
-def get_global_report(format: str | None = Query(default="json")) -> Any:
-    if format == "csv":
-        csv_content = (
-            "file,faces,plates,text,speech,anonymized_total\n"
-            f"{MOCK_REPORT.file},{MOCK_REPORT.faces},{MOCK_REPORT.plates},"
-            f"{MOCK_REPORT.text},{MOCK_REPORT.speech},{MOCK_REPORT.anonymized_total}\n"
-        )
-        return PlainTextResponse(content=csv_content, media_type="text/csv")
-    return {"jobs_total": 1, "items": [MOCK_REPORT.model_dump()]}
+def get_global_report(
+    fmt: Annotated[Literal["json", "csv"], Query(alias="format")] = "json",
+) -> Any:
+    reports = [_report(r) for r in JOBS.snapshots()]
+    if fmt == "csv":
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, lineterminator="\n")
+        writer.writerow(["file", "faces", "plates", "text", "speech", "anonymized_total"])
+        for item in reports:
+            writer.writerow(
+                [
+                    csv_safe(item.file),
+                    item.faces,
+                    item.plates,
+                    item.text,
+                    item.speech,
+                    item.anonymized_total,
+                ]
+            )
+        return PlainTextResponse(content=buffer.getvalue(), media_type="text/csv")
+    return {"jobs_total": len(reports), "items": [r.model_dump() for r in reports]}
+
+
+# --- transmisje --------------------------------------------------------------------------------
+def _check_rtsp(url: str, field_name: str) -> None:
+    bad = api_error(
+        422,
+        "rtsp_url_invalid",
+        f"Adres {field_name} musi zaczynać się od rtsp:// i zawierać nazwę hosta.",
+    )
+    if len(url) > MAX_RTSP_URL or any(ord(ch) <= 32 or ord(ch) == 127 for ch in url):
+        raise bad
+    try:
+        parts = urlsplit(url)
+        _ = parts.port
+    except ValueError:
+        raise bad from None
+    if parts.scheme != "rtsp" or not parts.hostname:
+        raise bad
 
 
 @protected.post("/streams")
-def start_stream(payload: StreamStartRequest) -> dict[str, str]:
-    stream_id = "stream_001"
-    STATE["streams"][stream_id] = MOCK_STREAM_STATUS.model_copy()
-    return {"stream_id": stream_id}
+def start_stream(payload: StreamStartRequest, request: Request) -> dict[str, str]:
+    _check_rtsp(payload.rtsp_in, "rtsp_in")
+    _check_rtsp(payload.rtsp_out, "rtsp_out")
+    config = parse_config(payload.config, _profile(request).photos_dir)
+    return {"stream_id": STREAMS.create(config)}  # adresów nie logujemy (mogą mieć hasło)
 
 
 @protected.get("/streams/{stream_id}", response_model=StreamStatusResponse)
-def get_stream_status(stream_id: str) -> Any:
-    stream = STATE["streams"].get(stream_id)
-    if not stream:
-        raise api_error(404, "NOT_FOUND", "Nie znaleziono transmisji.")
-    return stream
+def get_stream_status(stream_id: str) -> StreamStatusResponse:
+    return STREAMS.status(stream_id)
 
 
 @protected.get("/streams/{stream_id}/detections", response_model=list[Detection])
-def get_stream_detections(stream_id: str, since_ms: int = Query(default=0)) -> list[Detection]:
-    return [d for d in MOCK_DETECTIONS["job_001"] if d.start_ms >= since_ms]
+def get_stream_detections(
+    stream_id: str, since_ms: Annotated[int, Query(ge=0)] = 0
+) -> list[Detection]:
+    return STREAMS.detections(stream_id, since_ms)
 
 
 @protected.post("/streams/{stream_id}/stop")
 def stop_stream(stream_id: str) -> dict[str, str]:
-    stream = STATE["streams"].get(stream_id)
-    if not stream:
-        raise api_error(404, "NOT_FOUND", "Nie znaleziono transmisji.")
-    stream.status = "stopped"
+    STREAMS.stop(stream_id)
     return {"stream_id": stream_id, "status": "stopped"}
 
 

@@ -152,3 +152,49 @@ def test_invalid_job_config(payload: dict[str, object], code: str) -> None:
     with pytest.raises(ValidationError) as caught:
         JobConfig.from_dict(payload)
     assert caught.value.code == code
+
+
+def test_upload_limit_and_photos_dir_defaults_and_overrides(tmp_path: Path) -> None:
+    dev = load_profile("dev")
+    assert dev.max_upload_bytes == 2 * 1024**3
+    assert dev.photos_dir == Path("data/reporter_photos")
+    path = _write_profile(
+        tmp_path,
+        """
+dev:
+  device: cpu
+  face_model: m
+  text_model: m
+  asr_model: m
+  max_detection_resolution: 720
+  data_dir: d
+  samples_dir: d/s
+  output_dir: d/o
+  mappings_dir: d/m
+""",
+    )
+    bare = load_profile("dev", path)
+    assert bare.max_upload_bytes == 2 * 1024**3
+    assert bare.photos_dir == Path("d") / "reporter_photos"
+
+
+@pytest.mark.parametrize("value", ["0", "-5", '"duzo"', "true"])
+def test_bad_max_upload_bytes(tmp_path: Path, value: str) -> None:
+    path = _write_profile(
+        tmp_path,
+        f"""
+dev:
+  device: cpu
+  face_model: m
+  text_model: m
+  asr_model: m
+  max_detection_resolution: 720
+  data_dir: d
+  samples_dir: d/s
+  output_dir: d/o
+  mappings_dir: d/m
+  max_upload_bytes: {value}
+""",
+    )
+    with pytest.raises(ConfigError, match="max_upload_bytes"):
+        load_profile("dev", path)

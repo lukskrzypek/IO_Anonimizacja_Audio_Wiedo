@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import api.main as api_main
-from tests.api.conftest import EDITOR, session_headers
+from tests.api.conftest import EDITOR, RESTORE_JOB, session_headers
 
 
 def _assert_shape(body: dict) -> None:
@@ -51,16 +51,17 @@ def test_validation_error_with_session_has_error_shape(client, accounts):
     _assert_shape(resp.json())
 
 
-def test_unhandled_error_is_polish_without_details(client, accounts):
+def test_unhandled_error_is_polish_without_details(client, accounts, monkeypatch):
+    def boom(job_id: str):
+        raise RuntimeError("C:\\tajna\\sciezka.py")
+
+    monkeypatch.setattr(api_main.JOBS, "status", boom)
     headers = session_headers(client, accounts, EDITOR)
-    resp = client.post(
-        "/jobs", content=b"{nie json", headers=headers | {"Content-Type": "application/json"}
-    )
+    resp = client.get(f"/jobs/{RESTORE_JOB}", headers=headers)
     assert resp.status_code == 500
     _assert_shape(resp.json())
     assert resp.json()["code"] == "internal_error"
-    assert "Traceback" not in resp.text and ".py" not in resp.text
-
+    assert "Traceback" not in resp.text and ".py" not in resp.text and "tajna" not in resp.text
 
 # --- pliki GUI ---------------------------------------------------------------------------------
 @pytest.mark.parametrize("name", ["index.html", "app.js", "styles.css", "i18n_pl.json"])
@@ -110,7 +111,7 @@ def test_security_headers_everywhere(client, path):
 
 
 @pytest.mark.parametrize(
-    "path", ["/auth/login", "/auth/logout", "/jobs/job_001", "/reports/global"]
+    "path", ["/auth/login", "/auth/logout", f"/jobs/{RESTORE_JOB}", "/reports/global"]
 )
 def test_api_responses_are_no_store(client, path):
     assert client.get(path).headers["cache-control"] == "no-store"
@@ -118,7 +119,7 @@ def test_api_responses_are_no_store(client, path):
 
 def test_authenticated_api_response_is_no_store(client, accounts):
     headers = session_headers(client, accounts, EDITOR)
-    resp = client.get("/jobs/job_001", headers=headers)
+    resp = client.get(f"/jobs/{RESTORE_JOB}", headers=headers)
     assert resp.status_code == 200
     assert resp.headers["cache-control"] == "no-store"
 
@@ -164,5 +165,5 @@ def test_security_not_configured_gives_503(monkeypatch, client):
     assert resp.status_code == 503
     _assert_shape(resp.json())
     assert resp.json()["code"] == "security_unavailable"
-    resp = client.get("/jobs/job_001", headers={"Authorization": "Bearer " + "0" * 64})
+    resp = client.get(f"/jobs/{RESTORE_JOB}", headers={"Authorization": "Bearer " + "0" * 64})
     assert resp.status_code == 503
