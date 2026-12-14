@@ -64,9 +64,17 @@ python -c "import onnxruntime as o; print(o.get_available_providers())"   # ocze
 Na CPU (sprawdzone, patrz `STATUS.md`) wystarcza extra `cpu`: `import onnxruntime` i VAD z `faster_whisper.vad`
 na syntetycznym sygnale. Tej procedury GPU nie uruchamiano.
 
-Modele pobierz raz (potrzebny internet): `python scripts/download_models.py --profile dev` (YuNet + Whisper base)
-albo `--profile gpu` (YuNet + Whisper small) do `models/`; skróty SHA-256 są w `docs/decyzje.md`. Potem
-`$env:ANON_AUDIO_MODEL_DIR = "models"`. *Profil `dev` sprawdzony; `gpu` (Whisper small) niesprawdzony.*
+Modele pobierz raz (potrzebny internet): `python scripts/download_models.py --profile dev` (YuNet + detektor tekstu + tablice YOLOv9-t + Whisper base)
+albo `--profile gpu` (YuNet + detektor tekstu + tablice YOLOv9-s + Whisper small) do `models/`; skróty SHA-256 są w
+`docs/decyzje.md`. Potem `$env:ANON_AUDIO_MODEL_DIR = "models"`. *Profil `dev` sprawdzony; `gpu`
+(Whisper small) niesprawdzony.*
+
+Tablice (FR-04): `pip install -e ".[plates]"` (obok `cpu` albo `gpu`, nie obu naraz), potem pobranie modeli jak wyżej. Bez wag lub pakietu pipeline zgłasza `plates_inactive`. Pomiar czasu: `python scripts/measure_plates.py --machine laptop-cpu` (sprawdzone na CPU); skuteczność niezmierzona.
+
+Tekst w kadrze (zakres `txt`, FR-05): sam detektor bloków (PP-OCRv3 DB, ONNX Runtime), bez odczytu treści.
+Pomiar na klatkach syntetycznych: `python scripts/measure_text.py --machine laptop-cpu` (zapis do
+`docs/pomiary/`; sprawdzone na CPU, na RTX niesprawdzone). Parametry (`text_*`, `scene_change_*`) w
+`config/profiles.yaml`.
 
 ## Profile `dev` i `gpu`
 
@@ -136,6 +144,18 @@ z `config/profiles.yaml` (domyślnie 2 GiB, 413 `file_too_large`); zdjęcia repo
 same nazwy plików z katalogu `reporter_photos_dir` profilu. Przetwarzanie to na razie atrapa (postęp z czasu,
 pole `warnings` w `GET /jobs/{id}`). *Sprawdzone testami `tests/api` (281 zaliczonych razem z `tests/test_config.py`);
 GUI jest jeszcze niezgodne z tym API (patrz `STATUS.md`).*
+
+Klip demo (wideo + mowa TTS + napisy, 27,8 s): `python scripts/make_demo_clip.py` tworzy
+`data/samples/demo_clip_pl.mp4` i adnotacje; pomiar etapów pipeline: `python scripts/measure_pipeline.py
+--machine laptop-cpu` (zapis do `docs/pomiary/`; wymaga modeli z `scripts/download_models.py`, ASR przez
+`ANON_AUDIO_MODEL_DIR=models`). *Sprawdzone 2026-12-14 w profilu `dev`.*
+
+Odzyskiwanie oryginału (A3.3): `run_pipeline(..., job_id="job_<12 hex>")` zapisuje zaszyfrowane fragmenty
+spod masek i wyciszeń (`core.save_originals`, `security.save_mapping`), a `core.restore_original(session,
+job_id, totp_code)` po `authorize_restore` składa `<nazwa>_restored.<ext>` obok pliku zanonimizowanego.
+`POST /jobs/{id}/restore` woła tylko tę funkcję. Pomiar: `python scripts/measure_restore.py --machine
+laptop-cpu` (czeka 31 s na nowy kod TOTP). *Sprawdzone testami `tests/test_restore.py` i pomiarem w
+profilu `dev` 2026-12-14.*
 
 Interfejs: `http://127.0.0.1:8000/static/index.html`. Inne skrypty: `scripts/make_samples.py` (próbki),
 `scripts/run_detectors.py`, `scripts/bench_gpu.py`, `scripts/bench_audio.py`, `scripts/eval_wer.py`.

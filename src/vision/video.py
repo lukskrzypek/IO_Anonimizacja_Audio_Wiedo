@@ -4,7 +4,8 @@
 wykryć w odcinki, potem maskowanie pełnej rozdzielczości według gotowej listy. Dzięki temu redaktor
 może zmienić listę (``status``/``bbox``) i wywołać ``mask_video`` jeszcze raz.
 
-Zakres: ``face`` obejmuje twarze i tablice; ``txt`` (tekst w kadrze) jeszcze nie istnieje.
+Zakres: ``face`` obejmuje twarze i tablice; ``txt`` to tekst w kadrze (sam detektor bloków,
+bez odczytu treści; rzadsze próbkowanie i cięcia sceny, patrz ``detect_video``).
 Odcinki bez śledzenia (tydzień 5): ramka odcinka to suma ramek z kolejnych klatek (maska większa,
 ale bezpieczna), a ``hold_ms`` przedłuża maskę po chwilowej utracie detekcji.
 """
@@ -27,10 +28,16 @@ import numpy as np
 
 from core.config import DEFAULT_PROFILE, ENV_PROFILE, JobConfig
 from core.errors import MediaError
-from core.registry import register_video, set_plates_active
+from core.registry import (
+    register_video,
+    register_video_originals,
+    set_plates_active,
+    set_text_active,
+)
 from core.types import Detection
-from vision.detectors import Detector, build_detectors, plates_weights_ready
+from vision.detectors import Detector, build_detectors, plates_weights_ready, text_weights_ready
 from vision.masking import MaskSettings, apply_masks
+from vision.scene import SceneChangeDetector
 from vision.settings import VisionSettings, load_vision_settings
 
 perf_logger = logging.getLogger("perf")
@@ -42,6 +49,7 @@ _NO_FFMPEG = "Nie znaleziono programu ffmpeg. Zainstaluj FFmpeg i dodaj go do PA
 _NO_FFPROBE = "Nie znaleziono programu ffprobe. Zainstaluj FFmpeg i dodaj go do PATH."
 _ENCODE = "Nie udało się zakodować obrazu."
 _PROBE = "Nie udało się odczytać parametrów obrazu."
+_TEXT = "text"
 _MAX_GROWTH = 2.0  # największy dopuszczalny wzrost ramki odcinka przy scalaniu
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _encoder_cache: dict[tuple[str, str], str] = {}
@@ -54,6 +62,7 @@ class _Segment:
     start_ms: int
     last_seen_ms: int
     confidence: float
+    end_cap_ms: int | None = None  # koniec wymuszony cięciem sceny
 
 
 def _area(box: list[float]) -> float:
@@ -79,9 +88,16 @@ def _xyxy(item: Detection) -> list[float]:
 class SegmentBuilder:
     """Scala wykrycia z kolejnych klatek w odcinki (jeden odcinek = jeden obiekt w czasie)."""
 
-    def __init__(self, hold_ms: int, stride_ms: int, merge_iou: float) -> None:
+    def __init__(
+        self,
+        hold_ms: int,
+        stride_ms: int,
+        merge_iou: float,
+        kind_stride_ms: dict[str, int] | None = None,
+    ) -> None:
         self._hold_ms = hold_ms
-        self._tail_ms = max(hold_ms, stride_ms)
+        self._stride_ms = stride_ms
+        self._kind_stride_ms = kind_stride_ms or {}
         self._merge_iou = merge_iou
         self._active: list[_Segment] = []
         self._done: list[_Segment] = []
@@ -89,7 +105,7 @@ class SegmentBuilder:
     def add_frame(self, t_ms: int, found: list[Detection]) -> None:
         still: list[_Segment] = []
         for segment in self._active:
-            if t_ms > segment.last_seen_ms + self._hold_ms:
+            if t_ms > segment.last_seen_ms + self._hold_for(segment.kind):
                 self._done.append(segment)
             else:
                 still.append(segment)
@@ -122,6 +138,30 @@ class SegmentBuilder:
             if i not in used_items:
                 self._active.append(_Segment(item.type, boxes[i], t_ms, t_ms, item.confidence))
 
+    def _stride_for(self, kind: str) -> int:
+        return self._kind_stride_ms.get(kind, self._stride_ms)
+
+    def _hold_for(self, kind: str) -> int:
+        # rzadziej próbkowany rodzaj (tekst) nie może gasnąć między próbkami
+        return max(self._hold_ms, self._kind_stride_ms.get(kind, 0))
+
+    def cut(self, t_ms: int, kind: str) -> None:
+        """Cięcie sceny w chwili ``t_ms``: odcinki rodzaju ``kind`` kończą się przed cięciem."""
+        still: list[_Segment] = []
+        for segment in self._active:
+            if segment.kind == kind:
+                segment.end_cap_ms = max(segment.last_seen_ms, t_ms - 1)
+                self._done.append(segment)
+            else:
+                still.append(segment)
+        self._active = still
+
+    def _end_ms(self, segment: _Segment) -> int:
+        natural = segment.last_seen_ms + max(self._hold_ms, self._stride_for(segment.kind))
+        if segment.end_cap_ms is None:
+            return natural
+        return min(natural, segment.end_cap_ms)
+
     def finish(self) -> list[Detection]:
         segments = sorted(self._done + self._active, key=lambda s: (s.start_ms, s.kind))
         self._done, self._active = [], []
@@ -133,7 +173,7 @@ class SegmentBuilder:
                     id=f"det_{number:04d}",
                     type=segment.kind,
                     start_ms=segment.start_ms,
-                    end_ms=segment.last_seen_ms + self._tail_ms,
+                    end_ms=self._end_ms(segment),
                     bbox=(x1, y1, x2 - x1, y2 - y1),
                     track_id=None,
                     confidence=segment.confidence,
@@ -296,16 +336,35 @@ def detect_video(
     started = time.perf_counter()
     builder: SegmentBuilder | None = None
     sampled = 0
+    # tekst ma własny, rzadszy harmonogram: co N klatek i przy cięciu sceny
+    text_detectors = [d for d in detectors if d.type == _TEXT]
+    other_detectors = [d for d in detectors if d.type != _TEXT]
+    scene = (
+        SceneChangeDetector(settings.scene_change_threshold, settings.scene_change_min_gap_ms)
+        if text_detectors
+        else None
+    )
+    text_every = settings.text_detect_every_n_frames
     for index, frame, fps in _frames(input_path):
+        t_ms = round(index * 1000 / fps)
         if builder is None:
             stride_ms = round(settings.detect_every_n_frames * 1000 / fps)
-            builder = SegmentBuilder(settings.hold_ms, stride_ms, settings.segment_iou)
-        if index % settings.detect_every_n_frames != 0:
+            kind_stride = {_TEXT: round(text_every * 1000 / fps)} if text_detectors else None
+            builder = SegmentBuilder(settings.hold_ms, stride_ms, settings.segment_iou, kind_stride)
+        changed = scene.update(frame, t_ms) if scene is not None else False
+        run_other = bool(other_detectors) and index % settings.detect_every_n_frames == 0
+        run_text = bool(text_detectors) and (index % text_every == 0 or changed)
+        if changed:
+            builder.cut(t_ms, _TEXT)
+        if not run_other and not run_text:
             continue
-        t_ms = round(index * 1000 / fps)
         found: list[Detection] = []
-        for detector in detectors:
-            found.extend(detector.detect(frame, t_ms))
+        if run_other:
+            for detector in other_detectors:
+                found.extend(detector.detect(frame, t_ms))
+        if run_text:
+            for detector in text_detectors:
+                found.extend(detector.detect(frame, t_ms))
         builder.add_frame(t_ms, found)
         sampled += 1
     result = builder.finish() if builder is not None else []
@@ -515,21 +574,23 @@ def _start_encoder(
 
 
 def process_video(input_path: str, output_path: str, config: JobConfig) -> list[Detection]:
-    """Kontrakt sekcja 4: wykrywa i maskuje twarze oraz tablice, zwraca listę ``Detection``.
+    """Kontrakt sekcja 4: wykrywa i maskuje twarze, tablice (``face``) i tekst (``txt``).
 
-    Przy zakresie bez ``face`` (np. tylko ``txt``, jeszcze niezaimplementowany) obraz jest tylko
-    przekodowany bez masek. Modele ładują się leniwie przy pierwszej klatce.
+    Przy zakresie bez ``face`` i ``txt`` obraz jest tylko przekodowany bez masek.
+    Modele ładują się leniwie przy pierwszej klatce.
     """
     profile_name = os.environ.get(ENV_PROFILE, DEFAULT_PROFILE)
     settings = load_vision_settings(profile_name)
     detections: list[Detection] = []
-    if "face" in config.scope:
+    selected: list[Detector] = []
+    if "face" in config.scope or "txt" in config.scope:
         built = build_detectors(profile_name, settings)
-        detections = detect_video(
-            input_path, [built["face"], built["plate"]], settings, profile_name
-        )
-    if "txt" in config.scope:
-        logger.warning("Zakres txt (tekst w kadrze) nie jest jeszcze zaimplementowany.")
+        if "face" in config.scope:
+            selected.extend([built["face"], built["plate"]])
+        if "txt" in config.scope:
+            selected.append(built["text"])
+    if selected:
+        detections = detect_video(input_path, selected, settings, profile_name)
     mask_video(input_path, output_path, detections, settings, profile_name)
     return detections
 
@@ -540,8 +601,12 @@ def register() -> None:
     Przy starcie robi to ``core.bootstrap.register_all`` (także z ``python -m core.pipeline``
     i, w P5, przy starcie API).
     """
+    from vision.originals import registry_extract, registry_restore
+
     register_video(process_video)
+    register_video_originals(registry_extract, registry_restore)
     set_plates_active(plates_weights_ready)
+    set_text_active(text_weights_ready)
 
 
 __all__ = [

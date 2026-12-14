@@ -2,8 +2,8 @@
 
 `src/vision/detectors.py`: interfejs `Detector` (`detect(frame_bgr, t_ms) -> list[Detection]`, ramka 0–1),
 `YuNetFaceDetector` (YuNet, ONNX, plik `2023mar` o stałym wejściu 640×640; klatki o dłuższym boku
-≥ 1920 px są dodatkowo kafelkowane) i `YoloxPlateDetector` (YOLOX-s, ONNX; **atrapa** zwracająca `[]`
-z ostrzeżeniem `ATRAPA`, dopóki nie ma `models/plates_yolox_s.onnx`). Fabryka: `build_detectors()`
+≥ 1920 px są dodatkowo kafelkowane) i `PlateDetector` (YOLOv9 z pakietu `open-image-models`, extra `plates`; **atrapa** zwracająca `[]`
+z ostrzeżeniem `ATRAPA`, gdy brak wag z `plate_model_path` albo pakietu; wagi: `scripts/download_models.py`). Fabryka: `build_detectors()`
 (profil z `APP_PROFILE`). Progi i ścieżki: sekcja `vision` w `config/profiles.yaml`.
 Zakres `face` to twarze i tablice (CONTRACTS v0.3 pkt g).
 
@@ -29,3 +29,15 @@ Sprawdzone: `python -m pytest tests/vision -q` (z ffmpeg na PATH).
 `python scripts/bench_gpu.py --samples 720p --profile dev` (CPU, sprawdzone). Na karcie: `pip install nvidia-ml-py faster-whisper`,
 potem `python scripts/bench_gpu.py --profile gpu --samples 1080p 4k` (**niesprawdzone**, brak GPU). Wynik: `reports/bench_gpu.json`
 i tabela do „Pomiary" w `STATUS.md`. Bez CUDA/pynvml skrypt wykonuje tylko pomiary CPU.
+
+## Tekst w kadrze (A3.1, zakres `txt`)
+
+`DbTextDetector` w `detectors.py`: PP-OCRv3 DB (`opencv_zoo`, ONNX Runtime), sam detektor bloków, bez odczytu
+treści (`Detection.label` zawsze `None`, w logach brak treści). Mapa DB, kontury i rozszerzenie
+(`text_unclip_ratio`) w `db_postprocess`; klatki o dłuższym boku >= `text_tiling_min_side` idą też w kafelkach.
+Bez pliku modelu to atrapa (`ATRAPA detektora tekstu`), a ostrzeżenie `txt_inactive` znika dopiero, gdy sonda
+`text_weights_ready` (rejestrowana w `video.register`) załaduje model. Harmonogram w `detect_video`: tekst co
+`text_detect_every_n_frames` klatek i przy cięciu sceny (`scene.py`, `scene_change_*`); cięcie kończy odcinki
+tekstu przed cięciem. Model: `python scripts/download_models.py --profile dev`. Testy: `python -m pytest
+tests/vision/test_text.py -q` (szybkie) i `-m slow` (klipy drawtext, wymaga ffmpeg i modelu).
+Znane ograniczenie: bez śledzenia (tyg. 5) ramka odcinka to suma ramek z próbek, więc maska bywa większa od napisu.

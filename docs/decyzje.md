@@ -272,3 +272,130 @@ Skróty `model.bin` zgodne z SHA-256 LFS na Hugging Face; pozostałe policzone p
 | `faster-whisper-small/model.bin` | `3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671` | 483 546 902 B |
 | `faster-whisper-small/tokenizer.json` | `fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab` | 2 203 239 B |
 | `faster-whisper-small/vocabulary.txt` | `34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913` | 459 861 B |
+
+## 2026-12-14 · A3.0 Wybór silnika dla FR-05 (tekst w kadrze): ZATWIERDZONE (wdrożone w A3.1, patrz niżej)
+
+**Stan wiedzy:** nic nie pobrano ani nie zainstalowano, niczego nie zmierzono i nie otwierano stron repozytoriów.
+Licencje, rozmiary i czasy poniżej pochodzą z wiedzy ogólnej: **niepotwierdzone** (potwierdzić przy pobraniu, jak w A2.2).
+Czasy to **szacunki rzędu wielkości**, nie nasze pomiary; mierzymy w A3.1 (wyniki do `docs/pomiary/`).
+Założenia: klatka 720p, 1 wątek–kilka wątków CPU laptopa, RTX 3060 Ti przez ORT CUDA.
+
+### Wniosek wstępny: wystarczy sam detektor tekstu
+Maskujemy każdy blok i nie czytamy treści, więc **moduł rozpoznawania liter (rec) i klasyfikator kąta są zbędne**.
+Konsekwencje: (1) polskie znaki nie wpływają na wynik, bo detektor DBNet/CRAFT jest niezależny od alfabetu i języka
+(ryzyko: wzorce rzadkie w danych treningowych, np. mały, stylizowany tekst; do zmierzenia); (2) odpada ok. 2/3 czasu pełnego OCR
+i modele rozpoznawania; (3) w logach nie ma treści z kadru z założenia (zgodne z regułą „bez danych osobowych w logach").
+Maska to prostokąt, więc z wielokątów detektora wystarczy `cv2.boundingRect`/`minAreaRect` z marginesem (`mask_padding`).
+
+### Tabela kandydatów
+| Kandydat | Licencja kodu / wag | Przez onnxruntime? | Polskie znaki | Rozmiar modeli | Czas/klatkę 720p CPU / RTX (szac.) | Uruchomienie w `dev` |
+|---|---|---|---|---|---|---|
+| **PP-OCR (DBNet) tylko detektor, własny wrapper na ORT** (np. `PP-OCRv3/v4/v5 det mobile`) | Apache-2.0 (PaddleOCR) / wagi Apache-2.0 w repozytorium; dane treningowe PP-OCR częściowo własne Baidu: niepotwierdzone. Ta sama rodzina jest w `opencv_zoo` (PP-OCRv3 det, zoo Apache-2.0) | **tak**, jest to zwykły ONNX; zero Paddle | detekcja niezależna od alfabetu; rozpoznawanie niepotrzebne | mobile ok. 2–5 MB; server ok. 80–115 MB | mobile: 80–250 ms / 5–15 ms; server: 0,6–1,5 s / 20–40 ms | `onnxruntime` (extra `cpu`) + `opencv-python-headless` (już są); jedyny nowy kod to pre/postprocessing DB (ok. 100 linii, bez `pyclipper`/`shapely`); plik ONNX przez `download_models.py` z SHA-256 |
+| **RapidOCR** (`rapidocr` / `rapidocr-onnxruntime`) | Apache-2.0 (kod); modele z PP-OCR, Apache-2.0 | **tak** (onnxruntime), także OpenVINO/inne | tak, ale po polsku trzeba modelu rozpoznawania `latin` (PP-OCRv3 latin, alfabet łaciński z ogonkami; **do potwierdzenia słownik**); domyślny `ch/en` ogonków nie zna | det mobile ok. 2–5 MB, rec ok. 8–10 MB, cls ok. 1 MB | pełny (det+cls+rec): 0,3–1 s / 40–150 ms; z `use_rec=False`: jak wiersz wyżej + narzut | `pip install rapidocr` w venv projektu; **uwaga:** pakiet deklaruje `opencv-python` (nie `headless`), co koliduje z naszym `opencv-python-headless`: do sprawdzenia w czystym venv przed użyciem |
+| **PaddleOCR** (pakiet natywny) | Apache-2.0 | nie natywnie (wymaga `paddlepaddle`, ciężki framework); ONNX tylko po `paddle2onnx` | tak (modele `latin`) | framework ok. 200 MB+ do kilkuset MB; modele jak wyżej | CPU: 0,3–1 s (jak RapidOCR) / GPU: 30–100 ms (Paddle GPU, osobny CUDA) | odrzucone: te same wagi dostajemy przez ONNX bez frameworka; zgodność z Pythonem 3.13: niesprawdzona |
+| **docTR** (Mindee) | Apache-2.0 (kod); wagi Apache-2.0 wg README (**niepotwierdzone**) | nie natywnie (PyTorch/TF); ONNX przez osobny projekt **OnnxTR** (Apache-2.0) | detekcja: tak; rozpoznawanie: słownik `french`/`multilingual`, ogonki PL (ł, ś, ż) nieobecne w domyślnych wagach | `db_mobilenet_v3_large` ok. 15–20 MB; `db_resnet50` ok. 100 MB; rec ok. 60–100 MB | mobilenet: 150–400 ms / 20–50 ms; resnet50: 1–2 s / 30–80 ms | `pip install python-doctr[torch]` ciągnie torch (~200 MB CPU); lżej: OnnxTR (ORT) |
+| **EasyOCR** | Apache-2.0 (kod); wagi `craft_mlt_25k.pth` i rec: licencja wag niepotwierdzona | nie (PyTorch); eksport CRAFT do ONNX istnieje w społeczności, niewspierany | tak (`pl`, `en`, model łaciński) | CRAFT ok. 80 MB, rec ok. 15–50 MB + torch ok. 200 MB (CPU) / ok. 2,5 GB (CUDA) | CPU: 1–4 s (domyślny canvas 2560) / GPU: 40–120 ms | `pip install easyocr` (torch, torchvision, scikit-image, scipy); `readtext` z `detect()` bez rec: `reader.detect(img)`; model pobiera sam (trzeba wyłączyć i przypiąć) |
+| **Tesseract** | Apache-2.0 (silnik); `tessdata` Apache-2.0 | nie (C++, osobny binarny) | tak, `pol.traineddata` | silnik ok. 40 MB (Windows) + dane ok. 15–30 MB/jęz. | CPU: 0,3–2 s / brak GPU | wymaga instalacji systemowej (poza zasadą „nic globalnie") i `pytesseract`; projektowany pod dokumenty, słaby na tekście w scenie; `image_to_data` jako detektor ma niski recall na wideo |
+| EAST (OpenCV `cv2.dnn`) | Apache-2.0 (OpenCV); wagi `frozen_east_text_detection.pb` do sprawdzenia | przez `cv2.dnn`, nie ORT | niezależny od alfabetu | ok. 95 MB | ok. 150–400 ms / brak GPU w naszym buildzie | odrzucony: wyraźnie niższy recall niż DB/CRAFT na małym tekście |
+
+Pominięte z oceny: Surya (GPL kod, wagi CC-BY-NC-SA, PyTorch, ciężki), MMOCR (ciężki łańcuch mmcv).
+
+### Rekomendacja (zatwierdzona przez użytkownika 2026-12-14)
+- **Wybór główny: detektor PP-OCR/DBNet (rodzina PaddleOCR) w ONNX, tylko detekcja, własny cienki wrapper na `onnxruntime`.**
+  Powody: (1) jedyny kandydat zgodny ze stosem bez nowych frameworków (ORT i OpenCV headless już są, ten sam wzorzec co YuNet i YOLOX);
+  (2) model mobile jest mały i szybki na CPU, więc „co N klatek" wystarczy dla dev; (3) lepszy recall niż EAST i Tesseract na tekście w scenie;
+  (4) wersja `server` (ok. 100 MB) w profilu `gpu` bez zmiany kodu; (5) licencja Apache-2.0, ta sama co YOLOX.
+  Profil `dev`: wariant mobile, długi bok ok. 960 px, tekst na 4K wymaga kafelkowania (jak tablice).
+  Wersja modelu (v3/v4/v5) i źródło pliku (`opencv_zoo` `text_detection_ppocr` vs. RapidOCR/HF) do ustalenia w A3.1 po sprawdzeniu licencji i SHA-256;
+  `opencv_zoo` jest preferowane, bo już przypinamy z niego YuNet.
+- **Rezerwa: EasyOCR (tylko detektor CRAFT)**, jako opcjonalny extra, gdy po strojeniu progów (`det_db_thresh`, `box_thresh`, `unclip_ratio`),
+  wariancie `server` i kafelkowaniu recall na naszym zbiorze nadal < 95%. Powód: inna architektura (CRAFT, pole znakowe), zwykle lepszy na małym,
+  rozciągniętym i krzywym tekście, więc błędy się nie powielają; można też **scalać** prostokąty obu detektorów (suma, więcej masek, nie mniej).
+  Koszt: PyTorch (ciężki), wolniejszy na CPU; `scripts/download_models.py` musi przypiąć wagi.
+- Pełny RapidOCR zostaje opcją tylko wtedy, gdy kiedyś trzeba czytać treść (np. filtr „maskuj tylko tekst z danymi"); dziś nie jest potrzebny.
+
+### Ryzyka i czego nie wiemy
+- Recall 95% (FR-05) jest **niezmierzony**; PP-OCR trenowano głównie na tekście chińskim i angielskim, łaciński tekst z ogonkami powinien być wykrywany, ale to założenie.
+- Detektor wykrywa bloki tekstu na klatce; napisy przesuwające się, rozmycie ruchu i bardzo mały tekst na 4K to osobne przypadki testowe w A3.1.
+- Nowe zależności w rekomendacji: żadne w pip (jeśli wrapper własny); `pyclipper`/`shapely` pominięte celowo. Plik wag dojdzie do tabeli SHA-256 w A3.1.
+
+### 2026-12-14 · A3.1 Zatwierdzone: detektor tekstu PP-OCRv3 (DBNet) z `opencv_zoo`
+
+Zgoda użytkownika na rekomendację A3.0. Źródło wag sprawdzone 2026-12-14 (API GitHub i pobranie plików):
+
+| Pozycja | Wartość | Stan |
+|---|---|---|
+| Repozytorium i commit | `opencv/opencv_zoo` commit `48b10fa505aeb51fbd127fc60a5c660040e823b7` (ten sam pin co YuNet), katalog `models/text_detection_ppocr` | potwierdzone |
+| Licencja katalogu | `Apache License 2.0` (plik `LICENSE`, 11 437 B, SHA-256 `609AAAC97719DA6B71CD3FFD08B5DE08B75F582E5C50A196FAB522B6D5087714`; README: „All files in this directory are licensed under Apache 2.0") | potwierdzone |
+| Pochodzenie wag | PP-OCRv3 det (PaddleOCR, Baidu), konwersja do ONNX w Zoo; README linkuje oryginały `en_PP-OCRv3_det_infer` i `ch_PP-OCRv3_det_infer`. Dane treningowe PP-OCR nie są w całości opisane | licencja wag Apache-2.0 przez katalog Zoo; **dane treningowe niepotwierdzone** |
+| Plik | `text_detection_en_ppocrv3_2023may.onnx`, 2 423 490 B. Plik `text_detection_cn_ppocrv3_2023may.onnx` ma **identyczny** skrót (to ten sam plik) | potwierdzone (porównane SHA-256) |
+| Pobieranie | pliki `.onnx` w Zoo są w Git LFS: `raw.githubusercontent.com` zwraca wskaźnik (132 B); treść daje `media.githubusercontent.com/media/opencv/opencv_zoo/<commit>/...` | potwierdzone |
+| Wejście modelu | dynamiczne wymiary H/W (demo Zoo używa 736x736); normalizacja ImageNet (mean 123,675/116,28/103,53, std 0,229/0,224/0,225), RGB | z `ppocr_det.py` w Zoo; do sprawdzenia sesją ORT w testach |
+
+[ODSTĘPSTWO] od A3.0: w Zoo **nie ma** wariantu `server`, więc profil `gpu` używa tego samego pliku (mobile) z większym bokiem wejścia i
+gęstszym próbkowaniem. Cięższy model `server` (wymaga innego źródła i konwersji) zostaje opcją, jeśli recall nie osiągnie celu.
+Warianty `int8` i `int8bq` z Zoo odrzucone (README: niestabilne wyniki).
+
+Parametry detektora (progi, rozmiar wejścia, odstępy próbkowania) są w `config/profiles.yaml` (sekcja `vision`, pola `text_*`, `scene_change_*`).
+
+Wdrożone (A3.1): `DbTextDetector` (sesja ORT, wejście skalowane do `text_det_side` i zaokrąglone do 32, mapa DB -> kontury ->
+`text_box_thresh` -> rozszerzenie `area*ratio/perimeter` bez `pyclipper`/`shapely`, ramka `boundingRect`). Wartości domyślne:
+`text_thresh 0,3`, `text_box_thresh 0,5`, `text_unclip_ratio 1,6`, `text_min_box_px 6`, `text_det_side` 960 (`dev`) / 1280 (`gpu`),
+tekst co 10 (`dev`) / 5 (`gpu`) klatek oraz przy cięciu sceny (`scene_change_threshold 0,12`, miniatura 64x36 w szarości,
+odstęp >= 200/100 ms). Kafelki 1280 px od dłuższego boku 2400 (`dev`, czyli powyżej 1080p) i 1920 (`gpu`).
+Progi są wartościami startowymi z literatury (PaddleOCR) i nie były strojone na zbiorze testowym.
+Pierwszy pomiar (syntetyk, laptop CPU): `docs/pomiary/2026-12-14_laptop-cpu_tekst_syntetyczny.json`.
+Zmiana względem planu: przy dłuższym boku 1920 (1080p) kafelki z progiem 1920 dawały ok. 2,6 s na klatkę CPU
+(ok. 341 ms bez kafelków), więc w `dev` próg to 2400. Mały tekst na 1080p w `dev` jest wykrywany po zmniejszeniu do 960 px
+(syntetyczny 18 px: pokryty), ale rzeczywisty mały tekst wymaga pomiaru na zbiorze testowym.
+
+| Klucz | SHA-256 | Rozmiar |
+|---|---|---|
+| `textdet/text_detection_en_ppocrv3_2023may.onnx` | `03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587` | 2 423 490 B |
+
+### Jak to zmierzyć w A3.1 (po zgodzie)
+Klipy `ffmpeg drawtext` (PL/EN, ogonki, rozmiary 12–120 px), TextOCR (walidacja, CC BY 4.0) i własne klipy; recall i precision IoU ≥ 0,5,
+czas na klatkę 720p/1080p/4K z kafelkami (log `perf`), wyniki do `docs/pomiary/`.
+## 2026-12-14 · A3.3 Pseudonimizacja odwracalna: wycinki oryginału i `restore_original` (FR-10)
+**Decyzja (zatwierdzona przez użytkownika 2026-12-14):** zapisujemy tylko fragmenty spod masek i wyciszeń, nie cały plik.
+- **Szyfrowanie:** jedna warstwa, `security.save_mapping` (AES-256-GCM, podklucz HKDF z hasła głównego, AAD = `job_id` + `det_id`). Dodatkowe `encrypt_blob` w `core` odrzucone: podwójne szyfrowanie bez zysku, a `core` musiałby znać hasło.
+- **Format wycinków obrazu:** MKV z H.264 (`libx264`, crf 12, `yuv444p`, GPL, dopuszczone w projekcie akademickim) przez ffmpeg jako domyślny; `ffv1` (LGPL, bezstratny) w konfiguracji `restore_patch_codec`. Blob: `ANP1` + JSON z obszarem i numerem pierwszej klatki + MKV, więc jest samodzielny.
+- **Rozmiar i pamięć:** kawałki po 10 s (`restore_part_seconds`), limit blobu 256 MB (SQLite ma limit 1 GB, a szyfrowanie trzyma bufor kilkukrotnie). W pamięci jest jeden kawałek naraz (generator `iter_original_patches`, zapis od razu).
+- **Pomiar (klip demo 27,8 s, 720p, `dev`, `docs/pomiary/2026-12-14_laptop-cpu_odzyskiwanie_demo.json`):** 102 kawałki obrazu, 8,04 MB obrazu i 0,56 MB audio po szyfrowaniu, największy blob 0,89 MB; zapis oryginałów 22,5 s, odzyskanie 21,7 s; PSNR w obszarach masek po odzyskaniu 33,5–38,3 dB (mediana 37,1). Ekstrapolacja liniowa na 30 min 720p: ok. 0,5 GB; 4K ok. 9x więcej pikseli, więc rzędu 4–5 GB. To oszacowanie, nie pomiar 4K.
+- **PSNR:** po odzyskaniu obraz przechodzi drugie kodowanie stratne (wynik anonimizacji crf 18 `yuv420p`), więc PSNR nie jest bezstratny; w teście syntetycznym 46,9 dB (twarz) i 38,0 dB (tekst). Próg testu: 35 dB.
+- **Dysk:** odszyfrowane wycinki leżą w katalogu tymczasowym `data_dir/restore-*` tylko w czasie odzyskiwania i znikają z nim (try/finally). Wynik odzyskania (`*_restored.*`) jest jawnym plikiem, jak oryginał.
+- **Nowe pliki:** `src/vision/originals.py`, `src/core/restore.py`. Zależności: bez nowych (ffmpeg, OpenCV, numpy, `security`). Licencje bez zmian.
+- **Ograniczenia:** brak retencji tych wpisów (5–30 dni; zadanie C/B w kolejnych tygodniach); render po edycji detekcji (C) musi wywołać `save_originals` ponownie; przy detekcjach nakładających się obraz jest przywracany z oryginału obu (poprawnie), ale zmiana `bbox` po zapisie wymaga ponownego zapisu.
+
+## 2026-12-14 · A3.4 Tablice rejestracyjne: gotowe wagi YOLOv9 z `open-image-models` (FR-04)
+
+**Decyzja:** zamiast trenować YOLOX używamy gotowego detektora ONNX z pakietu `open-image-models` 0.6.0 (extra `plates` w `pyproject.toml`, wersja przypięta). YOLOX-s zostaje rezerwą (`scripts/prepare_plates_dataset.py`, `scripts/train_plates.py` bez zmian, nieużywane).
+
+| Co | Licencja | Źródło informacji |
+|---|---|---|
+| Pakiet `open-image-models` 0.6.0 | MIT | metadane pakietu (`License-Expression: MIT`), sprawdzone w czystym venv |
+| Wagi `yolo-v9-*-license-plates-end2end.onnx` | **niepotwierdzona**; pochodne YOLOv9 (WongKinYiu/yolov9, GPL-3.0) | autorzy nie podają licencji wag; GPL dozwolone w projekcie akademickim |
+| Dane treningowe wag | **niepotwierdzone** | autorzy nie dokumentują zbioru |
+
+- **Zależności:** pakiet wymaga tylko `numpy`, `opencv-python-headless`, `rich`, `tqdm`; `onnxruntime` NIE jest jego twardą zależnością (jest w extra `onnx`/`onnx-gpu`, pominiętych), więc o CPU/GPU decydują nasze extra `cpu`/`gpu` (nie oba naraz). W czystym venv z `onnxruntime 1.32.0`: `pip check` bez błędów.
+- **Pobieranie:** `scripts/download_models.py` bierze wagi z wydania `assets` pakietu (URL w skrypcie), ze sprawdzeniem SHA-256 z tabeli poniżej. Pakiet używamy z lokalną ścieżką (`create_detector(ścieżka, backend="yolo_v9", class_labels=("License Plate",))`), więc pakiet sam niczego nie pobiera.
+- **Profile:** `dev` = `yolo-v9-t-640` (mały, CPU), `gpu` = `yolo-v9-s-608` (wyższy recall). Próg `plate_score_threshold: 0.15` (niższy niż domyślne 0.25 pakietu: przy maskowaniu ważniejszy jest recall niż precyzja).
+- **Metryki autorów** (P/R/mAP z README pakietu) NIE są naszym wynikiem. FR-04 pozostaje „w toku, niezmierzony", dopóki nie zmierzymy na własnym zbiorze (PP4AV na maszynie RTX).
+
+| Klucz | SHA-256 | Rozmiar |
+|---|---|---|
+| `plates/yolo-v9-t-640-license-plates-end2end.onnx` | `c3c1026ca7d0585dd88084d68182dd897113712fa734ae1557ca70174440c076` | 7 835 770 B |
+| `plates/yolo-v9-s-608-license-plates-end2end.onnx` | `2b878b38d9aa07b6ddc3ea75c4ffcb39869bc5c218e0a14002f60ab2f7b0be9a` | 28 612 350 B |
+## 2026-12-14 · A3.5 Publiczne zbiory do pomiarów: licencje
+
+Zbiory służą wyłącznie do lokalnego pomiaru skuteczności detekcji; nie są redystrybuowane i nie trafiają do repo.
+
+| Zbiór | Licencja (wg kart zbiorów, podał właściciel projektu) | Potwierdzenie w pobranych plikach | Uwagi |
+|---|---|---|---|
+| PP4AV (Hugging Face) | CC BY-NC-ND 4.0 | **niepotwierdzone** (brak README i pliku licencji w `images.zip`, `annotations.zip`) | część obrazów wygląda na klatki z Cityscapes (nazwy plików); warunki Cityscapes **niepotwierdzone** |
+| WIDER FACE (część val) | CC BY-NC-ND 4.0 | **niepotwierdzone** (`readme.txt` opisuje tylko format) | spójne z wpisem o YuNet wyżej |
+| TextOCR (część val) | CC BY 4.0 | **niepotwierdzone** (pole `info` w JSON puste) | atrybucja przy publikacji wyników; warunki obrazów niepotwierdzone |
+
+ND wyklucza publikowanie zmodyfikowanych wersji zbioru, więc zbiory, skonwertowane adnotacje (`data/samples/public/converted/`)
+i wyniki pośrednie zostają poza repozytorium. W repo są tylko skrypty i zbiorcze liczby pomiarów (`docs/pomiary/`).
+Przy publikacji lub dystrybucji ocenić od nowa.

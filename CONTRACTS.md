@@ -1,6 +1,7 @@
-﻿# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.4)
+# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.5)
 
 > **Changelog**
+> - **v0.5 (2026-12-14, A3.3):** `vision.extract_original_patches` zwraca kawałki o kluczach `det_id.pNNNN` (blob = nagłówek `ANP1` + MKV); `run_pipeline(..., job_id=None)` zapisuje oryginały; nowe `core.save_originals` i `core.restore_original` jest realne (API woła tylko ją, 409 `restore_no_mapping`, 501 usunięte). Dotyka B (`security`: tylko użycie `save_mapping`/`load_mapping`/`audit`, bez zmian API) i C (API). Szczegóły w sekcji 11.
 > - **v0.4 (2026-12-12):** `core.restore_original(session, job_id, totp_code)` sam woła `authorize_restore`; podgląd z krótkotrwałym tokenem (`preview-link`, `/preview/{token}`); `POST /jobs/{id}/render`; pole `preview_stale`; uwaga o bbox bez śledzenia. Szczegóły w sekcji 10.
 > - **v0.3 (2026-12-12):** decyzje stabilizacyjne, szczegóły w sekcji 9 (konta i sesje, `authorize_restore`, zasady API, upload, typy wspólne, zakresy, id detekcji, `voice_mode=modify`, `warnings`).
 > - v0.2: dodano `authorize_restore` (sekcja 5), endpointy transmisji `/streams` i ponowne 2FA przy `restore` (sekcja 6).
@@ -58,6 +59,8 @@ def extract_original_segments(input_path: str, detections: list[Detection]) -> d
 ```python
 def process_video(input_path: str, output_path: str, config: JobConfig) -> list[Detection]
 def extract_original_patches(input_path: str, detections: list[Detection]) -> dict[str, bytes]
+# v0.5: klucze to `det_id.pNNNN` (kawałki po <= restore_part_seconds); dla długich materiałów iterator:
+def iter_original_patches(input_path, detections, settings=None, profile_name=None, workdir=None) -> Iterator[tuple[str, bytes]]
 ```
 
 ## 5. Bezpieczeństwo (`src/security`)
@@ -176,3 +179,27 @@ Status zadania: `review` -> `running` (postęp 0–100) -> `review`. 409 `job_no
 `GET /jobs/{id}` ma pole `preview_stale: bool` (true, gdy są zmiany detekcji od ostatniego renderu).
 
 **e) Uwaga o bbox.** Do tygodnia 5 (śledzenie) `bbox` detekcji wideo opisuje sumę ramek całego odcinka, nie pozycję w danej klatce.
+## 11. Ustalenia v0.5 (A3.3: pseudonimizacja i odzyskiwanie)
+Obowiązują ponad wcześniejszymi sekcjami, tam gdzie się z nimi różnią.
+
+**a) Co jest zapisywane.** Tylko fragmenty spod masek i wyciszeń, nie cały plik. Wideo: dla każdej detekcji wideo (poza `rejected`)
+wycinek obszaru maski (`pixel_region` z `mask_padding`) w klatkach `start_ms <= t_ms <= end_ms`, kodowany jako MKV (H.264 crf 12 `yuv444p`,
+opcjonalnie `ffv1`), cięty na kawałki po `restore_part_seconds` (domyślnie 10 s; limit blobu `restore_max_blob_mb`, domyślnie 256 MB).
+Blob: `ANP1` + długość nagłówka (4 B) + nagłówek JSON (obszar, pierwsza klatka, liczba klatek, fps, kodek) + bajty MKV.
+Audio: WAV z `audio.extract_original_segments`, klucz `det_id`.
+
+**b) Szyfrowanie.** Jedna warstwa: `security.save_mapping` (AES-256-GCM, podklucz HKDF z hasła głównego, AAD = `job_id` + `det_id`). `core` nie widzi kluczy
+i nie wywołuje `encrypt_blob`. Wpis `_manifest` (JSON: plik wynikowy, kontener, klucze kawałków, zakresy audio, parametry dźwięku) zapisuje się
+na końcu; brak manifestu = brak zadania do odzyskania.
+
+**c) `core.save_originals(job_id, input_path, detections, output_path, *, audio_originals=None, audio_params=None) -> OriginalsSummary`.**
+`run_pipeline(..., job_id=None)` woła ją po złożeniu wyniku (etap `save_originals` w `timings`); bez `job_id` nic nie jest zapisywane.
+Zapis po edycji detekcji przez redaktora (render) należy do C i woła tę samą funkcję.
+
+**d) `core.restore_original(session, job_id, totp_code, profile=None) -> Path`.** Najpierw `authorize_restore`, potem `load_mapping` i
+odszyfrowanie, złożenie (obraz: nałożenie wycinków; audio: podmiana próbek od `round(start_ms * sr / 1000)`), wynik `<nazwa>_restored.<ext>` obok pliku
+zanonimizowanego. Błędy: `ValidationError` `restore_no_mapping` (brak mapowania), `MediaError` `restore_corrupted` (zmanipulowany blob), `restore_output_missing`,
+`restore_failed`; żaden nie zostawia pliku wynikowego. Audyt: `restore` (security), potem `restore_completed` albo `restore_failed` (tylko liczby i kody).
+
+**e) API.** `POST /jobs/{id}/restore` woła wyłącznie `core.restore_original`; 501 `restore_unavailable` usunięte. Nowe odpowiedzi: 409 `restore_no_mapping`,
+500 z kodem i komunikatem z `MediaError` (np. `restore_corrupted`).

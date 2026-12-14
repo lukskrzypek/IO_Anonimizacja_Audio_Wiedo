@@ -303,7 +303,7 @@ def _read_frames(sample: Path, count: int) -> list[Any]:
 def build_detectors(profile_name: str, device: str, plate_model: Path | None) -> dict[str, Any]:
     """Detektory z profilu, ale z urządzeniem narzuconym przez benchmark (CPU gdy brak CUDA)."""
     from core.config import load_profile
-    from vision.detectors import YoloxPlateDetector, YuNetFaceDetector
+    from vision.detectors import PlateDetector, YuNetFaceDetector
     from vision.settings import load_vision_settings
 
     profile = dataclasses.replace(load_profile(profile_name), device=device)
@@ -312,7 +312,7 @@ def build_detectors(profile_name: str, device: str, plate_model: Path | None) ->
         settings = dataclasses.replace(settings, plate_model_path=plate_model)
     return {
         "face": YuNetFaceDetector(settings, profile, profile_name),
-        "plate": YoloxPlateDetector(settings, profile, profile_name),
+        "plate": PlateDetector(settings, profile, profile_name),
     }
 
 

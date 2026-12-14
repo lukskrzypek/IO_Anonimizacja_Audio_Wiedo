@@ -20,8 +20,8 @@ _done = False
 def register_all() -> dict[str, bool]:
     """Podpina ``vision`` i ``audio``. Zwraca, czy moduł jest prawdziwy (nie atrapa).
 
-    Klucze: ``video``, ``audio``. Tablice są osobno w logu (``plates=active|stub``),
-    bo należą do zakresu ``face``, a nie do osobnego modułu.
+    Klucze: ``video``, ``audio``. Tablice i tekst są osobno w logu (``plates=``,
+    ``text=`` ``active|stub``), bo należą do zakresów ``face`` i ``txt``, a nie do osobnych modułów.
     """
     global _done
     if not _done:
@@ -31,11 +31,13 @@ def register_all() -> dict[str, bool]:
     video_real = not registry.is_video_stub()
     audio_real = not registry.is_audio_stub()
     plates = "active" if registry.plates_active() else "stub"
+    text = "active" if registry.text_active() else "stub"
     logger.info(
-        "modules video=%s audio=%s plates=%s",
+        "modules video=%s audio=%s plates=%s text=%s",
         "real" if video_real else "stub",
         "real" if audio_real else "stub",
         plates,
+        text,
     )
     return {"video": video_real, "audio": audio_real}
 

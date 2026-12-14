@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Pobiera modele potrzebne w profilu (jedyny krok wymagający sieci) do katalogu `models/`.
 
-    python scripts/download_models.py --profile dev     # YuNet + Whisper base
-    python scripts/download_models.py --profile gpu     # YuNet + Whisper small
+    python scripts/download_models.py --profile dev  # YuNet + tekst + tablice t-640 + Whisper base
+    python scripts/download_models.py --profile gpu  # YuNet + tekst + tablice s-608 + Whisper small
 
-- YuNet: plik ONNX z `opencv/opencv_zoo` pod przypiętym commitem.
+- YuNet i detektor tekstu (PP-OCRv3 DB): pliki ONNX z `opencv/opencv_zoo` pod przypiętym commitem.
 - Whisper: konwersja CTranslate2 z Hugging Face (`Systran/faster-whisper-*`) w przypiętej rewizji,
   w układzie cache huggingface_hub, który czyta `faster_whisper` (`ANON_AUDIO_MODEL_DIR=models`).
 - Skróty SHA-256 są odczytywane z `docs/decyzje.md` (sekcja "Modele pobierane przez
   scripts/download_models.py"): ta tabela jest jedynym źródłem prawdy, w kodzie ich nie ma.
 - Idempotentnie: plik o zgodnym skrócie nie jest pobierany ani nadpisywany. Plik o niezgodnym
   skrócie jest odrzucany (pobranie trafia do pliku tymczasowego, który jest usuwany).
-- Wagi YOLOX (tablice) NIE są pobierane: jeszcze ich nie ma.
+- Tablice (A3.4): wagi YOLOv9 ONNX z wydania `assets` pakietu open-image-models (dev: t-640,
+  gpu: s-608). Wagi YOLOX (rezerwa) NIE są pobierane.
 - Na końcu wypisuje licencje; wagi Whispera i YuNet mają ograniczenia opisane w `docs/decyzje.md`.
 """
 
@@ -41,6 +42,23 @@ YUNET_LICENSE_URL = (
     f"https://github.com/opencv/opencv_zoo/blob/{YUNET_COMMIT}/models/face_detection_yunet/LICENSE"
 )
 
+TEXTDET_FILE = "text_detection_en_ppocrv3_2023may.onnx"  # PP-OCRv3 DB; plik cn jest identyczny
+# Pliki .onnx w opencv_zoo leżą w Git LFS: raw.githubusercontent.com daje tylko wskaźnik.
+TEXTDET_URL = (
+    f"https://media.githubusercontent.com/media/opencv/opencv_zoo/{YUNET_COMMIT}"
+    f"/models/text_detection_ppocr/{TEXTDET_FILE}"
+)
+TEXTDET_LICENSE_URL = (
+    f"https://github.com/opencv/opencv_zoo/blob/{YUNET_COMMIT}/models/text_detection_ppocr/LICENSE"
+)
+
+PLATES_URL_BASE = "https://github.com/ankandrew/open-image-models/releases/download/assets"
+# profil -> plik wag tablic (nazwy takie same jak w config/profiles.yaml)
+PROFILE_PLATES = {
+    "dev": "yolo-v9-t-640-license-plates-end2end.onnx",
+    "gpu": "yolo-v9-s-608-license-plates-end2end.onnx",
+}
+
 # profil -> rozmiar Whispera
 PROFILE_WHISPER = {"dev": "base", "gpu": "small"}
 WHISPER_REPOS: dict[str, tuple[str, str]] = {
@@ -56,6 +74,15 @@ LICENSES = {
     "yunet": (
         "YuNet (OpenCV Zoo): MIT. UWAGA: wagi trenowano na WIDER FACE (CC-BY-NC-ND-4.0); "
         "status prawny wag jest niejasny (otwarty [PROBLEM], docs/decyzje.md)."
+    ),
+    "textdet": (
+        "Detektor tekstu PP-OCRv3 (opencv_zoo): Apache-2.0; dane treningowe PP-OCR "
+        "niepotwierdzone (docs/decyzje.md)."
+    ),
+    "plates": (
+        "Wagi tablic (open-image-models): pakiet MIT; wagi pochodne YOLOv9 (GPL-3.0, "
+        "dozwolone w projekcie akademickim); licencji wag i danych treningowych autorzy "
+        "nie podają: niepotwierdzone (docs/decyzje.md)."
     ),
     "whisper": (
         "Whisper (OpenAI) i konwersje Systran/faster-whisper-*: MIT wg karty modelu na "
@@ -136,6 +163,20 @@ def download_yunet(models_dir: Path, hashes: dict[str, str]) -> Result:
     return Result("YuNet", "pobrano" if got else "ok (już było)", dest)
 
 
+def download_textdet(models_dir: Path, hashes: dict[str, str]) -> Result:
+    expected = _expected(hashes, f"textdet/{TEXTDET_FILE}")
+    dest = models_dir / TEXTDET_FILE
+    got = fetch_verified(TEXTDET_URL, dest, expected)
+    return Result("Detektor tekstu", "pobrano" if got else "ok (już było)", dest)
+
+
+def download_plates(models_dir: Path, profile: str, hashes: dict[str, str]) -> Result:
+    name = PROFILE_PLATES[profile]
+    dest = models_dir / name
+    got = fetch_verified(f"{PLATES_URL_BASE}/{name}", dest, _expected(hashes, f"plates/{name}"))
+    return Result("Tablice", "pobrano" if got else "ok (już było)", dest)
+
+
 def _snapshot_dir(models_dir: Path, repo: str, revision: str) -> Path:
     return models_dir / f"models--{repo.replace('/', '--')}" / "snapshots" / revision
 
@@ -191,6 +232,8 @@ def run(profile: str, models_dir: Path, decyzje: Path = DECYZJE) -> list[Result]
     results: list[Result] = []
     for label, step in (
         ("YuNet", lambda: download_yunet(models_dir, hashes)),
+        ("Detektor tekstu", lambda: download_textdet(models_dir, hashes)),
+        ("Tablice", lambda: download_plates(models_dir, profile, hashes)),
         (
             f"Whisper {PROFILE_WHISPER[profile]}",
             lambda: download_whisper(models_dir, PROFILE_WHISPER[profile], hashes),
@@ -221,8 +264,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print("\nLicencje:")
     print(f"- {LICENSES['yunet']}\n  tekst: {YUNET_LICENSE_URL}")
+    print(f"- {LICENSES['textdet']}\n  tekst: {TEXTDET_LICENSE_URL}")
     print(f"- {LICENSES['whisper']}")
-    print("- Wagi YOLOX (tablice): nie pobrano, jeszcze ich nie ma.")
+    print(f"- {LICENSES['plates']}")
     print(f"\nUstaw: $env:ANON_AUDIO_MODEL_DIR = '{a.dir}'")
     return 0
 

@@ -16,8 +16,17 @@ dev:
     face_tile_size: 960
     face_tile_overlap: 0.2
     face_tiling_min_side: 1920
-    plate_score_threshold: 0.4
-    plate_tiling: "off"
+    plate_model_path: models/yolo-v9-t-640-license-plates-end2end.onnx  # mniejszy, szybszy
+    plate_score_threshold: 0.15  # niski: przy maskowaniu liczy się recall
+    plate_tiling: auto
+    plate_tile_size: 960
+    text_det_side: 960
+    text_detect_every_n_frames: 10
+    text_tiling: auto
+    text_tile_size: 1280
+    text_tiling_min_side: 2400
+    scene_change_threshold: 0.12
+    scene_change_min_gap_ms: 200
     video_encoder: libx264
 
 gpu:
@@ -38,7 +47,14 @@ gpu:
     face_tile_size: 960
     face_tile_overlap: 0.2
     face_tiling_min_side: 1920
-    plate_score_threshold: 0.4
+    plate_model_path: models/yolo-v9-s-608-license-plates-end2end.onnx  # wyższy recall
+    plate_score_threshold: 0.15
     plate_tiling: auto
     plate_tile_size: 960
+    text_det_side: 1280
+    text_detect_every_n_frames: 5
+    text_tiling: auto
+    text_tile_size: 1280
+    scene_change_threshold: 0.12
+    scene_change_min_gap_ms: 100
     video_encoder: h264_nvenc

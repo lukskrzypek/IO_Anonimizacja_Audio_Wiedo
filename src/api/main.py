@@ -24,7 +24,7 @@ import core
 import security
 from core import bootstrap
 from core.config import JobConfig, ProfileConfig, load_profile
-from core.errors import ValidationError
+from core.errors import MediaError, ValidationError
 from core.pipeline import pipeline_warnings
 from core.validation import validate_media
 
@@ -298,14 +298,10 @@ def restore_original(
         raise api_error(404, "NOT_FOUND", "Nie znaleziono zadania.")
     JOBS.status(job_id)  # 404 dla nieistniejącego zadania
 
-    # CONTRACTS v0.4 pkt a: jedno źródło prawdy. Gdy istnieje core.restore_original, API woła
-    # wyłącznie ją (ona sama woła security.authorize_restore). Bez niej: authorize + 501.
-    restore = getattr(core, "restore_original", None)
+    # CONTRACTS v0.4 pkt a: jedno źródło prawdy. API woła wyłącznie core.restore_original
+    # (ona sama woła security.authorize_restore, potem odszyfrowuje i składa materiał).
     try:
-        if restore is None:
-            security.authorize_restore(session, job_id, payload.totp_code)
-        else:
-            restore(session, job_id, payload.totp_code)
+        core.restore_original(session, job_id, payload.totp_code)
     except security.AuthorizationError as exc:  # rola lub sesja; wpis audytu robi security
         if exc.code == "session_invalid":
             raise api_error(
@@ -317,14 +313,10 @@ def restore_original(
     except security.AuthenticationError as exc:  # zły lub zużyty kod 2FA, blokada konta
         code = exc.code if exc.code in _RESTORE_DENIED_PL else "totp_invalid"
         raise api_error(403, code, _RESTORE_DENIED_PL[code]) from None
-
-    if restore is None:
-        security.audit("restore_unavailable", session.login, job_id, {"reason": "no_core_restore"})
-        raise api_error(
-            501,
-            "restore_unavailable",
-            "Odzyskiwanie oryginału nie jest jeszcze dostępne. Autoryzacja została zapisana.",
-        )
+    except ValidationError as exc:  # brak zapisanych oryginałów (restore_no_mapping)
+        raise api_error(409, exc.code, exc.message_pl) from None
+    except MediaError as exc:  # zmanipulowany blob, brak pliku, błąd ffmpeg: komunikat po polsku
+        raise api_error(500, exc.code, exc.message_pl) from None
     # wyjątek innego typu => 500 z handlera; `restored: true` tylko po udanym wywołaniu
     return {
         "job_id": job_id,

@@ -3,14 +3,24 @@
 Uruchomienie z katalogu repozytorium:
 
     python scripts/eval_detections.py oznaczenia.json wykrycia.json --output raport.md
+
+Zbiór publiczny zaimportowany przez `scripts/import_public_dataset.py` (osobno dev i test;
+wykrycia to `<katalog>/<id>.json` albo `<katalog>/<split>/<id>.json`):
+
+    python scripts/eval_detections.py --index data/samples/public/converted/pp4av/index.json ^
+        --pred-dir wykrycia/pp4av --machine laptop-cpu --profile dev
+
+Wynik trafia do `docs/pomiary/` (JSON + tabela Markdown); wiersz do README pomiarów dopisz ręcznie.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +39,9 @@ _WRITE = "Nie udało się zapisać tabeli."
 
 _TYPE_ORDER = ("face", "plate", "text", "speech_pii", "voice")
 _DEFAULT_IOU = 0.5
+_ROOT = Path(__file__).resolve().parents[1]
+_POMIARY = _ROOT / "docs" / "pomiary"
+_SPLIT_ORDER = ("dev", "test")
 
 
 @dataclass(frozen=True)
@@ -51,6 +64,11 @@ class ScoreRow:
     def recall(self) -> float:
         denominator = self.hits + self.false_negatives
         return 1.0 if denominator == 0 else self.hits / denominator
+
+    @property
+    def f1(self) -> float:
+        total = self.precision + self.recall
+        return 0.0 if total == 0 else 2 * self.precision * self.recall / total
 
 
 def bbox_iou(
@@ -223,8 +241,30 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Porównuje wykrycia z oznaczeniami (precision/recall, IoU ≥ 0,5)."
     )
-    parser.add_argument("truth", type=Path, help="JSON z ręcznymi oznaczeniami.")
-    parser.add_argument("predictions", type=Path, help="JSON z wykryciami.")
+    parser.add_argument("truth", type=Path, nargs="?", help="JSON z ręcznymi oznaczeniami.")
+    parser.add_argument("predictions", type=Path, nargs="?", help="JSON z wykryciami.")
+    parser.add_argument("--index", type=Path, help="index.json zbioru z import_public_dataset.py.")
+    parser.add_argument("--pred-dir", type=Path, help="Katalog wykryć <id>.json (tryb --index).")
+    parser.add_argument(
+        "--pred-jsonl", type=Path, help="JSONL z run_detectors.py (strojenie progu ufności)."
+    )
+    parser.add_argument("--thresholds", help="Progi ufności po przecinku (tryb --pred-jsonl).")
+    parser.add_argument(
+        "--group-threshold",
+        type=float,
+        help="Jeden próg dla tabel podgrup (zamiast wybranego na dev).",
+    )
+    parser.add_argument("--max-groups", type=int, default=12, help="Maks. podgrup w tabelach.")
+    parser.add_argument("--machine", choices=["laptop-cpu", "rtx3060ti"], help="Tryb --index.")
+    parser.add_argument("--profile", choices=["dev", "gpu"], default="dev", help="Tryb --index.")
+    parser.add_argument(
+        "--measure-dir", type=Path, default=_POMIARY, help="Gdzie zapisać pomiar (tryb --index)."
+    )
+    parser.add_argument(
+        "--force-measurement",
+        action="store_true",
+        help="Zapisz pomiar także dla podzbioru debugowego (--limit).",
+    )
     parser.add_argument(
         "--output",
         "-o",
@@ -238,6 +278,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Próg IoU (domyślnie 0,5).",
     )
     args = parser.parse_args(argv)
+    if args.index is not None:
+        return _main_dataset(args, parser)
+    if args.truth is None or args.predictions is None:
+        parser.error("podaj oznaczenia i wykrycia albo --index z --pred-dir")
     try:
         _check_threshold(args.iou)
         truth, media = load_detections(args.truth)
@@ -252,6 +296,642 @@ def main(argv: list[str] | None = None) -> int:
         else:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(table, encoding="utf-8")
+    except ValidationError as exc:
+        print(exc.message_pl, file=sys.stderr)
+        return 1
+    except OSError:
+        print(_WRITE, file=sys.stderr)
+        return 1
+    return 0
+
+
+# --- zbiór publiczny: osobno dev i test --------------------------------------------
+
+
+@dataclass
+class SplitReport:
+    """Wyniki jednego splitu: liczność i wiersze tabeli (tylko typy oznaczane w zbiorze)."""
+
+    split: str
+    images: int
+    truth_objects: dict[str, int]
+    rows: list[ScoreRow]
+    images_without_predictions: int
+
+
+def _load_index(path: Path) -> dict[str, Any]:
+    try:
+        index = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValidationError("annotations_invalid", "Nie udało się odczytać index.json.") from exc
+    if not isinstance(index, dict) or not isinstance(index.get("images"), list):
+        raise ValidationError("annotations_invalid", "index.json ma nieoczekiwany układ.")
+    return index
+
+
+def _sum_rows(kinds: list[str], per_image: list[list[ScoreRow]]) -> list[ScoreRow]:
+    rows: list[ScoreRow] = []
+    for kind in [*kinds, "razem"]:
+        found = [row for image_rows in per_image for row in image_rows if row.type == kind]
+        rows.append(
+            ScoreRow(
+                type=kind,
+                truths=sum(r.truths for r in found),
+                predictions=sum(r.predictions for r in found),
+                hits=sum(r.hits for r in found),
+                false_positives=sum(r.false_positives for r in found),
+                false_negatives=sum(r.false_negatives for r in found),
+            )
+        )
+    return rows
+
+
+def _find_prediction(pred_dir: Path, split: str, image_id: str) -> Path | None:
+    for candidate in (pred_dir / split / f"{image_id}.json", pred_dir / f"{image_id}.json"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def evaluate_dataset(
+    index_path: Path, pred_dir: Path, *, iou_threshold: float = _DEFAULT_IOU
+) -> list[SplitReport]:
+    """Ocena zbioru zaimportowanego przez ``import_public_dataset.py``, osobno dla splitów.
+
+    Dopasowanie jest robione w obrębie jednego obrazu, a liczniki są sumowane (micro). Oceniane
+    są tylko typy, które zbiór oznacza (np. WIDER: ``face``): wykrycia innych typów są pomijane,
+    bo nie ma do czego ich porównać. Brak pliku wykryć dla obrazu liczy się jako brak wykryć
+    i jest raportowany osobno.
+    """
+    _check_threshold(iou_threshold)
+    index = _load_index(index_path)
+    kinds = [k for k in _TYPE_ORDER if k in index.get("types", [])]
+    by_split: dict[str, list[dict[str, Any]]] = {}
+    for item in index["images"]:
+        by_split.setdefault(item["split"], []).append(item)
+    ordered = [s for s in _SPLIT_ORDER if s in by_split] + sorted(
+        s for s in by_split if s not in _SPLIT_ORDER
+    )
+    reports: list[SplitReport] = []
+    for split in ordered:
+        per_image: list[list[ScoreRow]] = []
+        truth_objects = dict.fromkeys(kinds, 0)
+        missing = 0
+        for item in by_split[split]:
+            truth_path = index_path.parent / "annotations" / split / f"{item['id']}.json"
+            truth, _media = load_detections(truth_path)
+            pred_path = _find_prediction(pred_dir, split, item["id"])
+            predictions: list[Detection] = []
+            if pred_path is None:
+                missing += 1
+            else:
+                predictions, _pred_media = load_detections(pred_path)
+            truth = [d for d in truth if d.type in kinds]
+            predictions = [d for d in predictions if d.type in kinds]
+            for det in truth:
+                truth_objects[det.type] += 1
+            rows = {r.type: r for r in evaluate(truth, predictions, iou_threshold=iou_threshold)}
+            per_image.append([rows.get(k, ScoreRow(k, 0, 0, 0, 0, 0)) for k in [*kinds, "razem"]])
+        reports.append(
+            SplitReport(
+                split=split,
+                images=len(by_split[split]),
+                truth_objects=truth_objects,
+                rows=_sum_rows(kinds, per_image),
+                images_without_predictions=missing,
+            )
+        )
+    return reports
+
+
+def format_dataset_report(
+    index: dict[str, Any], reports: list[SplitReport], *, iou_threshold: float
+) -> str:
+    lines = [
+        f"# Ewaluacja zbioru: {index.get('dataset', '?')}",
+        "",
+        f"Próg IoU: {iou_threshold:.4f}. Typy oceniane: {', '.join(index.get('types', []))}.",
+    ]
+    if index.get("limit") is not None:
+        lines.append(f"PODZBIÓR DEBUGOWY (--limit {index['limit']}): nie jest pomiarem.")
+    lines.append("")
+    for report in reports:
+        objs = ", ".join(f"{k}={v}" for k, v in report.truth_objects.items())
+        lines.extend(
+            [
+                f"## {report.split}",
+                "",
+                f"Obrazy: {report.images}. Oznaczone obiekty: {objs}. "
+                f"Obrazy bez pliku wykryć: {report.images_without_predictions}.",
+                "",
+                "| typ | oznaczenia | wykrycia | trafienia | fałszywe | pominięte "
+                "| precision | recall |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for row in report.rows:
+            lines.append(
+                f"| {row.type} | {row.truths} | {row.predictions} | {row.hits} | "
+                f"{row.false_positives} | {row.false_negatives} | "
+                f"{row.precision:.4f} | {row.recall:.4f} |"
+            )
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _commit() -> str:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, cwd=_ROOT, check=False
+        )
+        return out.stdout.decode().strip() or "nieznany"
+    except OSError:
+        return "nieznany"
+
+
+def measurement_record(
+    index: dict[str, Any],
+    reports: list[SplitReport],
+    *,
+    iou_threshold: float,
+    machine: str,
+    profile: str,
+) -> dict[str, Any]:
+    """Rekord do ``docs/pomiary/`` (pola jak w pozostałych pomiarach)."""
+    wynik = {
+        report.split: {
+            "obrazy": report.images,
+            "obrazy_bez_pliku_wykryc": report.images_without_predictions,
+            "obiekty_oznaczone": report.truth_objects,
+            "wiersze": [
+                {
+                    "typ": r.type,
+                    "oznaczenia": r.truths,
+                    "wykrycia": r.predictions,
+                    "trafienia": r.hits,
+                    "falszywe": r.false_positives,
+                    "pominiete": r.false_negatives,
+                    "precision": round(r.precision, 4),
+                    "recall": round(r.recall, 4),
+                }
+                for r in report.rows
+            ],
+        }
+        for report in reports
+    }
+    return {
+        "data": date.today().isoformat(),
+        "maszyna": machine,
+        "profil": profile,
+        "commit": _commit(),
+        "probka": (
+            f"zbior publiczny {index.get('dataset')}, podzial dev/test (ziarno "
+            f"{index.get('seed')}), obrazy jako 1-klatkowe klipy"
+        ),
+        "metryka": f"precision i recall, IoU >= {iou_threshold}, osobno dev i test",
+        "wynik": wynik,
+        "liczebnosc_proby": {r.split: r.images for r in reports},
+        "uwagi": "oceniane tylko typy oznaczane w zbiorze; wykrycia innych typow pominiete",
+    }
+
+
+# --- wyniki JSONL z run_detectors.py: strojenie progu ufności -----------------------
+
+DEFAULT_THRESHOLDS = (0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
+
+
+@dataclass
+class JsonlResults:
+    """Wykrycia z pliku JSONL (jeden wiersz na obraz) z niskim progiem ufności."""
+
+    meta: dict[str, Any] | None
+    predictions: dict[str, list[Detection]]
+    errors: set[str]
+    ms_by: dict[str, dict[str, float]]
+    bad_lines: int
+
+
+def load_jsonl_results(path: Path) -> JsonlResults:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise ValidationError("annotations_invalid", _READ) from exc
+    result = JsonlResults(None, {}, set(), {}, 0)
+    for line in lines:
+        try:
+            row = json.loads(line)
+            if "_meta" in row:
+                result.meta = row["_meta"]
+                continue
+            dets = [
+                Detection(
+                    id=f"p{n:04d}",
+                    type=item["type"],
+                    start_ms=0,
+                    end_ms=40,
+                    bbox=tuple(float(v) for v in item["bbox"]),  # type: ignore[arg-type]
+                    track_id=None,
+                    confidence=float(item["confidence"]),
+                    label=None,
+                    status="auto",
+                )
+                for n, item in enumerate(row["detections"])
+            ]
+            result.predictions[row["id"]] = dets
+            if row.get("error"):
+                result.errors.add(row["id"])
+            result.ms_by[row["id"]] = dict(row.get("ms_by", {}))
+        except (ValueError, KeyError, TypeError, ValidationError):
+            result.bad_lines += 1
+    return result
+
+
+@dataclass
+class GroupResult:
+    group: str
+    images: int
+    truth_objects: dict[str, int]
+    rows: list[ScoreRow]  # po jednym wierszu na typ, przy wybranym progu
+
+
+@dataclass
+class SweepSplit:
+    split: str
+    images: int  # ocenione (mają wiersz w JSONL)
+    images_in_index: int
+    errors: int
+    truth_objects: dict[str, int]
+    table: dict[float, list[ScoreRow]]  # próg -> wiersze: typy + razem
+    timing_ms: dict[str, dict[str, float]]  # typ -> {mean, median}
+    groups: list[GroupResult]
+
+
+def _empty(kind: str) -> ScoreRow:
+    return ScoreRow(kind, 0, 0, 0, 0, 0)
+
+
+def _add_rows(kind: str, rows: list[ScoreRow]) -> ScoreRow:
+    return ScoreRow(
+        type=kind,
+        truths=sum(r.truths for r in rows),
+        predictions=sum(r.predictions for r in rows),
+        hits=sum(r.hits for r in rows),
+        false_positives=sum(r.false_positives for r in rows),
+        false_negatives=sum(r.false_negatives for r in rows),
+    )
+
+
+def choose_thresholds(dev: SweepSplit, kinds: list[str]) -> dict[str, float]:
+    """Próg o najwyższym F1 na `dev` dla każdego typu (remis: niższy próg = wyższy recall)."""
+    chosen: dict[str, float] = {}
+    for kind in kinds:
+        best: tuple[float, float] | None = None
+        for thr in sorted(dev.table):
+            row = next(r for r in dev.table[thr] if r.type == kind)
+            if row.truths == 0:
+                continue
+            if best is None or row.f1 > best[0] + 1e-12:
+                best = (row.f1, thr)
+        if best is not None:
+            chosen[kind] = best[1]
+    return chosen
+
+
+def evaluate_sweep(
+    index_path: Path,
+    results: JsonlResults,
+    thresholds: tuple[float, ...] = DEFAULT_THRESHOLDS,
+    *,
+    iou_threshold: float = _DEFAULT_IOU,
+    group_threshold: float | None = None,
+    max_groups: int = 12,
+) -> tuple[list[SweepSplit], dict[str, float]]:
+    """Tabela próg -> recall/precision osobno dla dev i test, per typ i per podgrupa.
+
+    Oceniane są obrazy, które mają wiersz w JSONL (reszta indeksu jest tylko policzona).
+    Próg do tabel podgrup wybiera się na `dev` (maks. F1 per typ), a potem stosuje na każdym
+    splicie bez ponownego strojenia; `group_threshold` narzuca jeden próg dla wszystkich typów.
+    """
+    _check_threshold(iou_threshold)
+    index = _load_index(index_path)
+    kinds = [k for k in _TYPE_ORDER if k in index.get("types", [])]
+    thrs = tuple(sorted({*thresholds, *([group_threshold] if group_threshold else [])}))
+    by_split: dict[str, list[dict[str, Any]]] = {}
+    for item in index["images"]:
+        by_split.setdefault(item["split"], []).append(item)
+    ordered = [s for s in _SPLIT_ORDER if s in by_split] + sorted(
+        s for s in by_split if s not in _SPLIT_ORDER
+    )
+    cells: dict[str, list[tuple[dict[str, Any], dict[str, dict[float, ScoreRow]]]]] = {}
+    for split in ordered:
+        cells[split] = []
+        for item in by_split[split]:
+            if item["id"] not in results.predictions:
+                continue
+            truth, _media = load_detections(
+                index_path.parent / "annotations" / split / f"{item['id']}.json"
+            )
+            predictions = results.predictions[item["id"]]
+            per_kind: dict[str, dict[float, ScoreRow]] = {}
+            for kind in kinds:
+                truth_k = [d for d in truth if d.type == kind]
+                per_kind[kind] = {}
+                for thr in thrs:
+                    preds_k = [d for d in predictions if d.type == kind and d.confidence >= thr]
+                    rows = evaluate(truth_k, preds_k, iou_threshold=iou_threshold)
+                    per_kind[kind][thr] = next((r for r in rows if r.type == kind), _empty(kind))
+            cells[split].append((item, per_kind))
+
+    def build(split: str, chosen: dict[str, float] | None) -> SweepSplit:
+        entries = cells[split]
+        table: dict[float, list[ScoreRow]] = {}
+        for thr in thrs:
+            kind_rows = [_add_rows(k, [c[k][thr] for _i, c in entries]) for k in kinds]
+            table[thr] = [*kind_rows, _add_rows("razem", kind_rows)]
+        timing: dict[str, dict[str, float]] = {}
+        for kind in kinds:
+            values = sorted(
+                results.ms_by.get(item["id"], {}).get(kind, 0.0)
+                for item, _c in entries
+                if item["id"] not in results.errors
+            )
+            if values:
+                mid = values[len(values) // 2]
+                timing[kind] = {"mean": sum(values) / len(values), "median": mid}
+        groups: list[GroupResult] = []
+        names = sorted({item["group"] for item, _c in entries})
+        if chosen and len(names) <= max_groups:
+            for name in names:
+                members = [(i, c) for i, c in entries if i["group"] == name]
+                rows = [
+                    _add_rows(k, [c[k][chosen[k]] for _i, c in members])
+                    for k in kinds
+                    if k in chosen
+                ]
+                truth_obj = {r.type: r.truths for r in rows}
+                groups.append(GroupResult(name, len(members), truth_obj, rows))
+        truth_total = {k: next(r for r in table[thrs[0]] if r.type == k).truths for k in kinds}
+        return SweepSplit(
+            split=split,
+            images=len(entries),
+            images_in_index=len(by_split[split]),
+            errors=sum(1 for i, _c in entries if i["id"] in results.errors),
+            truth_objects=truth_total,
+            table=table,
+            timing_ms=timing,
+            groups=groups,
+        )
+
+    chosen_map: dict[str, float] = {}
+    if group_threshold is not None:
+        chosen_map = dict.fromkeys(kinds, group_threshold)
+    elif "dev" in cells and cells["dev"]:
+        chosen_map = choose_thresholds(build("dev", None), kinds)
+    splits = [build(s, chosen_map or None) for s in ordered if cells[s]]
+    return splits, chosen_map
+
+
+def format_sweep_report(
+    index: dict[str, Any],
+    splits: list[SweepSplit],
+    chosen: dict[str, float],
+    *,
+    iou_threshold: float,
+    meta: dict[str, Any] | None,
+    group_threshold: float | None,
+) -> str:
+    lines = [
+        f"# Ewaluacja zbioru {index.get('dataset', '?')}: strojenie progu ufności",
+        "",
+        f"Próg IoU: {iou_threshold:.4f}. Typy oceniane: {', '.join(index.get('types', []))}.",
+    ]
+    if meta:
+        lines.append(
+            f"Przebieg: profil {meta.get('profile')}, "
+            f"detektory {','.join(meta.get('detectors', []))}, "
+            f"próg wejściowy {meta.get('min_conf')}."
+        )
+    if chosen:
+        how = (
+            f"narzucony {group_threshold}"
+            if group_threshold is not None
+            else "wybrany na `dev` (maks. F1 per typ), bez strojenia na `test`"
+        )
+        lines.append("Próg do tabel podgrup: " + ", ".join(f"{k}={v}" for k, v in chosen.items()))
+        lines.append(f"({how}).")
+    lines.append("")
+    for report in splits:
+        objs = ", ".join(f"{k}={v}" for k, v in report.truth_objects.items())
+        lines.extend(
+            [
+                f"## {report.split}",
+                "",
+                f"Obrazy ocenione: {report.images} z {report.images_in_index} w indeksie "
+                f"(błędy odczytu: {report.errors}). Oznaczone obiekty: {objs}.",
+            ]
+        )
+        for kind, stat in report.timing_ms.items():
+            lines.append(
+                f"Czas detekcji `{kind}`: średnio {stat['mean']:.0f} ms, mediana "
+                f"{stat['median']:.0f} ms na obraz."
+            )
+        lines.extend(
+            [
+                "",
+                "| próg | typ | oznaczenia | wykrycia | trafienia | fałszywe | pominięte "
+                "| precision | recall | F1 |",
+                "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for thr in sorted(report.table):
+            for row in report.table[thr]:
+                lines.append(
+                    f"| {thr:g} | {row.type} | {row.truths} | {row.predictions} | {row.hits} | "
+                    f"{row.false_positives} | {row.false_negatives} | "
+                    f"{row.precision:.4f} | {row.recall:.4f} | {row.f1:.4f} |"
+                )
+        if report.groups:
+            lines.extend(
+                [
+                    "",
+                    f"### {report.split}: podgrupy przy wybranym progu",
+                    "",
+                    "| podgrupa | obrazy | typ | próg | oznaczenia | wykrycia | trafienia "
+                    "| fałszywe | pominięte | precision | recall |",
+                    "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+                ]
+            )
+            for group in report.groups:
+                for row in group.rows:
+                    lines.append(
+                        f"| {group.group} | {group.images} | {row.type} | {chosen[row.type]:g} | "
+                        f"{row.truths} | {row.predictions} | {row.hits} | {row.false_positives} | "
+                        f"{row.false_negatives} | {row.precision:.4f} | {row.recall:.4f} |"
+                    )
+        lines.append("")
+    return "\n".join(lines)
+
+
+def sweep_record(
+    index: dict[str, Any],
+    splits: list[SweepSplit],
+    chosen: dict[str, float],
+    results: JsonlResults,
+    *,
+    iou_threshold: float,
+    machine: str,
+    profile: str,
+) -> dict[str, Any]:
+    def row_dict(r: ScoreRow) -> dict[str, Any]:
+        return {
+            "typ": r.type,
+            "oznaczenia": r.truths,
+            "wykrycia": r.predictions,
+            "trafienia": r.hits,
+            "falszywe": r.false_positives,
+            "pominiete": r.false_negatives,
+            "precision": round(r.precision, 4),
+            "recall": round(r.recall, 4),
+            "f1": round(r.f1, 4),
+        }
+
+    wynik = {
+        s.split: {
+            "obrazy_ocenione": s.images,
+            "obrazy_w_indeksie": s.images_in_index,
+            "bledy_odczytu": s.errors,
+            "obiekty_oznaczone": s.truth_objects,
+            "czas_ms_na_obraz": {
+                k: {m: round(v, 1) for m, v in stat.items()} for k, stat in s.timing_ms.items()
+            },
+            "progi": {f"{thr:g}": [row_dict(r) for r in rows] for thr, rows in s.table.items()},
+            "podgrupy_przy_wybranym_progu": {
+                g.group: {"obrazy": g.images, "wiersze": [row_dict(r) for r in g.rows]}
+                for g in s.groups
+            },
+        }
+        for s in splits
+    }
+    return {
+        "data": date.today().isoformat(),
+        "maszyna": machine,
+        "profil": profile,
+        "commit": _commit(),
+        "probka": (
+            f"zbior publiczny {index.get('dataset')}, podzial dev/test "
+            f"(ziarno {index.get('seed')}), "
+            f"obrazy jako 1-klatkowe klipy; przebieg: {results.meta}"
+        ),
+        "metryka": (
+            f"precision i recall dla IoU >= {iou_threshold} w funkcji progu ufnosci, "
+            "osobno dev i test, per typ i per podgrupa"
+        ),
+        "wynik": wynik,
+        "progi_wybrane_na_dev": chosen,
+        "liczebnosc_proby": {s.split: s.images for s in splits},
+        "uwagi": (
+            "prog do tabel podgrup wybrany na dev (maks. F1), test bez strojenia; "
+            "oceniane tylko typy oznaczane w zbiorze"
+        ),
+    }
+
+
+def _main_sweep(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    if args.machine is None:
+        parser.error("tryb --pred-jsonl wymaga --machine")
+    try:
+        _check_threshold(args.iou)
+        index = _load_index(args.index)
+        results = load_jsonl_results(args.pred_jsonl)
+        thresholds = (
+            tuple(float(v) for v in args.thresholds.split(","))
+            if args.thresholds
+            else DEFAULT_THRESHOLDS
+        )
+        splits, chosen = evaluate_sweep(
+            args.index,
+            results,
+            thresholds,
+            iou_threshold=args.iou,
+            group_threshold=args.group_threshold,
+            max_groups=args.max_groups,
+        )
+        if not splits:
+            print("Brak obrazów z indeksu w pliku wyników.", file=sys.stderr)
+            return 1
+        table = format_sweep_report(
+            index,
+            splits,
+            chosen,
+            iou_threshold=args.iou,
+            meta=results.meta,
+            group_threshold=args.group_threshold,
+        )
+        print(table, end="")
+        if results.bad_lines:
+            print(f"Uwaga: pominięto {results.bad_lines} uszkodzonych wierszy JSONL.")
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(table, encoding="utf-8")
+        complete = all(s.images == s.images_in_index for s in splits)
+        if (index.get("limit") is not None or not complete) and not args.force_measurement:
+            print(
+                "Niepełny przebieg lub podzbiór debugowy: pomiaru nie zapisano "
+                "(użyj --force-measurement)."
+            )
+            return 0
+        record = sweep_record(
+            index,
+            splits,
+            chosen,
+            results,
+            iou_threshold=args.iou,
+            machine=args.machine,
+            profile=args.profile,
+        )
+        args.measure_dir.mkdir(parents=True, exist_ok=True)
+        base = args.measure_dir / f"{record['data']}_{args.machine}_{index['dataset']}_progi"
+        base.with_suffix(".json").write_text(
+            json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        base.with_suffix(".md").write_text(table, encoding="utf-8")
+        print(f"Zapisano pomiar: {base.name}.json i .md w {args.measure_dir.name}/")
+    except ValidationError as exc:
+        print(exc.message_pl, file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as exc:
+        print(f"{_WRITE} ({type(exc).__name__})", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _main_dataset(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    if args.pred_jsonl is not None:
+        return _main_sweep(args, parser)
+    if args.pred_dir is None or args.machine is None:
+        parser.error("tryb --index wymaga --pred-dir (albo --pred-jsonl) i --machine")
+    try:
+        _check_threshold(args.iou)
+        index = _load_index(args.index)
+        reports = evaluate_dataset(args.index, args.pred_dir, iou_threshold=args.iou)
+        table = format_dataset_report(index, reports, iou_threshold=args.iou)
+        print(table, end="")
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(table, encoding="utf-8")
+        if index.get("limit") is not None and not args.force_measurement:
+            print("Podzbiór debugowy: pomiaru nie zapisano (użyj --force-measurement).")
+            return 0
+        record = measurement_record(
+            index, reports, iou_threshold=args.iou, machine=args.machine, profile=args.profile
+        )
+        args.measure_dir.mkdir(parents=True, exist_ok=True)
+        base = args.measure_dir / f"{record['data']}_{args.machine}_{index['dataset']}_ewaluacja"
+        base.with_suffix(".json").write_text(
+            json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        base.with_suffix(".md").write_text(table, encoding="utf-8")
+        print(f"Zapisano pomiar: {base.name}.json i .md w {args.measure_dir.name}/")
     except ValidationError as exc:
         print(exc.message_pl, file=sys.stderr)
         return 1

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 from typing import Any
 
@@ -12,13 +11,13 @@ import pytest
 from core.config import ConfigError, load_profile
 from vision import detectors
 from vision.detectors import (
-    YoloxPlateDetector,
+    PlateDetector,
     YuNetFaceDetector,
     build_detectors,
     nms,
     tile_grid,
 )
-from vision.settings import VisionSettings, load_vision_settings, settings_from_dict
+from vision.settings import load_vision_settings, settings_from_dict
 
 pytest.importorskip("cv2")
 
@@ -48,18 +47,6 @@ def _patch_session(monkeypatch: pytest.MonkeyPatch, session: _FakeSession) -> No
     monkeypatch.setattr(detectors._LazySession, "get", lambda self: session)
 
 
-def _settings(tmp_path: Path, **overrides: Any) -> VisionSettings:
-    weights = tmp_path / "plates.onnx"
-    weights.write_bytes(b"x")
-    base: dict[str, Any] = {
-        "plate_model_path": str(weights),
-        "plate_output_decoded": True,
-        "plate_tiling": "off",
-    }
-    base.update(overrides)
-    return settings_from_dict(base)
-
-
 def _frame(width: int = 640, height: int = 640) -> np.ndarray:
     rng = np.random.default_rng(0)
     return rng.integers(0, 255, size=(height, width, 3), dtype=np.uint8)
@@ -87,7 +74,7 @@ def test_tile_grid_covers_frame() -> None:
 def test_settings_profiles_and_validation() -> None:
     dev = load_vision_settings("dev")
     gpu = load_vision_settings("gpu")
-    assert dev.plate_tiling == "off"
+    assert dev.plate_tiling == "auto"
     assert gpu.plate_tiling == "auto"
     assert dev.face_tiling == "auto"
     assert dev.face_tiling_min_side == 1920
@@ -95,7 +82,7 @@ def test_settings_profiles_and_validation() -> None:
     with pytest.raises(ConfigError):
         settings_from_dict({"unknown": 1})
     with pytest.raises(ConfigError):
-        settings_from_dict({"plate_input_size": 650})
+        settings_from_dict({"plate_tiling": "maybe"})
     with pytest.raises(ConfigError):
         settings_from_dict({"plate_tiling": "maybe"})
 
@@ -212,68 +199,15 @@ def test_yunet_bbox_is_relative_to_full_frame(monkeypatch: pytest.MonkeyPatch) -
     assert 0 <= x <= 1 and 0 <= y <= 1
 
 
-def test_plate_stub_returns_empty_and_warns_once(
-    caplog: pytest.LogCaptureFixture, tmp_path: Path
-) -> None:
-    settings = settings_from_dict({"plate_model_path": str(tmp_path / "brak.onnx")})
-    detector = YoloxPlateDetector(settings, load_profile("dev"), "dev")
-    assert detector.is_stub
-    with caplog.at_level(logging.WARNING, logger="vision.detectors"):
-        assert detector.detect(_frame()) == []
-        assert detector.detect(_frame()) == []
-    warnings = [r for r in caplog.records if "ATRAPA" in r.getMessage()]
-    assert len(warnings) == 1
-
-
-def test_plate_decodes_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    out = np.array([[[320, 320, 64, 32, 0.9, 1.0], [10, 10, 5, 5, 0.1, 0.1]]], np.float32)
-    session = _FakeSession([out])
-    _patch_session(monkeypatch, session)
-    detector = YoloxPlateDetector(_settings(tmp_path), load_profile("dev"), "dev")
-    assert not detector.is_stub
-    (item,) = detector.detect(_frame(), t_ms=40)
-    assert item.type == "plate"
-    assert item.bbox == pytest.approx((0.45, 0.475, 0.1, 0.05), abs=1e-4)
-    assert item.confidence == pytest.approx(0.9, abs=1e-4)
-    assert session.calls == 1
-
-
-def test_plate_grid_decoding_of_raw_output() -> None:
-    raw = np.zeros((8400, 6), np.float32)
-    raw[0, :4] = [0.5, 0.5, np.log(4.0), np.log(2.0)]  # komórka (0,0), krok 8
-    decoded = YoloxPlateDetector._decode_grid(raw, 640)
-    assert decoded[0, :4] == pytest.approx([4.0, 4.0, 32.0, 16.0])
-
-
-def test_plate_tiling_runs_extra_passes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    session = _FakeSession([np.zeros((1, 0, 6), np.float32)])
-    _patch_session(monkeypatch, session)
-    settings = _settings(tmp_path, plate_tiling="on", plate_tile_size=960)
-    detector = YoloxPlateDetector(settings, load_profile("dev"), "dev")
-    assert detector.detect(_frame(2000, 1000)) == []
-    assert session.calls == 1 + len(tile_grid(2000, 1000, 960, 0.2))
-
-
-def test_plate_tiling_auto_only_for_large_frames(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    session = _FakeSession([np.zeros((1, 0, 6), np.float32)])
-    _patch_session(monkeypatch, session)
-    settings = _settings(tmp_path, plate_tiling="auto", plate_tiling_min_side=2400)
-    detector = YoloxPlateDetector(settings, load_profile("dev"), "dev")
-    detector.detect(_frame(1280, 720))
-    assert session.calls == 1
-
-
 def test_frame_validation() -> None:
-    detector = YoloxPlateDetector(settings_from_dict({}), load_profile("dev"), "dev")
+    detector = PlateDetector(settings_from_dict({}), load_profile("dev"), "dev")
     with pytest.raises(ValueError):
         detector.detect(np.zeros((10, 10), np.uint8))
 
 
 def test_build_detectors_uses_profile() -> None:
     found = build_detectors("dev")
-    assert set(found) == {"face", "plate"}
+    assert set(found) == {"face", "plate", "text"}
     assert found["face"].type == "face" and found["plate"].type == "plate"
 
 

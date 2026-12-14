@@ -17,7 +17,12 @@ import cv2  # noqa: E402
 
 from core.config import JobConfig, ProfileConfig  # noqa: E402
 from core.pipeline import run_pipeline  # noqa: E402
-from core.registry import register_video, set_plates_active, stub_process_video  # noqa: E402
+from core.registry import (  # noqa: E402
+    register_video,
+    set_plates_active,
+    set_text_active,
+    stub_process_video,
+)
 from core.types import Detection  # noqa: E402
 from vision import video  # noqa: E402
 from vision.settings import settings_from_dict  # noqa: E402
@@ -58,9 +63,11 @@ class _FakeDetector:
 def _registry_default() -> Iterator[None]:
     register_video(stub_process_video)
     set_plates_active(lambda: False)
+    set_text_active(lambda: False)
     yield
     register_video(stub_process_video)
     set_plates_active(lambda: False)
+    set_text_active(lambda: False)
 
 
 @pytest.fixture(scope="module")
@@ -190,7 +197,7 @@ def test_process_video_in_pipeline(
 
 
 @pytest.mark.slow
-def test_process_video_without_face_scope_only_reencodes(
+def test_process_video_without_face_or_txt_scope_only_reencodes(
     clip: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def _boom(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
@@ -198,5 +205,5 @@ def test_process_video_without_face_scope_only_reencodes(
 
     monkeypatch.setattr(video, "build_detectors", _boom)
     output = tmp_path / "plain.mp4"
-    assert process_video(str(clip), str(output), JobConfig(scope=("txt",))) == []
+    assert process_video(str(clip), str(output), JobConfig(scope=("audio",))) == []
     assert output.is_file()

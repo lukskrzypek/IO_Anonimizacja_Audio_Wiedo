@@ -16,15 +16,25 @@ import os
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypeVar
 
 from core.config import DEFAULT_PROFILE, ENV_PROFILE, JobConfig, ProfileConfig, load_profile
 from core.errors import MediaError, ValidationError
-from core.media import mux, split_streams
-from core.registry import get_audio, get_video, is_audio_stub, is_video_stub, plates_active
+from core.media import mux, probe_audio, split_streams
+from core.registry import (
+    get_audio,
+    get_audio_originals,
+    get_video,
+    is_audio_stub,
+    is_video_stub,
+    plates_active,
+    text_active,
+)
+from core.restore import check_job_id, save_originals
 from core.types import Detection
 from core.validation import validate_media
 
@@ -34,6 +44,25 @@ _VIDEO_SCOPE = frozenset({"face", "txt"})
 
 
 _SAME_PATH = "Plik wynikowy nie może być tym samym plikiem co plik wejściowy."
+_VIDEO_FAILED = "Nie udało się przetworzyć obrazu. Zadanie przerwano, plik wynikowy nie powstał."
+_AUDIO_FAILED = "Nie udało się przetworzyć dźwięku. Zadanie przerwano, plik wynikowy nie powstał."
+_AUDIO_TYPES = frozenset({"speech_pii", "voice"})
+
+_T = TypeVar("_T")
+
+
+def _guarded(code: str, message_pl: str, call: Callable[[], _T]) -> _T:
+    """Wywołuje moduł; obcy wyjątek staje się ``MediaError`` po polsku (bez treści materiału).
+
+    ``ValidationError`` i ``MediaError`` z modułu przechodzą bez zmian.
+    """
+    try:
+        return call()
+    except (ValidationError, MediaError):
+        raise
+    except Exception as exc:
+        logging.getLogger(__name__).error("stage failed: %s", type(exc).__name__)
+        raise MediaError(code, message_pl) from exc
 
 
 @dataclass(frozen=True)
@@ -49,6 +78,8 @@ class PipelineResult:
     detections: tuple[Detection, ...]
     timings: dict[str, float]
     warnings: list[str]
+    # det_id -> WAV z oryginalnym fragmentem (A3.2: tylko zebrane w pamięci; zapis robi A3.3)
+    original_audio: dict[str, bytes] = field(default_factory=dict)
 
 
 @contextmanager
@@ -72,7 +103,8 @@ def pipeline_warnings(scope: tuple[str, ...]) -> list[str]:
     """Ostrzeżenia dla zakresu, niezależnie od tego, czy plik ma obraz albo dźwięk.
 
     ``face`` obejmuje tablice: brak wag albo atrapa wideo daje ``plates_inactive``.
-    ``txt`` do tygodnia 3 zawsze daje ``txt_inactive``.
+    ``txt`` daje ``txt_inactive``, gdy moduł wideo jest atrapą albo model tekstu
+    nie jest załadowany.
     """
     selected = set(scope)
     found: list[str] = []
@@ -83,7 +115,7 @@ def pipeline_warnings(scope: tuple[str, ...]) -> list[str]:
         found.append("plates_inactive")
     if "audio" in selected and is_audio_stub():
         found.append("audio_stub")
-    if "txt" in selected:
+    if "txt" in selected and (is_video_stub() or not text_active()):
         found.append("txt_inactive")
     return found
 
@@ -93,8 +125,13 @@ def run_pipeline(
     config: JobConfig,
     profile: ProfileConfig | None = None,
     output_path: str | Path | None = None,
+    job_id: str | None = None,
 ) -> PipelineResult:
     """Przepuszcza plik przez walidację, moduły z rejestru i złożenie wyniku.
+
+    Z ``job_id`` (``job_`` + 12 znaków hex) pipeline zapisuje też zaszyfrowane oryginalne
+    fragmenty i manifest (``save_originals``, etap ``save_originals`` w ``timings``), żeby
+    ``restore_original`` mogło je odzyskać. Bez ``job_id`` nic nie jest zapisywane.
 
     Wideo startuje tylko przy zakresie ``face`` (twarze i tablice) albo ``txt``,
     audio tylko przy ``audio``. Pominięty etap zostawia ścieżkę bez zmian.
@@ -104,50 +141,109 @@ def run_pipeline(
     active = profile if profile is not None else load_profile()
     profile_name = os.environ.get(ENV_PROFILE, DEFAULT_PROFILE)
     source = Path(input_path)
+    if job_id is not None:
+        check_job_id(job_id)
     destination = _destination(source, active, output_path)
     if _same_file(source, destination):
         raise ValidationError("output_same_as_input", _SAME_PATH)
     timings: dict[str, float] = {}
     active.data_dir.mkdir(parents=True, exist_ok=True)
+    output_dir_existed = destination.parent.exists()
+    partial = destination.with_name(f".{destination.stem}.partial{destination.suffix}")
 
-    with tempfile.TemporaryDirectory(prefix="job-", dir=active.data_dir) as raw_workdir:
-        workdir = Path(raw_workdir)
-        with timed("validate", timings, profile_name):
-            info = validate_media(source)
-        with timed("split", timings, profile_name):
-            video_path, audio_path = split_streams(info, workdir)
+    try:
+        with tempfile.TemporaryDirectory(prefix="job-", dir=active.data_dir) as raw_workdir:
+            workdir = Path(raw_workdir)
+            with timed("validate", timings, profile_name):
+                info = validate_media(source)
+            with timed("split", timings, profile_name):
+                video_path, audio_path = split_streams(info, workdir)
+            audio_params = probe_audio(source) if audio_path is not None else None
 
-        detections: list[Detection] = []
-        video_out = video_path
-        audio_out = audio_path
-        if video_path is not None and _VIDEO_SCOPE.intersection(config.scope):
-            video_out = workdir / f"video_processed{video_path.suffix}"
-            with timed("video", timings, profile_name):
-                detections.extend(get_video()(str(video_path), str(video_out), config))
-        if audio_path is not None and "audio" in config.scope:
-            audio_out = workdir / "audio_processed.wav"
-            with timed("audio", timings, profile_name):
-                detections.extend(get_audio()(str(audio_path), str(audio_out), config))
+            detections: list[Detection] = []
+            audio_detections: list[Detection] = []
+            original_audio: dict[str, bytes] = {}
+            video_out = video_path
+            audio_out = audio_path
+            if video_path is not None and _VIDEO_SCOPE.intersection(config.scope):
+                video_out = workdir / f"video_processed{video_path.suffix}"
+                processor = get_video()
+                with timed("video", timings, profile_name):
+                    detections.extend(
+                        _guarded(
+                            "video_failed",
+                            _VIDEO_FAILED,
+                            lambda: processor(str(video_path), str(video_out), config),
+                        )
+                    )
+            if audio_path is not None and "audio" in config.scope:
+                audio_out = workdir / "audio_processed.wav"
+                audio_processor = get_audio()
+                with timed("audio", timings, profile_name):
+                    audio_detections = _guarded(
+                        "audio_failed",
+                        _AUDIO_FAILED,
+                        lambda: audio_processor(str(audio_path), str(audio_out), config),
+                    )
+                detections.extend(audio_detections)
+                original_audio = _collect_original_audio(audio_path, audio_detections)
 
-        with timed("mux", timings, profile_name):
-            try:
+            with timed("mux", timings, profile_name):
                 mux(
                     video_out,
                     audio_out,
-                    destination,
+                    partial,
                     container=info.container,
+                    audio_params=audio_params,
                 )
-            except MediaError:
-                destination.unlink(missing_ok=True)
-                raise
-
+            if job_id is not None:
+                with timed("save_originals", timings, profile_name):
+                    save_originals(
+                        job_id,
+                        source,
+                        detections,
+                        destination,
+                        audio_originals=original_audio,
+                        audio_params=audio_params,
+                    )
+            partial.replace(destination)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        _remove_empty_new_dir(destination.parent, output_dir_existed)
+        raise
     ordered = tuple(sorted(detections, key=lambda item: (item.start_ms, item.id)))
     return PipelineResult(
         output_path=destination,
         detections=ordered,
         timings=dict(timings),
         warnings=pipeline_warnings(config.scope),
+        original_audio=original_audio,
     )
+
+
+def _collect_original_audio(audio_path: Path, found: list[Detection]) -> dict[str, bytes]:
+    """Oryginalne fragmenty dla detekcji audio (tylko w pamięci; zapis to A3.3)."""
+    wanted = [item for item in found if item.type in _AUDIO_TYPES]
+    extractor = get_audio_originals()
+    if not wanted or extractor is None:
+        return {}
+    segments = _guarded("audio_failed", _AUDIO_FAILED, lambda: extractor(str(audio_path), wanted))
+    logging.getLogger(__name__).info(
+        "original audio segments collected: count=%d bytes=%d",
+        len(segments),
+        sum(len(blob) for blob in segments.values()),
+    )
+    return segments
+
+
+def _remove_empty_new_dir(directory: Path, existed: bool) -> None:
+    """Katalog wyjściowy utworzony przez to zadanie znika, gdy zadanie się nie powiodło."""
+    if existed:
+        return
+    try:
+        directory.rmdir()
+    except OSError:
+        pass
 
 
 def _destination(source: Path, profile: ProfileConfig, output_path: str | Path | None) -> Path:

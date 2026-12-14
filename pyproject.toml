@@ -26,6 +26,8 @@ audio = ["faster-whisper>=1.2.1,<2", "ctranslate2>=4.9.2,<5"]
 # `cpu` i `gpu` wykluczają się wzajemnie: instaluj jeden z nich.
 cpu = ["onnxruntime>=1.32.0,<2"]
 gpu = ["onnxruntime-gpu>=1.32.0,<2"]
+# tablice (A3.4): open-image-models nie wymusza onnxruntime (jego extra `onnx` pominięty); wybierz `cpu` albo `gpu`.
+plates = ["open-image-models==0.6.0"]
 dev = [
     "pytest>=9.2.0,<10",
     "ruff>=0.17.6",
@@ -62,5 +64,5 @@ markers = [
 ]
 
 [[tool.mypy.overrides]]
-module = ["onnxruntime", "cv2", "faster_whisper", "faster_whisper.*", "ctranslate2"]
+module = ["onnxruntime", "cv2", "faster_whisper", "faster_whisper.*", "ctranslate2", "open_image_models"]
 ignore_missing_imports = true

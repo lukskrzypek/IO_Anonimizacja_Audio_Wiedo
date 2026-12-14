@@ -41,6 +41,7 @@ Wygenerowane z `importlib.metadata` (zainstalowane w `.venv`, 2026-12-12). „br
 | mypy | 2.4.1 | MIT | Optional static typing for Python |
 | mypy_extensions | 1.2.0 | MIT | Type system extensions for programs checked with the mypy type checker. |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Fundamental package for array computing in Python |
+| open-image-models | 0.6.0 | MIT (metadane: License-Expression) | Detektor tablic rejestracyjnych YOLOv9 ONNX (extra `plates`, A3.4) |
 | onnxruntime | 1.32.0 | MIT License | ONNX Runtime is a runtime accelerator for Machine Learning models |
 | onnxruntime-gpu | 1.32.0 | MIT License | ONNX Runtime is a runtime accelerator for Machine Learning models |
 | opencv-python-headless | 5.1.0.95 | Apache 2.0 | Wrapper package for OpenCV python bindings. |
@@ -81,7 +82,11 @@ Uwaga: `av` 19.0.2 (tranzytywnie z `faster-whisper`) — koło zawiera GPL-owe `
 | WIDER FACE (zbiór treningowy YuNet) | — | CC-BY-NC-ND | shuoyang1213.me/WIDERFACE | pośrednio: dane treningowe YuNet |
 | Whisper (CTranslate2) `faster-whisper-base` | HF `ebe41f70…` | MIT (karta modelu) | huggingface.co/Systran/faster-whisper-base | ASR, profil `dev` |
 | Whisper (CTranslate2) `faster-whisper-small` | HF `536b0662…` | MIT (karta modelu) | huggingface.co/Systran/faster-whisper-small | ASR, profil `gpu` |
+| Wagi tablic YOLOv9 `yolo-v9-t-640` / `yolo-v9-s-608` (`*-license-plates-end2end.onnx`) | GitHub ankandrew/open-image-models, wydanie `assets` (SHA-256 w docs/decyzje.md) | niepotwierdzona; pochodne YOLOv9 (GPL-3.0); dane treningowe niepotwierdzone | github.com/ankandrew/open-image-models | detekcja tablic (A3.4); metryki autorów nie są naszym wynikiem |
 | Wagi tablic: YOLOX-s (planowane) | — | kod Apache-2.0; wagi COCO niepotwierdzone | github.com/Megvii-BaseDetection/YOLOX | detekcja tablic (jeszcze nie pobrane) |
 | COCO (zbiór wstępnego treningu YOLOX) | — | adnotacje CC-BY 4.0; obrazy wg licencji Flickr | cocodataset.org | pośrednio |
+| PP4AV (zbiór obrazów, część nie-fisheye) | HF `pp4av` | CC BY-NC-ND 4.0 (karta zbioru wg właściciela; **niepotwierdzone** w plikach); część obrazów wygląda na Cityscapes (**niepotwierdzony** status) | huggingface.co (PP4AV) | pomiar detekcji twarzy i tablic, tylko lokalnie |
+| WIDER FACE (część val) | — | CC BY-NC-ND 4.0 (karta zbioru wg właściciela; **niepotwierdzone** w plikach) | shuoyang1213.me/WIDERFACE | pomiar detekcji twarzy, tylko lokalnie |
+| TextOCR (część val) | 0.1 | CC BY 4.0 (karta zbioru wg właściciela; **niepotwierdzone** w plikach) | strona zbioru TextOCR | pomiar detekcji tekstu, tylko lokalnie |
 | FLEURS | — | CC-BY 4.0 | huggingface.co/datasets/google/fleurs | ewaluacja ASR (pl/en) |
 | FFmpeg (binarka systemowa) | zależnie od builda | LGPL lub GPL | ffmpeg.org | dekodowanie/kodowanie, wołany jako proces |
