@@ -316,6 +316,14 @@ def build_detectors(profile_name: str, device: str, plate_model: Path | None) ->
     }
 
 
+def _actual_provider(detector: Any) -> str:
+    """Pierwszy provider realnie użyty przez sesję ORT (ORT po cichu wraca na CPU)."""
+    try:
+        return str(detector._session.get().get_providers()[0])
+    except Exception:  # noqa: BLE001 - tylko informacja diagnostyczna
+        return "nieznany"
+
+
 def bench_detection(
     report: Report,
     nvml: Nvml,
@@ -336,20 +344,24 @@ def bench_detection(
         if kind == "plate" and getattr(detector, "is_stub", False):
             report.add(name, f"FPS {label}", None, "kl./s", "brak wag (atrapa); użyj --plate-model")
             continue
-        for frame in frames[:2]:
-            detector.detect(frame, 0)  # rozgrzewka i leniwe ładowanie modelu
-        with VramMonitor(nvml) as monitor:
+        with VramMonitor(nvml) as monitor:  # obejmuje ładowanie modelu, nie tylko inferencję
+            for frame in frames[:2]:
+                detector.detect(frame, 0)  # rozgrzewka i leniwe ładowanie modelu
             started = time.perf_counter()
             for frame in frames:
                 detector.detect(frame, 0)
             elapsed = time.perf_counter() - started
         fps = len(frames) / elapsed
-        extra = f"{device}, {len(frames)} klatek, {elapsed / len(frames) * 1000:.1f} ms/kl."
+        actual = _actual_provider(detector)
+        shown = device
+        if device == "cuda" and actual != "CUDAExecutionProvider":
+            shown = f"CPU (UWAGA: CUDA zażądana, sesja ORT na {actual}: brak bibliotek CUDA?)"
+        extra = f"{shown}, {len(frames)} klatek, {elapsed / len(frames) * 1000:.1f} ms/kl."
         report.add(name, f"FPS {label}", fps, "kl./s", extra)
         if monitor.delta_mb is not None:
             report.add(
-                name, f"VRAM {label} (szczyt ponad start)", monitor.delta_mb, "MB",
-                f"{monitor.peak_mb:.0f} MB łącznie na karcie",
+                name, f"VRAM {label} (ładowanie + inferencja, szczyt ponad start)",
+                monitor.delta_mb, "MB", f"{monitor.peak_mb:.0f} MB łącznie na karcie",
             )  # fmt: skip
 
 

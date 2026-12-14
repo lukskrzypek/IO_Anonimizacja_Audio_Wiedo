@@ -250,7 +250,7 @@ Zamiast tego klatki o dłuższym boku ≥ 1920 px (powyżej 1080p) dostają kafe
 Zapis z A2.3 („wejście H.265 jest przekodowane do H.264") przestaje obowiązywać.
 H.265 na wejściu idzie w `libx265` (profil z `h264_nvenc` w ustawieniach bierze `hevc_nvenc`), ze znacznikiem `hvc1` także przy składaniu w `core.media.mux`.
 `h264_nvenc` / `hevc_nvenc` są używane tylko wtedy, gdy `ffmpeg -encoders` je wymienia **i** kodowanie jednej klatki kończy się kodem 0. Inaczej zostaje `libx264`.
-Próba jednej klatki nie jest pomiarem na RTX: w logu `nvenc=unverified_on_gpu`. **Niesprawdzone na GPU.**
+Próba jednej klatki nie jest pomiarem na RTX. 2026-12-14, RTX 3060 Ti (FFmpeg 9.1 Gyan full build): `h264_nvenc` i `hevc_nvenc` są na liście koderów, a próba jednej klatki kończy się kodem 0 (`vision.video._probe_encode` zwraca `True` dla obu). **Sprawdzone na GPU**; pomiary w `STATUS.md` (Pomiary). Uwaga: stała etykieta `nvenc=unverified_on_gpu` w logu `choose_encoder` (`src/vision/video.py`) jest już nieaktualna; kod pipeline nie był tu zmieniany.
 
 ## 2026-12-12 · Modele pobierane przez `scripts/download_models.py` (przypięte wersje i SHA-256)
 
