@@ -16,6 +16,8 @@
   // Statusy, po których przestajemy odpytywać GET /jobs/{id}.
   const POLL_STOP_STATUSES = ["review", "published", "rejected", "error"];
   const KNOWN_WARNINGS = ["plates_inactive", "audio_stub", "video_stub", "txt_inactive"];
+  const VIDEO_DET_TYPES = ["face", "plate", "text"];
+  const AUDIO_DET_TYPES = ["speech_pii", "voice"];
 
   function extensionOf(name) {
     const idx = String(name).lastIndexOf(".");
@@ -113,9 +115,230 @@
     );
   }
 
+  // ---- Logika ekranu przeglądu (Zadanie 1) -----------------------------------------------
+
+  function isAudioDetType(type) {
+    return AUDIO_DET_TYPES.includes(type);
+  }
+
+  /**
+   * Oblicza prostokąt faktycznie wyświetlanego wideo wewnątrz kontenera (object-fit: contain).
+   * Zwraca { offsetX, offsetY, width, height } w pikselach.
+   */
+  function computeVideoContentRect(containerW, containerH, videoW, videoH) {
+    const cw = Number(containerW) || 0;
+    const ch = Number(containerH) || 0;
+    if (cw <= 0 || ch <= 0) {
+      return { offsetX: 0, offsetY: 0, width: 0, height: 0 };
+    }
+    const vw = Number(videoW) || 0;
+    const vh = Number(videoH) || 0;
+    if (vw <= 0 || vh <= 0) {
+      return { offsetX: 0, offsetY: 0, width: cw, height: ch };
+    }
+    const containerRatio = cw / ch;
+    const videoRatio = vw / vh;
+    let width = cw;
+    let height = ch;
+    let offsetX = 0;
+    let offsetY = 0;
+    if (videoRatio > containerRatio) {
+      height = cw / videoRatio;
+      offsetY = (ch - height) / 2;
+    } else if (videoRatio < containerRatio) {
+      width = ch * videoRatio;
+      offsetX = (cw - width) / 2;
+    }
+    return { offsetX, offsetY, width, height };
+  }
+
+  /**
+   * Przelicza znormalizowany bbox [x, y, w, h] (0..1) na piksele względem kontenera canvas.
+   */
+  function bboxToCanvasRect(bbox, contentRect) {
+    if (!Array.isArray(bbox) || bbox.length !== 4 || !contentRect) return null;
+    const [bx, by, bw, bh] = bbox.map(Number);
+    if (![bx, by, bw, bh].every(Number.isFinite)) return null;
+    if (contentRect.width <= 0 || contentRect.height <= 0) return null;
+    return {
+      x: contentRect.offsetX + bx * contentRect.width,
+      y: contentRect.offsetY + by * contentRect.height,
+      w: bw * contentRect.width,
+      h: bh * contentRect.height,
+    };
+  }
+
+  /**
+   * Przelicza prostokąt narysowany myszą w pikselach na znormalizowany bbox [x, y, w, h] (0..1).
+   * Zwraca null, jeśli obszar jest zbyt mały (< 4 px).
+   */
+  function canvasDragToBbox(startX, startY, endX, endY, contentRect) {
+    if (!contentRect || contentRect.width <= 0 || contentRect.height <= 0) return null;
+    const minX = contentRect.offsetX;
+    const minY = contentRect.offsetY;
+    const maxX = contentRect.offsetX + contentRect.width;
+    const maxY = contentRect.offsetY + contentRect.height;
+
+    const x1 = Math.max(minX, Math.min(maxX, Math.min(startX, endX)));
+    const y1 = Math.max(minY, Math.min(maxY, Math.min(startY, endY)));
+    const x2 = Math.max(minX, Math.min(maxX, Math.max(startX, endX)));
+    const y2 = Math.max(minY, Math.min(maxY, Math.max(startY, endY)));
+
+    if (x2 - x1 < 4 || y2 - y1 < 4) return null;
+
+    const round4 = (n) => Math.round(n * 10000) / 10000;
+    const x = round4((x1 - minX) / contentRect.width);
+    const y = round4((y1 - minY) / contentRect.height);
+    const w = round4((x2 - x1) / contentRect.width);
+    const h = round4((y2 - y1) / contentRect.height);
+    if (w <= 0 || h <= 0) return null;
+    return [x, y, Math.min(1 - x, w), Math.min(1 - y, h)];
+  }
+
+  /**
+   * Wybiera aktywne detekcje wideo dla danego czasu (ms). Odrzucone (rejected) oraz audio są pomijane.
+   */
+  function getActiveVideoDetections(detections, timeMs) {
+    if (!Array.isArray(detections)) return [];
+    const t = Number(timeMs);
+    if (!Number.isFinite(t)) return [];
+    return detections.filter(
+      (d) =>
+        d &&
+        d.status !== "rejected" &&
+        !isAudioDetType(d.type) &&
+        Array.isArray(d.bbox) &&
+        d.bbox.length === 4 &&
+        t >= Number(d.start_ms) &&
+        t <= Number(d.end_ms)
+    );
+  }
+
+  /**
+   * Filtruje wykrycia według typu ('all' lub konkretny typ) i statusu ('all', 'active', 'auto', 'approved', 'manual', 'rejected')
+   * oraz sortuje rosnąco po start_ms (a następnie po id).
+   */
+  function filterAndSortDetections(detections, filters) {
+    if (!Array.isArray(detections)) return [];
+    const typeFilter = (filters && filters.type) || "all";
+    const statusFilter = (filters && filters.status) || "all";
+
+    return detections
+      .filter((d) => {
+        if (!d) return false;
+        if (typeFilter !== "all" && d.type !== typeFilter) return false;
+        if (statusFilter === "active") {
+          if (d.status === "rejected") return false;
+        } else if (statusFilter !== "all" && d.status !== statusFilter) {
+          return false;
+        }
+        return true;
+      })
+      .slice()
+      .sort((a, b) => {
+        const diff = Number(a.start_ms || 0) - Number(b.start_ms || 0);
+        if (diff !== 0) return diff;
+        return String(a.id || "").localeCompare(String(b.id || ""));
+      });
+  }
+
+  /**
+   * Waliduje pola formularza ręcznej maski (współrzędne w %, czas w sekundach).
+   * Zwraca { ok: true, payload } lub { ok: false, errors: { field: i18nKey } }.
+   */
+  function validateManualMaskInput(raw, maxDurationMs) {
+    const errors = {};
+    const allowedTypes = ["face", "plate", "text"];
+    const type = String((raw && raw.type) || "").trim();
+    if (!allowedTypes.includes(type)) {
+      errors.type = "err_mask_type";
+    }
+
+    const parseNum = (v) => {
+      const s = String(v === undefined || v === null ? "" : v).trim().replace(",", ".");
+      if (!s) return NaN;
+      return Number(s);
+    };
+
+    const xPct = parseNum(raw && raw.xPct);
+    const yPct = parseNum(raw && raw.yPct);
+    const wPct = parseNum(raw && raw.wPct);
+    const hPct = parseNum(raw && raw.hPct);
+    const startSec = parseNum(raw && raw.startSec);
+    const endSec = parseNum(raw && raw.endSec);
+
+    if (!Number.isFinite(xPct) || xPct < 0 || xPct >= 100) {
+      errors.xPct = "err_mask_coord_x";
+    }
+    if (!Number.isFinite(yPct) || yPct < 0 || yPct >= 100) {
+      errors.yPct = "err_mask_coord_y";
+    }
+    if (!Number.isFinite(wPct) || wPct <= 0 || wPct > 100 || (Number.isFinite(xPct) && xPct + wPct > 100.001)) {
+      errors.wPct = "err_mask_dim_w";
+    }
+    if (!Number.isFinite(hPct) || hPct <= 0 || hPct > 100 || (Number.isFinite(yPct) && yPct + hPct > 100.001)) {
+      errors.hPct = "err_mask_dim_h";
+    }
+
+    if (!Number.isFinite(startSec) || startSec < 0) {
+      errors.startSec = "err_mask_time_start";
+    }
+    if (!Number.isFinite(endSec) || endSec <= 0) {
+      errors.endSec = "err_mask_time_end";
+    }
+    if (Number.isFinite(startSec) && Number.isFinite(endSec) && startSec >= endSec) {
+      errors.endSec = "err_mask_time_order";
+    }
+
+    const limitMs = Number(maxDurationMs);
+    if (Number.isFinite(limitMs) && limitMs > 0 && Number.isFinite(endSec) && Math.round(endSec * 1000) > limitMs) {
+      errors.endSec = "err_mask_time_exceeds";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return { ok: false, errors };
+    }
+
+    const round4 = (n) => Math.round(n * 10000) / 10000;
+    const x = round4(xPct / 100);
+    const y = round4(yPct / 100);
+    const w = round4(Math.min(1 - x, wPct / 100));
+    const h = round4(Math.min(1 - y, hPct / 100));
+
+    return {
+      ok: true,
+      payload: {
+        type,
+        start_ms: Math.round(startSec * 1000),
+        end_ms: Math.round(endSec * 1000),
+        bbox: [x, y, w, h],
+        label: null,
+      },
+    };
+  }
+
+  /**
+   * Określa, czy przycisk "Zatwierdź i opublikuj" powinien być zablokowany oraz zwraca klucz przyczyny.
+   */
+  function getPublishBlockReason(stateInfo) {
+    if (!stateInfo || !stateInfo.jobId) return "publish_disabled_no_job";
+    if (stateInfo.isRendering || stateInfo.jobStatus === "running" || stateInfo.jobStatus === "queued") {
+      return "publish_disabled_rendering";
+    }
+    if (stateInfo.jobStatus !== "review") {
+      return "publish_disabled_not_review";
+    }
+    if (stateInfo.previewStale) {
+      return "publish_disabled_stale";
+    }
+    return null;
+  }
+
   return {
     ALLOWED_EXTENSIONS,
     LANGUAGES,
+    VIDEO_DET_TYPES,
+    AUDIO_DET_TYPES,
     extensionOf,
     validateFileInfo,
     validateFileRequired,
@@ -129,5 +352,13 @@
     isRestoreConfirmed,
     nextTabIndex,
     format,
+    isAudioDetType,
+    computeVideoContentRect,
+    bboxToCanvasRect,
+    canvasDragToBbox,
+    getActiveVideoDetections,
+    filterAndSortDetections,
+    validateManualMaskInput,
+    getPublishBlockReason,
   };
 });

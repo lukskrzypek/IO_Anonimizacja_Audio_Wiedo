@@ -1,22 +1,40 @@
 (() => {
   const L = window.GuiLogic;
-  const TOTAL_DURATION_MS = 60000;
+  const DEFAULT_DURATION_MS = 60000;
   const POLL_INTERVAL_MS = 600;
   const NET_RETRY_MS = 2000;
   const NET_RETRY_MAX = 5;
+  const PREVIEW_REFRESH_MAX = 2;
   const JOB_STATUSES = ["queued", "running", "review", "published", "rejected", "error"];
   const DET_STATUSES = ["auto", "manual", "approved", "rejected"];
+
+  const TYPE_STYLES = {
+    face: { stroke: "#facc15", fill: "rgba(250, 204, 21, 0.22)", dash: [] },
+    plate: { stroke: "#38bdf8", fill: "rgba(56, 189, 248, 0.22)", dash: [8, 4] },
+    text: { stroke: "#f472b6", fill: "rgba(244, 114, 182, 0.22)", dash: [3, 3] },
+  };
 
   const state = {
     i18n: {},
     session: null, // token tylko w pamięci skryptu, nigdzie nie zapisywany
     jobId: null,
+    jobStatus: null,
+    previewStale: false,
+    isRendering: false,
     selectedFile: null,
     detections: [],
-    activeTab: "pending",
+    filterType: "all",
+    filterStatus: "all",
     currentTimeMs: 0,
+    durationMs: DEFAULT_DURATION_MS,
     selectedDetId: null,
-    playTimer: null,
+    isAudioMode: false,
+    previewUrl: null,
+    previewRefreshCount: 0,
+    isDrawingMode: false,
+    dragStart: null,
+    dragCurrent: null,
+    rafId: null,
     pollTimeout: null,
     pollRun: 0,
   };
@@ -39,7 +57,8 @@
   }
 
   function formatTime(ms) {
-    const totalSec = ms / 1000;
+    const safeMs = Math.max(0, Number(ms) || 0);
+    const totalSec = safeMs / 1000;
     const mins = Math.floor(totalSec / 60);
     const secs = (totalSec % 60).toFixed(1).padStart(4, "0");
     return `${String(mins).padStart(2, "0")}:${secs}`;
@@ -128,26 +147,65 @@
     return t(fallbackKey);
   }
 
-  function stopTimers() {
-    if (state.playTimer) clearInterval(state.playTimer);
-    state.playTimer = null;
-    stopPolling();
+  function stopOverlayLoop() {
+    if (state.rafId !== null) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+    }
+  }
+
+  function stopPolling() {
+    state.pollRun += 1;
+    if (state.pollTimeout) clearTimeout(state.pollTimeout);
+    state.pollTimeout = null;
+  }
+
+  function resetMediaPlayers() {
+    stopOverlayLoop();
+    const video = $("preview-video");
+    const audio = $("preview-audio");
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    video.hidden = true;
+
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    $("audio-viewport").hidden = true;
+
+    $("video-viewport").hidden = false;
+    $("preview-placeholder").hidden = false;
+    $("bbox-canvas").hidden = true;
+    state.previewUrl = null;
+    state.previewRefreshCount = 0;
+    state.durationMs = DEFAULT_DURATION_MS;
+    state.currentTimeMs = 0;
+    $("timeline-slider").max = String(DEFAULT_DURATION_MS);
+    $("timeline-slider").value = "0";
   }
 
   function resetToLogin(message) {
-    stopTimers();
+    stopPolling();
+    resetMediaPlayers();
     state.session = null;
     state.jobId = null;
+    state.jobStatus = null;
+    state.previewStale = false;
+    state.isRendering = false;
     state.selectedFile = null;
     state.detections = [];
     state.selectedDetId = null;
+    setDrawingMode(false);
+    closeManualMaskForm();
     $("input-password").value = "";
     $("input-totp").value = "";
     $("job-config-form").reset();
     resetJobUI();
     renderAll();
     renderReport(null);
-    if (restoreDialog.open) restoreDialog.close();
+    if ($("restore-dialog").open) $("restore-dialog").close();
+    if ($("reject-dialog").open) $("reject-dialog").close();
     $("global-status").hidden = true;
     $("app-screen").hidden = true;
     $("login-screen").hidden = false;
@@ -181,8 +239,9 @@
     return result.ok;
   }
 
-  // ---- status zadania -------------------------------------------------------------------------
+  // ---- status zadania i publikacji ------------------------------------------------------------
   function updateJobProgressUI(status, progress) {
+    state.jobStatus = status || null;
     const pct = L.clampPercent(progress);
     const key = JOB_STATUSES.includes(status) ? `job_status_${status}` : "job_status_unknown";
     $("job-status-text").textContent = t(key, { pct });
@@ -190,9 +249,38 @@
     const bar = $("job-progress-bar");
     bar.value = pct;
     bar.textContent = `${pct}%`;
+    updateReviewStateUI();
+  }
+
+  function updateReviewStateUI() {
+    const canEdit = Boolean(state.jobId && state.jobStatus === "review" && !state.isRendering);
+    $("stale-preview-banner").hidden = !(state.previewStale && state.jobStatus === "review");
+    $("btn-apply-render").disabled = !canEdit;
+    $("btn-toggle-draw").disabled = !canEdit || state.isAudioMode;
+    $("btn-toggle-mask-form").disabled = !canEdit || state.isAudioMode;
+    $("btn-reject-job").disabled = !canEdit;
+
+    const reasonKey = L.getPublishBlockReason({
+      jobId: state.jobId,
+      jobStatus: state.jobStatus,
+      previewStale: state.previewStale,
+      isRendering: state.isRendering,
+    });
+    const approveBtn = $("btn-approve-job");
+    const reasonBox = $("publish-disabled-reason");
+    if (reasonKey) {
+      approveBtn.disabled = true;
+      reasonBox.textContent = t(reasonKey);
+    } else {
+      approveBtn.disabled = false;
+      reasonBox.textContent = "";
+    }
   }
 
   function resetJobUI() {
+    state.jobStatus = null;
+    state.previewStale = false;
+    state.isRendering = false;
     $("job-status-text").textContent = t("job_status_none");
     $("job-progress-percent").textContent = "0%";
     $("job-progress-bar").value = 0;
@@ -205,6 +293,7 @@
     setFieldError($("input-retention"), "retention-error", "");
     setFieldError(scopeBoxes(), "scope-error", "");
     $("form-error-summary").hidden = true;
+    updateReviewStateUI();
   }
 
   function renderWarnings(codes) {
@@ -216,14 +305,9 @@
     box.hidden = entries.length === 0;
   }
 
-  function stopPolling() {
-    state.pollRun += 1; // unieważnia trwające odpytywanie
-    if (state.pollTimeout) clearTimeout(state.pollTimeout);
-    state.pollTimeout = null;
-  }
-
-  function startJobPolling(jobId) {
+  function startJobPolling(jobId, opts = {}) {
     stopPolling();
+    const isRenderPoll = Boolean(opts.isRender);
     const run = state.pollRun;
     const submitBtn = $("btn-anonymize");
     const retryBtn = $("btn-retry-poll");
@@ -233,7 +317,9 @@
 
     const finishWithError = (key) => {
       submitBtn.disabled = false;
+      state.isRendering = false;
       retryBtn.hidden = false;
+      updateReviewStateUI();
       showGlobalStatus(t(key), true);
     };
 
@@ -269,6 +355,8 @@
         finishWithError("err_poll_failed");
         return;
       }
+
+      state.previewStale = Boolean(data.preview_stale);
       updateJobProgressUI(data.status, data.progress);
       renderWarnings(data.warnings);
 
@@ -276,12 +364,22 @@
         schedule(POLL_INTERVAL_MS);
         return;
       }
+
       submitBtn.disabled = false;
+      state.isRendering = false;
+      updateReviewStateUI();
+
       if (data.status === "error") {
         showGlobalStatus(t("status_msg_job_error"), true);
       } else if (data.status === "review") {
-        await Promise.all([fetchDetections(), fetchReport()]);
-        showGlobalStatus(t("status_msg_anonymized"));
+        if (isRenderPoll) {
+          await loadPreviewMedia(state.currentTimeMs);
+          showGlobalStatus(t("status_msg_render_done"));
+        } else {
+          await Promise.all([fetchDetections(), fetchReport()]);
+          await loadPreviewMedia(0);
+          showGlobalStatus(t("status_msg_anonymized"));
+        }
       } else if (data.status === "published") {
         showGlobalStatus(t("status_msg_published"));
       } else {
@@ -293,7 +391,439 @@
   }
 
   $("btn-retry-poll").addEventListener("click", () => {
-    if (state.jobId) startJobPolling(state.jobId);
+    if (state.jobId) startJobPolling(state.jobId, { isRender: state.isRendering });
+  });
+
+  // ---- odtwarzacz podglądu (/preview/<token> + obsługa wygaśnięcia 410) ----------------------
+  function activeMediaElement() {
+    return state.isAudioMode ? $("preview-audio") : $("preview-video");
+  }
+
+  function detectAudioMode() {
+    if (state.selectedFile && L.extensionOf(state.selectedFile.name) === ".mp3") {
+      return true;
+    }
+    if (state.detections.length > 0 && state.detections.every((d) => L.isAudioDetType(d.type))) {
+      return true;
+    }
+    return false;
+  }
+
+  async function loadPreviewMedia(restoreTimeMs, isRefresh = false) {
+    if (!state.jobId) return;
+    let res;
+    try {
+      res = await api(`/jobs/${encodeURIComponent(state.jobId)}/preview-link`, { method: "POST" });
+    } catch (err) {
+      showGlobalStatus(t("err_network"), true);
+      return;
+    }
+    if (!res.ok) {
+      if (res.status !== 401) {
+        const data = await readJson(res);
+        showGlobalStatus(serverMessage(data, "err_preview_link"), true);
+      }
+      return;
+    }
+    const data = await readJson(res);
+    if (!data || typeof data.url !== "string") {
+      showGlobalStatus(t("err_preview_link"), true);
+      return;
+    }
+
+    if (!isRefresh) {
+      state.previewRefreshCount = 0;
+    }
+
+    state.isAudioMode = detectAudioMode();
+    state.previewUrl = data.url;
+
+    const video = $("preview-video");
+    const audio = $("preview-audio");
+    const canvas = $("bbox-canvas");
+
+    if (state.isAudioMode) {
+      video.pause();
+      video.removeAttribute("src");
+      video.hidden = true;
+      canvas.hidden = true;
+      $("video-viewport").hidden = true;
+      $("audio-viewport").hidden = false;
+
+      audio.dataset.restoreSec = String((Number(restoreTimeMs) || 0) / 1000);
+      audio.src = data.url;
+      audio.load();
+    } else {
+      audio.pause();
+      audio.removeAttribute("src");
+      $("audio-viewport").hidden = true;
+      $("video-viewport").hidden = false;
+      $("preview-placeholder").hidden = true;
+      video.hidden = false;
+      canvas.hidden = false;
+
+      video.dataset.restoreSec = String((Number(restoreTimeMs) || 0) / 1000);
+      video.src = data.url;
+      video.load();
+      startOverlayLoop();
+    }
+    updateReviewStateUI();
+  }
+
+  async function handleMediaError(mediaEl) {
+    if (!state.jobId || !state.previewUrl) return;
+    if (state.previewRefreshCount >= PREVIEW_REFRESH_MAX) {
+      showGlobalStatus(t("err_preview_link"), true);
+      return;
+    }
+    state.previewRefreshCount += 1;
+    const savedMs = Math.round((mediaEl.currentTime || 0) * 1000) || state.currentTimeMs;
+
+    try {
+      const probe = await fetch(state.previewUrl, { headers: { Range: "bytes=0-0" } });
+      if (probe.status === 410) {
+        await loadPreviewMedia(savedMs, true);
+        showGlobalStatus(t("status_msg_preview_refreshed"));
+        return;
+      }
+    } catch (err) {
+      // Spróbuj odświeżyć link mimo błędu sondy
+    }
+    await loadPreviewMedia(savedMs, true);
+  }
+
+  function bindMediaEvents(mediaEl) {
+    mediaEl.addEventListener("loadedmetadata", () => {
+      if (Number.isFinite(mediaEl.duration) && mediaEl.duration > 0) {
+        state.durationMs = Math.round(mediaEl.duration * 1000);
+        $("timeline-slider").max = String(state.durationMs);
+      }
+      const restoreSec = Number(mediaEl.dataset.restoreSec || "0");
+      if (restoreSec > 0 && (!Number.isFinite(mediaEl.duration) || restoreSec < mediaEl.duration)) {
+        mediaEl.currentTime = restoreSec;
+      }
+      mediaEl.dataset.restoreSec = "0";
+      state.currentTimeMs = Math.round((mediaEl.currentTime || 0) * 1000);
+      $("timeline-slider").value = String(state.currentTimeMs);
+      renderPreviewAndTimeline();
+    });
+
+    mediaEl.addEventListener("timeupdate", () => {
+      state.currentTimeMs = Math.round((mediaEl.currentTime || 0) * 1000);
+      $("timeline-slider").value = String(state.currentTimeMs);
+      $("time-display").textContent = `${formatTime(state.currentTimeMs)} / ${formatTime(state.durationMs)}`;
+      drawCanvasOverlay();
+    });
+
+    mediaEl.addEventListener("error", () => {
+      handleMediaError(mediaEl);
+    });
+  }
+
+  bindMediaEvents($("preview-video"));
+  bindMediaEvents($("preview-audio"));
+
+  // ---- nakładka <canvas> i rysowanie masek ---------------------------------------------------
+  function getVideoContentRect() {
+    const canvas = $("bbox-canvas");
+    const video = $("preview-video");
+    const rect = canvas.getBoundingClientRect();
+    const cw = Math.round(rect.width);
+    const ch = Math.round(rect.height);
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+    return L.computeVideoContentRect(cw, ch, video.videoWidth, video.videoHeight);
+  }
+
+  function drawCanvasOverlay() {
+    const canvas = $("bbox-canvas");
+    if (canvas.hidden || state.isAudioMode) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const contentRect = getVideoContentRect();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const activeDets = L.getActiveVideoDetections(state.detections, state.currentTimeMs);
+    ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+    ctx.textBaseline = "top";
+
+    activeDets.forEach((det) => {
+      const box = L.bboxToCanvasRect(det.bbox, contentRect);
+      if (!box) return;
+
+      const style = TYPE_STYLES[det.type] || TYPE_STYLES.face;
+      const isSelected = state.selectedDetId === det.id;
+
+      ctx.save();
+      ctx.fillStyle = style.fill;
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+
+      ctx.lineWidth = isSelected ? 4 : 2.5;
+      ctx.strokeStyle = isSelected ? "#ffffff" : style.stroke;
+      ctx.setLineDash(det.status === "manual" ? [4, 3] : style.dash);
+      ctx.strokeRect(box.x, box.y, box.w, box.h);
+
+      if (isSelected) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = style.stroke;
+        ctx.setLineDash([]);
+        ctx.strokeRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4);
+      }
+
+      // Etykieta tekstowa: typ + skrót statusu (nie polegamy wyłącznie na kolorze)
+      const tagText = `${detTypeLabel(det.type)} [${detStatusLabel(det.status)}]`;
+      const textWidth = ctx.measureText(tagText).width;
+      const labelH = 18;
+      const labelY = box.y >= labelH ? box.y - labelH : box.y;
+
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(box.x, labelY, textWidth + 8, labelH);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(tagText, box.x + 4, labelY + 3);
+      ctx.restore();
+    });
+
+    // Podgląd prostokąta rysowanego aktualnie myszą
+    if (state.isDrawingMode && state.dragStart && state.dragCurrent) {
+      const rx = Math.min(state.dragStart.x, state.dragCurrent.x);
+      const ry = Math.min(state.dragStart.y, state.dragCurrent.y);
+      const rw = Math.abs(state.dragCurrent.x - state.dragStart.x);
+      const rh = Math.abs(state.dragCurrent.y - state.dragStart.y);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(11, 87, 208, 0.25)";
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.restore();
+    }
+  }
+
+  function startOverlayLoop() {
+    stopOverlayLoop();
+    const tick = () => {
+      const video = $("preview-video");
+      if (!video.paused && !video.ended) {
+        state.currentTimeMs = Math.round(video.currentTime * 1000);
+        $("timeline-slider").value = String(state.currentTimeMs);
+        $("time-display").textContent = `${formatTime(state.currentTimeMs)} / ${formatTime(state.durationMs)}`;
+      }
+      drawCanvasOverlay();
+      state.rafId = requestAnimationFrame(tick);
+    };
+    state.rafId = requestAnimationFrame(tick);
+  }
+
+  function setDrawingMode(enabled) {
+    state.isDrawingMode = Boolean(enabled);
+    state.dragStart = null;
+    state.dragCurrent = null;
+    const btn = $("btn-toggle-draw");
+    const canvas = $("bbox-canvas");
+    btn.setAttribute("aria-pressed", String(state.isDrawingMode));
+    canvas.classList.toggle("drawing-active", state.isDrawingMode);
+    drawCanvasOverlay();
+  }
+
+  $("btn-toggle-draw").addEventListener("click", () => {
+    if (!state.jobId) {
+      showGlobalStatus(t("err_no_job"), true);
+      return;
+    }
+    setDrawingMode(!state.isDrawingMode);
+  });
+
+  const bboxCanvas = $("bbox-canvas");
+  bboxCanvas.addEventListener("pointerdown", (e) => {
+    if (!state.isDrawingMode || state.jobStatus !== "review" || state.isRendering) return;
+    const rect = bboxCanvas.getBoundingClientRect();
+    state.dragStart = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    state.dragCurrent = { ...state.dragStart };
+    bboxCanvas.setPointerCapture(e.pointerId);
+    drawCanvasOverlay();
+  });
+
+  bboxCanvas.addEventListener("pointermove", (e) => {
+    if (!state.dragStart) return;
+    const rect = bboxCanvas.getBoundingClientRect();
+    state.dragCurrent = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    drawCanvasOverlay();
+  });
+
+  bboxCanvas.addEventListener("pointerup", async (e) => {
+    if (!state.dragStart) return;
+    bboxCanvas.releasePointerCapture(e.pointerId);
+    const start = state.dragStart;
+    const end = state.dragCurrent || start;
+    state.dragStart = null;
+    state.dragCurrent = null;
+
+    const contentRect = getVideoContentRect();
+    const bbox = L.canvasDragToBbox(start.x, start.y, end.x, end.y, contentRect);
+    setDrawingMode(false);
+
+    if (!bbox) {
+      showGlobalStatus(t("err_draw_too_small"), true);
+      return;
+    }
+
+    const startMs = state.currentTimeMs;
+    const endMs = Math.min(startMs + 4000, state.durationMs);
+    await createManualDetection({
+      type: "face",
+      start_ms: startMs,
+      end_ms: endMs > startMs ? endMs : startMs + 500,
+      bbox,
+      label: null,
+    });
+  });
+
+  // ---- formularz klawiaturowy ręcznej maski -------------------------------------------------
+  function openManualMaskForm() {
+    if (!state.jobId) {
+      showGlobalStatus(t("err_no_job"), true);
+      return;
+    }
+    clearManualMaskErrors();
+    const startSec = Math.round((state.currentTimeMs / 1000) * 10) / 10;
+    const endSec = Math.min(Math.round((state.durationMs / 1000) * 10) / 10, startSec + 4);
+    $("mask-start").value = String(startSec);
+    $("mask-end").value = String(endSec > startSec ? endSec : startSec + 1);
+    $("manual-mask-drawer").hidden = false;
+    $("btn-toggle-mask-form").setAttribute("aria-expanded", "true");
+    $("mask-type").focus();
+  }
+
+  function closeManualMaskForm() {
+    $("manual-mask-drawer").hidden = true;
+    $("btn-toggle-mask-form").setAttribute("aria-expanded", "false");
+    clearManualMaskErrors();
+  }
+
+  function clearManualMaskErrors() {
+    setFieldError($("mask-type"), "mask-type-error", "");
+    setFieldError($("mask-x"), "mask-x-error", "");
+    setFieldError($("mask-y"), "mask-y-error", "");
+    setFieldError($("mask-w"), "mask-w-error", "");
+    setFieldError($("mask-h"), "mask-h-error", "");
+    setFieldError($("mask-start"), "mask-start-error", "");
+    setFieldError($("mask-end"), "mask-end-error", "");
+  }
+
+  $("btn-toggle-mask-form").addEventListener("click", () => {
+    if ($("manual-mask-drawer").hidden) openManualMaskForm();
+    else closeManualMaskForm();
+  });
+
+  $("btn-cancel-manual-mask").addEventListener("click", () => {
+    closeManualMaskForm();
+    $("btn-toggle-mask-form").focus();
+  });
+
+  $("manual-mask-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearManualMaskErrors();
+    if (!state.jobId) {
+      showGlobalStatus(t("err_no_job"), true);
+      return;
+    }
+
+    const validation = L.validateManualMaskInput(
+      {
+        type: $("mask-type").value,
+        xPct: $("mask-x").value,
+        yPct: $("mask-y").value,
+        wPct: $("mask-w").value,
+        hPct: $("mask-h").value,
+        startSec: $("mask-start").value,
+        endSec: $("mask-end").value,
+      },
+      state.durationMs
+    );
+
+    if (!validation.ok) {
+      const fieldMap = {
+        type: [$("mask-type"), "mask-type-error"],
+        xPct: [$("mask-x"), "mask-x-error"],
+        yPct: [$("mask-y"), "mask-y-error"],
+        wPct: [$("mask-w"), "mask-w-error"],
+        hPct: [$("mask-h"), "mask-h-error"],
+        startSec: [$("mask-start"), "mask-start-error"],
+        endSec: [$("mask-end"), "mask-end-error"],
+      };
+      let firstInvalid = null;
+      Object.entries(validation.errors).forEach(([field, errKey]) => {
+        const entry = fieldMap[field];
+        if (entry) {
+          setFieldError(entry[0], entry[1], t(errKey));
+          if (!firstInvalid) firstInvalid = entry[0];
+        }
+      });
+      if (firstInvalid) firstInvalid.focus();
+      return;
+    }
+
+    const ok = await createManualDetection(validation.payload);
+    if (ok) {
+      closeManualMaskForm();
+      $("btn-toggle-mask-form").focus();
+    }
+  });
+
+  async function createManualDetection(payload) {
+    try {
+      const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await readJson(res);
+      if (!res.ok) {
+        if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
+        return false;
+      }
+      state.detections.push(data);
+      state.selectedDetId = data.id;
+      state.previewStale = true;
+      updateReviewStateUI();
+      renderAll();
+      showGlobalStatus(t("status_msg_manual_added"));
+      return true;
+    } catch (err) {
+      showGlobalStatus(t("err_network"), true);
+      return false;
+    }
+  }
+
+  // ---- ponowne renderowanie (Zastosuj zmiany) -----------------------------------------------
+  $("btn-apply-render").addEventListener("click", async () => {
+    if (!state.jobId || state.jobStatus !== "review" || state.isRendering) return;
+    state.isRendering = true;
+    updateReviewStateUI();
+
+    try {
+      const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/render`, { method: "POST" });
+      const data = await readJson(res);
+      if (!res.ok) {
+        state.isRendering = false;
+        updateReviewStateUI();
+        if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
+        return;
+      }
+      updateJobProgressUI("running", 0);
+      showGlobalStatus(t("status_msg_render_started"));
+      startJobPolling(state.jobId, { isRender: true });
+    } catch (err) {
+      state.isRendering = false;
+      updateReviewStateUI();
+      showGlobalStatus(t("err_network"), true);
+    }
   });
 
   // ---- logowanie / wylogowanie ------------------------------------------------------------------
@@ -336,6 +866,7 @@
     $("app-screen").hidden = false;
     $("user-info").textContent = `${t("user_badge_prefix")} ${state.session.user} (${state.session.role})`;
     $("btn-restore").disabled = state.session.role !== "authorized";
+    resetMediaPlayers();
     resetJobUI();
     renderAll();
     renderReport(null);
@@ -481,9 +1012,12 @@
       return;
     }
 
+    resetMediaPlayers();
     state.jobId = data.job_id;
     state.detections = [];
     state.selectedDetId = null;
+    state.previewStale = false;
+    state.isRendering = false;
     renderAll();
     renderReport(null);
     renderWarnings([]);
@@ -493,82 +1027,44 @@
   });
 
   // ---- podgląd i oś czasu -----------------------------------------------------------------------------
-  const slider = $("timeline-slider");
-  slider.addEventListener("input", (e) => {
-    state.currentTimeMs = parseInt(e.target.value, 10);
+  function seekToMs(ms) {
+    const targetMs = Math.max(0, Math.min(state.durationMs, Number(ms) || 0));
+    state.currentTimeMs = targetMs;
+    $("timeline-slider").value = String(targetMs);
+    const media = activeMediaElement();
+    if (media && media.src) {
+      media.currentTime = targetMs / 1000;
+    }
     renderPreviewAndTimeline();
+  }
+
+  $("timeline-slider").addEventListener("input", (e) => {
+    seekToMs(parseInt(e.target.value, 10));
   });
 
   $("btn-play-pause").addEventListener("click", () => {
-    if (state.playTimer) {
-      clearInterval(state.playTimer);
-      state.playTimer = null;
-      return;
-    }
-    state.playTimer = setInterval(() => {
-      state.currentTimeMs = (state.currentTimeMs + 500) % TOTAL_DURATION_MS;
-      slider.value = state.currentTimeMs;
-      renderPreviewAndTimeline();
-    }, 500);
-  });
-
-  $("btn-add-manual").addEventListener("click", async () => {
-    if (!state.jobId) {
-      showGlobalStatus(t("err_no_job"), true);
-      return;
-    }
-    const payload = {
-      type: "face",
-      start_ms: state.currentTimeMs,
-      end_ms: Math.min(state.currentTimeMs + 4000, TOTAL_DURATION_MS),
-      bbox: [0.42, 0.35, 0.12, 0.16],
-      label: null,
-    };
-    try {
-      const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await readJson(res);
-      if (!res.ok) {
-        if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
-        return;
-      }
-      state.detections.push(data);
-      state.selectedDetId = data.id;
-      renderAll();
-      showGlobalStatus(t("status_msg_manual_added"));
-    } catch (err) {
-      showGlobalStatus(t("err_network"), true);
+    const media = activeMediaElement();
+    if (!media || !media.src) return;
+    if (media.paused) {
+      media.play().catch(() => {});
+    } else {
+      media.pause();
     }
   });
 
-  // ---- zakładki: strzałki, Home, End -------------------------------------------------------------------
-  const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
-  tabButtons.forEach((btn, idx) => {
-    btn.addEventListener("click", () => switchTab(btn.dataset.filter));
-    btn.addEventListener("keydown", (e) => {
-      const next = L.nextTabIndex(e.key, idx, tabButtons.length);
-      if (next === null) return;
-      e.preventDefault();
-      tabButtons[next].focus();
-      switchTab(tabButtons[next].dataset.filter);
-    });
-  });
-
-  function switchTab(filter) {
-    state.activeTab = filter;
-    tabButtons.forEach((b) => {
-      const isActive = b.dataset.filter === filter;
-      b.classList.toggle("active", isActive);
-      b.setAttribute("aria-selected", String(isActive));
-      b.setAttribute("tabindex", isActive ? "0" : "-1");
-    });
+  // ---- filtrowanie i statusy wykryć -------------------------------------------------------------------
+  $("filter-det-type").addEventListener("change", (e) => {
+    state.filterType = e.target.value;
     renderDetectionList();
-  }
+  });
+
+  $("filter-det-status").addEventListener("change", (e) => {
+    state.filterStatus = e.target.value;
+    renderDetectionList();
+  });
 
   async function updateDetectionStatus(detId, newStatus) {
+    if (!state.jobId) return;
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections/${encodeURIComponent(detId)}`, {
         method: "PATCH",
@@ -582,13 +1078,16 @@
       }
       const idx = state.detections.findIndex((d) => d.id === detId);
       if (idx !== -1) state.detections[idx] = data;
+      state.previewStale = true;
+      updateReviewStateUI();
       renderAll();
+      showGlobalStatus(t("status_msg_det_updated"));
     } catch (err) {
       showGlobalStatus(t("err_network"), true);
     }
   }
 
-  // ---- zatwierdzenie / odrzucenie zadania (potwierdza API) ---------------------------------------------------
+  // ---- zatwierdzenie / odrzucenie zadania (własny modal zamiast confirm()) ----------------------------
   async function finishJob(action, successKey) {
     if (!state.jobId) {
       showGlobalStatus(t("err_no_job"), true);
@@ -609,7 +1108,26 @@
   }
 
   $("btn-approve-job").addEventListener("click", () => finishJob("approve", "status_msg_published"));
-  $("btn-reject-job").addEventListener("click", () => finishJob("reject", "status_msg_rejected"));
+
+  const rejectDialog = $("reject-dialog");
+  $("btn-reject-job").addEventListener("click", () => {
+    if (!state.jobId) {
+      showGlobalStatus(t("err_no_job"), true);
+      return;
+    }
+    rejectDialog.showModal();
+  });
+
+  $("btn-cancel-reject").addEventListener("click", () => {
+    rejectDialog.close();
+    $("btn-reject-job").focus();
+  });
+
+  $("reject-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    rejectDialog.close();
+    await finishJob("reject", "status_msg_rejected");
+  });
 
   // ---- odzyskanie oryginału --------------------------------------------------------------------------------------
   const restoreDialog = $("restore-dialog");
@@ -646,7 +1164,7 @@
       showErr(t("err_restore_network"));
       return;
     }
-    if (res.status === 401) return; // resetToLogin już pokazał komunikat
+    if (res.status === 401) return;
     const data = await readJson(res);
     if (!res.ok) {
       showErr(t(L.classifyRestoreError(res.status, data && data.code)));
@@ -671,58 +1189,36 @@
     return state.i18n[key] || "";
   }
 
+  function selectDetection(det) {
+    state.selectedDetId = det.id;
+    seekToMs(det.start_ms);
+    $("det-selection-live").textContent = t("det_selected_announce", {
+      id: det.id,
+      type: detTypeLabel(det.type),
+      start: formatTime(det.start_ms),
+      end: formatTime(det.end_ms),
+      status: detStatusLabel(det.status),
+    });
+    renderAll();
+  }
+
   function renderAll() {
     renderPreviewAndTimeline();
     renderDetectionList();
   }
 
   function renderPreviewAndTimeline() {
-    $("time-display").textContent = `${formatTime(state.currentTimeMs)} / ${formatTime(TOTAL_DURATION_MS)}`;
-
-    const activeDets = state.detections.filter(
-      (d) => d.status !== "rejected" && state.currentTimeMs >= d.start_ms && state.currentTimeMs <= d.end_ms
-    );
-
-    const overlay = $("bbox-overlay");
-    clear(overlay);
-    activeDets.forEach((det) => {
-      if (!Array.isArray(det.bbox)) return;
-      const [x, y, w, h] = det.bbox.map(Number);
-      const btn = el(
-        "button",
-        {
-          className: `bbox-item${det.status === "approved" ? " approved" : ""}${
-            state.selectedDetId === det.id ? " active-highlight" : ""
-          }`,
-          attrs: {
-            type: "button",
-            "aria-label": t("det_aria", {
-              id: det.id,
-              type: detTypeLabel(det.type),
-              status: detStatusLabel(det.status),
-            }),
-          },
-        },
-        [el("span", { className: "bbox-tag", text: detTypeLabel(det.type) })]
-      );
-      btn.style.left = `${x * 100}%`;
-      btn.style.top = `${y * 100}%`;
-      btn.style.width = `${w * 100}%`;
-      btn.style.height = `${h * 100}%`;
-      btn.addEventListener("click", () => {
-        state.selectedDetId = det.id;
-        renderAll();
-      });
-      overlay.appendChild(btn);
-    });
+    $("time-display").textContent = `${formatTime(state.currentTimeMs)} / ${formatTime(state.durationMs)}`;
+    drawCanvasOverlay();
 
     const markers = $("timeline-markers");
     clear(markers);
+    const totalMs = Math.max(1, state.durationMs);
     state.detections
       .filter((d) => d.status !== "rejected")
       .forEach((det) => {
-        const leftPct = (det.start_ms / TOTAL_DURATION_MS) * 100;
-        const widthPct = Math.max(((det.end_ms - det.start_ms) / TOTAL_DURATION_MS) * 100, 1.5);
+        const leftPct = Math.min(98.5, Math.max(0, (det.start_ms / totalMs) * 100));
+        const widthPct = Math.max(((det.end_ms - det.start_ms) / totalMs) * 100, 1.5);
         const marker = el("button", {
           className: `marker-bar${det.status === "approved" ? " approved" : ""}`,
           attrs: {
@@ -731,25 +1227,18 @@
           },
         });
         marker.style.left = `${leftPct}%`;
-        marker.style.width = `${widthPct}%`;
-        marker.addEventListener("click", () => {
-          state.currentTimeMs = det.start_ms;
-          state.selectedDetId = det.id;
-          slider.value = state.currentTimeMs;
-          renderAll();
-        });
+        marker.style.width = `${Math.min(100 - leftPct, widthPct)}%`;
+        marker.addEventListener("click", () => selectDetection(det));
         markers.appendChild(marker);
       });
   }
 
   function renderDetectionList() {
-    const pendingList = state.detections.filter((d) => d.status === "auto" || d.status === "manual");
-    const approvedList = state.detections.filter((d) => d.status === "approved");
+    const visibleItems = L.filterAndSortDetections(state.detections, {
+      type: state.filterType,
+      status: state.filterStatus,
+    });
 
-    $("count-pending").textContent = pendingList.length;
-    $("count-approved").textContent = approvedList.length;
-
-    const visibleItems = state.activeTab === "pending" ? pendingList : approvedList;
     const ul = $("detections-list");
     clear(ul);
 
@@ -758,61 +1247,96 @@
       return;
     }
 
+    const canEdit = Boolean(state.jobId && state.jobStatus === "review" && !state.isRendering);
+
     visibleItems.forEach((det) => {
+      const isAudio = L.isAudioDetType(det.type);
       const labelInfo = det.label ? ` [${det.label}]` : "";
       const confidence = Math.round((Number(det.confidence) || 0) * 100);
+      const isSelected = state.selectedDetId === det.id;
+
       const actions = [];
-      if (det.status !== "approved") {
-        const approveBtn = el("button", {
-          className: "btn btn-success btn-approve-item",
-          text: t("btn_det_approve"),
+      if (det.status === "rejected") {
+        const restoreBtn = el("button", {
+          className: "btn btn-secondary btn-restore-item",
+          text: t("btn_det_restore"),
           attrs: { type: "button" },
         });
-        approveBtn.addEventListener("click", () => updateDetectionStatus(det.id, "approved"));
-        actions.push(approveBtn);
+        restoreBtn.disabled = !canEdit;
+        restoreBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          updateDetectionStatus(det.id, "auto");
+        });
+        actions.push(restoreBtn);
+      } else {
+        const rejectBtn = el("button", {
+          className: "btn btn-danger btn-reject-item",
+          text: t("btn_det_reject"),
+          attrs: { type: "button" },
+        });
+        rejectBtn.disabled = !canEdit;
+        rejectBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          updateDetectionStatus(det.id, "rejected");
+        });
+        actions.push(rejectBtn);
       }
-      const rejectBtn = el("button", {
-        className: "btn btn-danger btn-reject-item",
-        text: t("btn_det_reject"),
-        attrs: { type: "button" },
-      });
-      rejectBtn.addEventListener("click", () => updateDetectionStatus(det.id, "rejected"));
-      actions.push(rejectBtn);
 
-      const li = el("li", { className: `det-card${state.selectedDetId === det.id ? " selected" : ""}` }, [
-        el("div", { className: "det-header" }, [
-          el("span", { text: `${detTypeLabel(det.type)}${labelInfo}` }),
-          el("span", { text: `#${det.id}` }),
+      const headerChildren = [
+        el("span", {}, [
+          document.createTextNode(`${detTypeLabel(det.type)}${labelInfo}`),
+          ...(isAudio ? [el("span", { className: "det-badge-audio", text: t("det_audio_badge") })] : []),
         ]),
-        el("div", {
-          className: "det-meta",
-          text: [
-            t("det_item_time", { start: formatTime(det.start_ms), end: formatTime(det.end_ms) }),
-            t("det_item_confidence", { pct: confidence }),
-            t("det_item_status", { status: detStatusLabel(det.status) }),
-          ].join(" | "),
-        }),
-        el("div", { className: "det-actions" }, actions),
-      ]);
+        el("span", { text: `#${det.id}` }),
+      ];
+
+      const li = el(
+        "li",
+        {
+          className: `det-card${isSelected ? " selected" : ""}${det.status === "rejected" ? " rejected-card" : ""}`,
+          attrs: {
+            tabindex: "0",
+            "aria-current": isSelected ? "true" : "false",
+          },
+        },
+        [
+          el("div", { className: "det-header" }, headerChildren),
+          el("div", {
+            className: "det-meta",
+            text: [
+              t("det_item_time", { start: formatTime(det.start_ms), end: formatTime(det.end_ms) }),
+              t("det_item_confidence", { pct: confidence }),
+              t("det_item_status", { status: detStatusLabel(det.status) }),
+            ].join(" | "),
+          }),
+          el("div", { className: "det-actions" }, actions),
+        ]
+      );
 
       li.addEventListener("click", (e) => {
         if (e.target.tagName === "BUTTON") return;
-        state.currentTimeMs = det.start_ms;
-        state.selectedDetId = det.id;
-        slider.value = state.currentTimeMs;
-        renderAll();
+        selectDetection(det);
       });
+      li.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "BUTTON") return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectDetection(det);
+        }
+      });
+
       ul.appendChild(li);
     });
   }
 
   // zapamiętaj bazowe aria-describedby, żeby po poprawie błędu je przywrócić
-  document.querySelectorAll("input").forEach((c) => {
+  document.querySelectorAll("input, select").forEach((c) => {
     const base = c.getAttribute("aria-describedby");
     if (base) c.dataset.baseDescribedby = base;
   });
 
   loadTranslations().then(() => {
+    resetMediaPlayers();
     resetJobUI();
     renderAll();
   });

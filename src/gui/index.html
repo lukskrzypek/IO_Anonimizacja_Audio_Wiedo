@@ -128,27 +128,95 @@
       <section class="panel panel-center" aria-labelledby="heading-preview">
         <div class="panel-header-inline">
           <h2 id="heading-preview" data-i18n="panel_preview_title">Podgląd i oś czasu</h2>
-          <button type="button" id="btn-add-manual" class="btn btn-secondary" data-i18n="btn_add_manual">+ Dodaj maskę ręcznie</button>
+          <div class="preview-header-actions">
+            <button type="button" id="btn-toggle-draw" class="btn btn-secondary" aria-pressed="false" data-i18n="btn_draw_on_video">Rysuj maskę na obrazie</button>
+            <button type="button" id="btn-toggle-mask-form" class="btn btn-secondary" aria-expanded="false" aria-controls="manual-mask-drawer" data-i18n="btn_add_manual">+ Dodaj maskę (formularz)</button>
+          </div>
         </div>
 
-        <div id="video-viewport" class="video-viewport" role="region" aria-label="Podgląd klatki wideo z wykryciami">
-          <div class="video-placeholder-grid" aria-hidden="true">
+        <div id="stale-preview-banner" class="stale-banner" role="status" aria-live="polite" hidden>
+          <span data-i18n="stale_preview_msg">Zmiany nie są jeszcze widoczne w podglądzie. Zastosuj zmiany, aby wygenerować nowy podgląd.</span>
+          <button type="button" id="btn-apply-render" class="btn btn-primary" data-i18n="btn_apply_render">Zastosuj zmiany</button>
+        </div>
+
+        <p class="hint-text bbox-tracking-hint" data-i18n="bbox_no_tracking_hint">Ramka na podglądzie obejmuje cały przedział czasowy wykrycia i może być większa niż obiekt w pojedynczej klatce.</p>
+
+        <div id="video-viewport" class="video-viewport" role="region" aria-labelledby="heading-preview">
+          <div id="preview-placeholder" class="video-placeholder-grid">
             <span id="preview-file-caption" data-i18n="preview_caption_none">PODGLĄD: brak wybranego materiału</span>
           </div>
 
-          <div id="bbox-overlay" class="bbox-overlay"></div>
+          <video id="preview-video" class="media-player" preload="metadata" playsinline hidden></video>
+          <canvas id="bbox-canvas" class="bbox-canvas" aria-describedby="detections-list-desc" hidden></canvas>
+        </div>
+
+        <div id="audio-viewport" class="audio-viewport" hidden>
+          <audio id="preview-audio" class="audio-player" controls preload="metadata"></audio>
         </div>
 
         <div class="timeline-controls">
           <button type="button" id="btn-play-pause" class="btn btn-secondary" data-i18n="btn_play_pause">Odtwórz / Wstrzymaj</button>
           <div class="slider-wrapper">
             <label for="timeline-slider" class="sr-only" data-i18n="timeline_label">Oś czasu</label>
-            <input type="range" id="timeline-slider" min="0" max="60000" step="100" value="0">
+            <input type="range" id="timeline-slider" min="0" max="60000" step="50" value="0">
           </div>
           <output id="time-display" for="timeline-slider" aria-live="off">00:00.0 / 01:00.0</output>
         </div>
 
-        <div id="timeline-markers" class="timeline-markers" aria-label="Znaczniki czasowe wykryć"></div>
+        <div id="timeline-markers" class="timeline-markers" role="group" aria-labelledby="timeline-markers-heading">
+          <span id="timeline-markers-heading" class="sr-only" data-i18n="timeline_markers_label">Znaczniki czasowe wykryć</span>
+        </div>
+
+        <section id="manual-mask-drawer" class="manual-mask-box" aria-labelledby="heading-manual-mask" hidden>
+          <h3 id="heading-manual-mask" data-i18n="manual_mask_heading">Dodaj ręczną maskę (klawiatura)</h3>
+          <form id="manual-mask-form" novalidate>
+            <div class="mask-form-grid">
+              <div class="form-group">
+                <label for="mask-type" data-i18n="label_mask_type">Typ maski</label>
+                <select id="mask-type" name="type">
+                  <option value="face" data-i18n="type_face">Twarz</option>
+                  <option value="plate" data-i18n="type_plate">Tablica rej.</option>
+                  <option value="text" data-i18n="type_text">Tekst</option>
+                </select>
+                <div id="mask-type-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
+              </div>
+              <div class="form-group">
+                <label for="mask-x" data-i18n="label_mask_x">Pozycja X (%)</label>
+                <input type="number" id="mask-x" step="0.1" min="0" max="99.9" value="25" required>
+                <div id="mask-x-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
+              </div>
+              <div class="form-group">
+                <label for="mask-y" data-i18n="label_mask_y">Pozycja Y (%)</label>
+                <input type="number" id="mask-y" step="0.1" min="0" max="99.9" value="25" required>
+                <div id="mask-y-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
+              </div>
+              <div class="form-group">
+                <label for="mask-w" data-i18n="label_mask_w">Szerokość (%)</label>
+                <input type="number" id="mask-w" step="0.1" min="0.1" max="100" value="20" required>
+                <div id="mask-w-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
+              </div>
+              <div class="form-group">
+                <label for="mask-h" data-i18n="label_mask_h">Wysokość (%)</label>
+                <input type="number" id="mask-h" step="0.1" min="0.1" max="100" value="20" required>
+                <div id="mask-h-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
+              </div>
+              <div class="form-group">
+                <label for="mask-start" data-i18n="label_mask_start">Początek (s)</label>
+                <input type="number" id="mask-start" step="0.1" min="0" value="0" required>
+                <div id="mask-start-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
+              </div>
+              <div class="form-group">
+                <label for="mask-end" data-i18n="label_mask_end">Koniec (s)</label>
+                <input type="number" id="mask-end" step="0.1" min="0.1" value="4" required>
+                <div id="mask-end-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
+              </div>
+            </div>
+            <div class="mask-form-actions">
+              <button type="submit" class="btn btn-primary" data-i18n="btn_save_manual_mask">Dodaj maskę</button>
+              <button type="button" id="btn-cancel-manual-mask" class="btn btn-secondary" data-i18n="btn_cancel">Anuluj</button>
+            </div>
+          </form>
+        </section>
 
         <div class="report-box" aria-labelledby="heading-report">
           <h3 id="heading-report" data-i18n="report_summary_title">Podsumowanie raportu pliku</h3>
@@ -159,17 +227,36 @@
 
       <aside class="panel panel-right" aria-labelledby="heading-detections">
         <h2 id="heading-detections" data-i18n="panel_detections_title">Wykryte elementy</h2>
+        <p id="detections-list-desc" class="sr-only" data-i18n="detections_canvas_alt">Tekstowa lista wszystkich wykrytych obszarów i fragmentów mowy z możliwością edycji statusu.</p>
 
-        <div class="tabs" role="tablist" aria-label="Filtrowanie wykrytych elementów">
-          <button type="button" role="tab" id="tab-pending" aria-selected="true" aria-controls="panel-det-list" tabindex="0" class="tab-btn active" data-filter="pending">
-            <span data-i18n="tab_pending">Do sprawdzenia</span> (<span id="count-pending">0</span>)
-          </button>
-          <button type="button" role="tab" id="tab-approved" aria-selected="false" aria-controls="panel-det-list" tabindex="-1" class="tab-btn" data-filter="approved">
-            <span data-i18n="tab_approved">Zatwierdzone</span> (<span id="count-approved">0</span>)
-          </button>
+        <div class="det-filters">
+          <div class="form-group">
+            <label for="filter-det-type" data-i18n="filter_type_label">Filtruj wg typu</label>
+            <select id="filter-det-type">
+              <option value="all" data-i18n="filter_type_all">Wszystkie typy</option>
+              <option value="face" data-i18n="type_face">Twarz</option>
+              <option value="plate" data-i18n="type_plate">Tablica rej.</option>
+              <option value="text" data-i18n="type_text">Tekst</option>
+              <option value="speech_pii" data-i18n="type_speech_pii">Dane w mowie</option>
+              <option value="voice" data-i18n="type_voice">Głos</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="filter-det-status" data-i18n="filter_status_label">Filtruj wg statusu</label>
+            <select id="filter-det-status">
+              <option value="all" data-i18n="filter_status_all">Wszystkie statusy</option>
+              <option value="active" data-i18n="filter_status_active">Maskowane (bez odrzuconych)</option>
+              <option value="auto" data-i18n="det_status_auto">Automatyczne</option>
+              <option value="manual" data-i18n="det_status_manual">Ręczne</option>
+              <option value="approved" data-i18n="det_status_approved">Zatwierdzone</option>
+              <option value="rejected" data-i18n="det_status_rejected">Odrzucone</option>
+            </select>
+          </div>
         </div>
 
-        <div id="panel-det-list" role="tabpanel" tabindex="0" class="detections-list-wrapper">
+        <div id="det-selection-live" class="sr-only" role="status" aria-live="polite"></div>
+
+        <div id="panel-det-list" class="detections-list-wrapper">
           <ul id="detections-list" class="detections-list"></ul>
         </div>
       </aside>
@@ -180,8 +267,9 @@
         <button type="button" id="btn-restore" class="btn btn-warning" data-i18n="btn_restore">Odzyskaj oryginał (tylko uprawnieni)</button>
       </div>
       <div class="bottom-right">
-        <button type="button" id="btn-reject-job" class="btn btn-danger" data-i18n="btn_reject_job">Odrzuć</button>
-        <button type="button" id="btn-approve-job" class="btn btn-success" data-i18n="btn_approve_publish">Zatwierdź i opublikuj</button>
+        <span id="publish-disabled-reason" class="publish-hint" aria-live="polite"></span>
+        <button type="button" id="btn-reject-job" class="btn btn-danger" data-i18n="btn_reject_job">Odrzuć materiał</button>
+        <button type="button" id="btn-approve-job" class="btn btn-success" aria-describedby="publish-disabled-reason" data-i18n="btn_approve_publish">Zatwierdź i opublikuj</button>
       </div>
     </footer>
   </div>
@@ -202,6 +290,17 @@
       <div class="modal-buttons">
         <button type="button" id="btn-cancel-restore" class="btn btn-secondary" data-i18n="btn_cancel">Anuluj</button>
         <button type="submit" class="btn btn-warning" data-i18n="btn_confirm_restore">Potwierdź i odzyskaj</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reject-dialog" class="modal-dialog" aria-labelledby="modal-reject-title">
+    <form id="reject-form" method="dialog">
+      <h2 id="modal-reject-title" data-i18n="modal_reject_title">Potwierdzenie odrzucenia materiału</h2>
+      <p data-i18n="modal_reject_desc">Czy na pewno chcesz odrzucić ten materiał? Operacja jest nieodwracalna.</p>
+      <div class="modal-buttons">
+        <button type="button" id="btn-cancel-reject" class="btn btn-secondary" data-i18n="btn_cancel">Anuluj</button>
+        <button type="submit" class="btn btn-danger" data-i18n="btn_confirm_reject">Tak, odrzuć materiał</button>
       </div>
     </form>
   </dialog>
