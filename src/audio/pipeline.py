@@ -14,7 +14,7 @@ from core.errors import ValidationError
 from core.registry import register_audio
 from core.types import Detection
 
-from .asr import FasterWhisperTranscriber, Transcriber, Word
+from .asr import FasterWhisperTranscriber, Transcriber, Word, check_language
 from .audio_io import (
     AudioInfo,
     atomic_output,
@@ -30,7 +30,6 @@ from .settings import AudioSettings
 
 log = logging.getLogger("anon.audio")
 AUDIO_TYPES = ("speech_pii", "voice")
-LANGUAGES = ("pl", "en")
 _VOICE_UNAVAILABLE = (
     "Zmiana głosu nie jest jeszcze dostępna (planowana w tygodniu 5). Użyj trybu wyciszenia."
 )
@@ -126,9 +125,7 @@ def process_audio_timed(
 ) -> tuple[list[Detection], RunStats]:
     t0 = time.perf_counter()
     settings = (settings or AudioSettings.from_env()).resolved()
-    language = _cfg(config, "language", "pl")
-    if language not in LANGUAGES:
-        raise ValidationError("bad_language", "Język musi być 'pl' albo 'en'.")
+    language = check_language(_cfg(config, "language"))
     reject_same_path(input_path, output_path)
 
     with open_as_wav(input_path) as (wav_path, info):

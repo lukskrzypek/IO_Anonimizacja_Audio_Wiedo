@@ -1,7 +1,8 @@
 """Odczyt i zapis WAV (stdlib ``wave`` + numpy) oraz MP3 (FFmpeg przez ``core.media``).
 
-Cały plik natywny nie jest trzymany w pamięci dłużej niż na czas zejścia do 16 kHz mono
-(wejście Whisper). Format wyjściowy jest taki jak wejściowy. WAV zapisujemy jako PCM 16-bit
+Cały plik natywny nie jest trzymany w pamięci: zejście do 16 kHz mono (wejście Whisper) idzie
+blokami, w pamięci jest tylko wynik i bieżący blok. Format wyjściowy jest taki jak wejściowy.
+WAV zapisujemy jako PCM 16-bit
 (wejście 8/24/32-bit jest kwantowane do 16 bitów). MP3 idzie przez tymczasowy WAV;
 bitrate po zapisie jest domyślny dla ``libmp3lame`` (``core.media.mux`` nie przyjmuje bitrate).
 """
@@ -99,8 +100,9 @@ def iter_frames(path: str) -> Iterator[np.ndarray]:
 def decode_16k_mono(path: str) -> np.ndarray:
     """Cały plik jako float32 mono 16 kHz (wejście dla Whisper)."""
     with open_as_wav(path) as (wav_path, info):
-        blocks = list(_iter_wav_blocks(wav_path))
-    return _to_16k_mono(blocks, info.sample_rate)
+        with wave.open(wav_path, "rb") as handle:
+            frames = handle.getnframes()
+        return _to_16k_mono(_iter_wav_blocks(wav_path), frames, info.sample_rate)
 
 
 @contextmanager
@@ -248,26 +250,49 @@ def _pcm24_to_float(raw: bytes) -> np.ndarray:
     return values.astype(np.float32) / 8388608.0
 
 
-def _to_16k_mono(blocks: list[np.ndarray], sample_rate: int) -> np.ndarray:
-    if not blocks:
-        return np.zeros(0, dtype=np.float32)
-    audio = np.concatenate(blocks, axis=1)
-    mono = audio.mean(axis=0) if audio.shape[0] > 1 else audio[0]
-    mono = np.ascontiguousarray(mono, dtype=np.float32)
-    if sample_rate == _TARGET_RATE:
-        return mono
-    if mono.size == 0:
-        return mono
-    n_out = int(round(mono.size * _TARGET_RATE / sample_rate))
-    if n_out <= 0:
-        return np.zeros(0, dtype=np.float32)
-    if mono.size == 1:
-        return np.full(n_out, mono[0], dtype=np.float32)
-    positions = np.minimum(
-        (np.arange(n_out, dtype=np.float64) * sample_rate) / _TARGET_RATE,
-        mono.size - 1,
-    )
-    return np.interp(positions, np.arange(mono.size, dtype=np.float64), mono).astype(np.float32)
+def _to_16k_mono(blocks: Iterator[np.ndarray], frames: int, sample_rate: int) -> np.ndarray:
+    """Miksuje do mono i interpoluje liniowo do 16 kHz, blok po bloku.
+
+    Próbka wyjściowa n leży w pozycji n * sample_rate / 16000 wejścia. Pozycje są liczone
+    w indeksach całego nagrania, więc wynik nie zależy od podziału na bloki. `frames` to
+    długość z nagłówka (rozmiar bufora); plik ucięty daje krótszy wynik.
+    """
+    resample = sample_rate != _TARGET_RATE
+    capacity = int(round(frames * _TARGET_RATE / sample_rate)) if resample else frames
+    out = np.zeros(capacity, dtype=np.float32)
+    seen = done = 0  # przeczytane próbki wejścia, zapisane próbki wyjścia
+    tail = np.zeros(0, dtype=np.float32)  # ostatnia próbka poprzedniego bloku
+    for block in blocks:
+        mono = block.mean(axis=0) if block.shape[0] > 1 else block[0]
+        if not resample:
+            out[seen : seen + mono.size] = mono
+            seen += mono.size
+            continue
+        window = np.concatenate((tail, mono))
+        first = seen - tail.size
+        seen += mono.size
+        # tylko pozycje przed ostatnią próbką okna: obaj sąsiedzi są już znani
+        ready = min(capacity, ((seen - 1) * _TARGET_RATE - 1) // sample_rate + 1)
+        if ready > done:
+            out[done:ready] = _interpolate(window, first, done, ready, sample_rate)
+            done = ready
+        tail = window[-1:]
+    if not resample:
+        return out[:seen]
+    total = int(round(seen * _TARGET_RATE / sample_rate))
+    if total > done and tail.size:
+        out[done:total] = _interpolate(tail, seen - 1, done, total, sample_rate)
+    return out[:total]
+
+
+def _interpolate(
+    window: np.ndarray, first: int, start: int, stop: int, sample_rate: int
+) -> np.ndarray:
+    """Próbki wyjściowe [start, stop) z okna zaczynającego się od próbki wejścia `first`."""
+    positions = (np.arange(start, stop, dtype=np.float64) * sample_rate) / _TARGET_RATE
+    known = np.arange(first, first + window.size, dtype=np.float64)
+    # poza ostatnią próbką np.interp powtarza jej wartość
+    return np.interp(positions, known, window).astype(np.float32)
 
 
 def _mp3_to_wav(path: str, workdir: Path) -> Path:

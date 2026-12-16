@@ -12,7 +12,22 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from core.errors import ValidationError
+
 from .settings import AudioModelError, AudioSettings, effective_device
+
+LANGUAGES = ("pl", "en")
+
+
+def check_language(language: object) -> str:
+    """Język z konfiguracji zadania. Brak lub inna wartość to błąd, nigdy autodetekcja."""
+    if language is None or language == "":
+        raise ValidationError(
+            "language_missing", "Brak języka w konfiguracji zadania. Wybierz 'pl' albo 'en'."
+        )
+    if not isinstance(language, str) or language not in LANGUAGES:
+        raise ValidationError("bad_language", "Język musi być 'pl' albo 'en'.")
+    return language
 
 
 @dataclass(frozen=True)
@@ -63,6 +78,7 @@ class FasterWhisperTranscriber:
             return _models[key]
 
     def transcribe(self, audio_16k_mono: np.ndarray, language: str) -> list[Word]:
+        check_language(language)
         if audio_16k_mono.size == 0:
             return []
         try:
