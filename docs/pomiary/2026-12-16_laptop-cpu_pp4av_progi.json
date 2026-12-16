@@ -1,0 +1,1024 @@
+{
+  "data": "2026-12-16",
+  "maszyna": "laptop-cpu",
+  "profil": "dev",
+  "commit": "8a96988",
+  "probka": "zbior publiczny pp4av, podzial dev/test (ziarno 42), obrazy jako 1-klatkowe klipy; przebieg: {'dataset': 'pp4av', 'profile': 'dev', 'detectors': ['face', 'plate'], 'min_conf': 0.05}",
+  "metryka": "precision i recall dla IoU >= 0.5 w funkcji progu ufnosci, osobno dev i test, per typ i per podgrupa",
+  "wynik": {
+    "dev": {
+      "obrazy_ocenione": 1331,
+      "obrazy_w_indeksie": 1331,
+      "bledy_odczytu": 0,
+      "obiekty_oznaczone": {
+        "face": 1090,
+        "plate": 1649
+      },
+      "czas_ms_na_obraz": {
+        "face": {
+          "mean": 594.1,
+          "median": 206.3
+        },
+        "plate": {
+          "mean": 838.8,
+          "median": 744.5
+        }
+      },
+      "progi": {
+        "0.05": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 98657,
+            "trafienia": 675,
+            "falszywe": 97982,
+            "pominiete": 415,
+            "precision": 0.0068,
+            "recall": 0.6193,
+            "f1": 0.0135
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 1328,
+            "trafienia": 1043,
+            "falszywe": 285,
+            "pominiete": 606,
+            "precision": 0.7854,
+            "recall": 0.6325,
+            "f1": 0.7007
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 99985,
+            "trafienia": 1718,
+            "falszywe": 98267,
+            "pominiete": 1021,
+            "precision": 0.0172,
+            "recall": 0.6272,
+            "f1": 0.0334
+          }
+        ],
+        "0.1": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 28025,
+            "trafienia": 643,
+            "falszywe": 27382,
+            "pominiete": 447,
+            "precision": 0.0229,
+            "recall": 0.5899,
+            "f1": 0.0442
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 1115,
+            "trafienia": 1002,
+            "falszywe": 113,
+            "pominiete": 647,
+            "precision": 0.8987,
+            "recall": 0.6076,
+            "f1": 0.725
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 29140,
+            "trafienia": 1645,
+            "falszywe": 27495,
+            "pominiete": 1094,
+            "precision": 0.0565,
+            "recall": 0.6006,
+            "f1": 0.1032
+          }
+        ],
+        "0.15": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 11896,
+            "trafienia": 611,
+            "falszywe": 11285,
+            "pominiete": 479,
+            "precision": 0.0514,
+            "recall": 0.5606,
+            "f1": 0.0941
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 1024,
+            "trafienia": 954,
+            "falszywe": 70,
+            "pominiete": 695,
+            "precision": 0.9316,
+            "recall": 0.5785,
+            "f1": 0.7138
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 12920,
+            "trafienia": 1565,
+            "falszywe": 11355,
+            "pominiete": 1174,
+            "precision": 0.1211,
+            "recall": 0.5714,
+            "f1": 0.1999
+          }
+        ],
+        "0.2": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 6303,
+            "trafienia": 582,
+            "falszywe": 5721,
+            "pominiete": 508,
+            "precision": 0.0923,
+            "recall": 0.5339,
+            "f1": 0.1574
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 962,
+            "trafienia": 923,
+            "falszywe": 39,
+            "pominiete": 726,
+            "precision": 0.9595,
+            "recall": 0.5597,
+            "f1": 0.707
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 7265,
+            "trafienia": 1505,
+            "falszywe": 5760,
+            "pominiete": 1234,
+            "precision": 0.2072,
+            "recall": 0.5495,
+            "f1": 0.3009
+          }
+        ],
+        "0.25": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 3917,
+            "trafienia": 555,
+            "falszywe": 3362,
+            "pominiete": 535,
+            "precision": 0.1417,
+            "recall": 0.5092,
+            "f1": 0.2217
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 923,
+            "trafienia": 894,
+            "falszywe": 29,
+            "pominiete": 755,
+            "precision": 0.9686,
+            "recall": 0.5421,
+            "f1": 0.6952
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 4840,
+            "trafienia": 1449,
+            "falszywe": 3391,
+            "pominiete": 1290,
+            "precision": 0.2994,
+            "recall": 0.529,
+            "f1": 0.3824
+          }
+        ],
+        "0.3": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 2701,
+            "trafienia": 529,
+            "falszywe": 2172,
+            "pominiete": 561,
+            "precision": 0.1959,
+            "recall": 0.4853,
+            "f1": 0.2791
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 878,
+            "trafienia": 861,
+            "falszywe": 17,
+            "pominiete": 788,
+            "precision": 0.9806,
+            "recall": 0.5221,
+            "f1": 0.6814
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 3579,
+            "trafienia": 1390,
+            "falszywe": 2189,
+            "pominiete": 1349,
+            "precision": 0.3884,
+            "recall": 0.5075,
+            "f1": 0.44
+          }
+        ],
+        "0.4": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 1492,
+            "trafienia": 479,
+            "falszywe": 1013,
+            "pominiete": 611,
+            "precision": 0.321,
+            "recall": 0.4394,
+            "f1": 0.371
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 794,
+            "trafienia": 784,
+            "falszywe": 10,
+            "pominiete": 865,
+            "precision": 0.9874,
+            "recall": 0.4754,
+            "f1": 0.6418
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 2286,
+            "trafienia": 1263,
+            "falszywe": 1023,
+            "pominiete": 1476,
+            "precision": 0.5525,
+            "recall": 0.4611,
+            "f1": 0.5027
+          }
+        ],
+        "0.5": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 937,
+            "trafienia": 437,
+            "falszywe": 500,
+            "pominiete": 653,
+            "precision": 0.4664,
+            "recall": 0.4009,
+            "f1": 0.4312
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 697,
+            "trafienia": 694,
+            "falszywe": 3,
+            "pominiete": 955,
+            "precision": 0.9957,
+            "recall": 0.4209,
+            "f1": 0.5916
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 1634,
+            "trafienia": 1131,
+            "falszywe": 503,
+            "pominiete": 1608,
+            "precision": 0.6922,
+            "recall": 0.4129,
+            "f1": 0.5173
+          }
+        ],
+        "0.6": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 603,
+            "trafienia": 363,
+            "falszywe": 240,
+            "pominiete": 727,
+            "precision": 0.602,
+            "recall": 0.333,
+            "f1": 0.4288
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 557,
+            "trafienia": 556,
+            "falszywe": 1,
+            "pominiete": 1093,
+            "precision": 0.9982,
+            "recall": 0.3372,
+            "f1": 0.5041
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 1160,
+            "trafienia": 919,
+            "falszywe": 241,
+            "pominiete": 1820,
+            "precision": 0.7922,
+            "recall": 0.3355,
+            "f1": 0.4714
+          }
+        ],
+        "0.7": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 391,
+            "trafienia": 280,
+            "falszywe": 111,
+            "pominiete": 810,
+            "precision": 0.7161,
+            "recall": 0.2569,
+            "f1": 0.3781
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 446,
+            "trafienia": 445,
+            "falszywe": 1,
+            "pominiete": 1204,
+            "precision": 0.9978,
+            "recall": 0.2699,
+            "f1": 0.4248
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 837,
+            "trafienia": 725,
+            "falszywe": 112,
+            "pominiete": 2014,
+            "precision": 0.8662,
+            "recall": 0.2647,
+            "f1": 0.4055
+          }
+        ],
+        "0.8": [
+          {
+            "typ": "face",
+            "oznaczenia": 1090,
+            "wykrycia": 217,
+            "trafienia": 177,
+            "falszywe": 40,
+            "pominiete": 913,
+            "precision": 0.8157,
+            "recall": 0.1624,
+            "f1": 0.2708
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 1649,
+            "wykrycia": 170,
+            "trafienia": 170,
+            "falszywe": 0,
+            "pominiete": 1479,
+            "precision": 1.0,
+            "recall": 0.1031,
+            "f1": 0.1869
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 2739,
+            "wykrycia": 387,
+            "trafienia": 347,
+            "falszywe": 40,
+            "pominiete": 2392,
+            "precision": 0.8966,
+            "recall": 0.1267,
+            "f1": 0.222
+          }
+        ]
+      },
+      "podgrupy_przy_wybranym_progu": {
+        "netherlands_day": {
+          "obrazy": 388,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 751,
+              "wykrycia": 603,
+              "trafienia": 239,
+              "falszywe": 364,
+              "pominiete": 512,
+              "precision": 0.3964,
+              "recall": 0.3182,
+              "f1": 0.353
+            },
+            {
+              "typ": "plate",
+              "oznaczenia": 498,
+              "wykrycia": 284,
+              "trafienia": 246,
+              "falszywe": 38,
+              "pominiete": 252,
+              "precision": 0.8662,
+              "recall": 0.494,
+              "f1": 0.6292
+            }
+          ]
+        },
+        "netherlands_night": {
+          "obrazy": 824,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 0,
+              "wykrycia": 5,
+              "trafienia": 0,
+              "falszywe": 5,
+              "pominiete": 0,
+              "precision": 0.0,
+              "recall": 1.0,
+              "f1": 0.0
+            },
+            {
+              "typ": "plate",
+              "oznaczenia": 884,
+              "wykrycia": 699,
+              "trafienia": 634,
+              "falszywe": 65,
+              "pominiete": 250,
+              "precision": 0.907,
+              "recall": 0.7172,
+              "f1": 0.801
+            }
+          ]
+        },
+        "strasbourg": {
+          "obrazy": 50,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 207,
+              "wykrycia": 197,
+              "trafienia": 122,
+              "falszywe": 75,
+              "pominiete": 85,
+              "precision": 0.6193,
+              "recall": 0.5894,
+              "f1": 0.604
+            },
+            {
+              "typ": "plate",
+              "oznaczenia": 82,
+              "wykrycia": 45,
+              "trafienia": 42,
+              "falszywe": 3,
+              "pominiete": 40,
+              "precision": 0.9333,
+              "recall": 0.5122,
+              "f1": 0.6614
+            }
+          ]
+        },
+        "stuttgart": {
+          "obrazy": 69,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 132,
+              "wykrycia": 132,
+              "trafienia": 76,
+              "falszywe": 56,
+              "pominiete": 56,
+              "precision": 0.5758,
+              "recall": 0.5758,
+              "f1": 0.5758
+            },
+            {
+              "typ": "plate",
+              "oznaczenia": 185,
+              "wykrycia": 87,
+              "trafienia": 80,
+              "falszywe": 7,
+              "pominiete": 105,
+              "precision": 0.9195,
+              "recall": 0.4324,
+              "f1": 0.5882
+            }
+          ]
+        }
+      }
+    },
+    "test": {
+      "obrazy_ocenione": 1872,
+      "obrazy_w_indeksie": 1872,
+      "bledy_odczytu": 0,
+      "obiekty_oznaczone": {
+        "face": 2507,
+        "plate": 6138
+      },
+      "czas_ms_na_obraz": {
+        "face": {
+          "mean": 155.1,
+          "median": 113.0
+        },
+        "plate": {
+          "mean": 687.0,
+          "median": 595.3
+        }
+      },
+      "progi": {
+        "0.05": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 50556,
+            "trafienia": 873,
+            "falszywe": 49683,
+            "pominiete": 1634,
+            "precision": 0.0173,
+            "recall": 0.3482,
+            "f1": 0.0329
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 3932,
+            "trafienia": 3178,
+            "falszywe": 754,
+            "pominiete": 2960,
+            "precision": 0.8082,
+            "recall": 0.5178,
+            "f1": 0.6312
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 54488,
+            "trafienia": 4051,
+            "falszywe": 50437,
+            "pominiete": 4594,
+            "precision": 0.0743,
+            "recall": 0.4686,
+            "f1": 0.1283
+          }
+        ],
+        "0.1": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 13921,
+            "trafienia": 770,
+            "falszywe": 13151,
+            "pominiete": 1737,
+            "precision": 0.0553,
+            "recall": 0.3071,
+            "f1": 0.0937
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 3343,
+            "trafienia": 2971,
+            "falszywe": 372,
+            "pominiete": 3167,
+            "precision": 0.8887,
+            "recall": 0.484,
+            "f1": 0.6267
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 17264,
+            "trafienia": 3741,
+            "falszywe": 13523,
+            "pominiete": 4904,
+            "precision": 0.2167,
+            "recall": 0.4327,
+            "f1": 0.2888
+          }
+        ],
+        "0.15": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 6229,
+            "trafienia": 672,
+            "falszywe": 5557,
+            "pominiete": 1835,
+            "precision": 0.1079,
+            "recall": 0.268,
+            "f1": 0.1538
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 2988,
+            "trafienia": 2776,
+            "falszywe": 212,
+            "pominiete": 3362,
+            "precision": 0.929,
+            "recall": 0.4523,
+            "f1": 0.6084
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 9217,
+            "trafienia": 3448,
+            "falszywe": 5769,
+            "pominiete": 5197,
+            "precision": 0.3741,
+            "recall": 0.3988,
+            "f1": 0.3861
+          }
+        ],
+        "0.2": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 3506,
+            "trafienia": 599,
+            "falszywe": 2907,
+            "pominiete": 1908,
+            "precision": 0.1708,
+            "recall": 0.2389,
+            "f1": 0.1992
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 2707,
+            "trafienia": 2569,
+            "falszywe": 138,
+            "pominiete": 3569,
+            "precision": 0.949,
+            "recall": 0.4185,
+            "f1": 0.5809
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 6213,
+            "trafienia": 3168,
+            "falszywe": 3045,
+            "pominiete": 5477,
+            "precision": 0.5099,
+            "recall": 0.3665,
+            "f1": 0.4264
+          }
+        ],
+        "0.25": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 2245,
+            "trafienia": 520,
+            "falszywe": 1725,
+            "pominiete": 1987,
+            "precision": 0.2316,
+            "recall": 0.2074,
+            "f1": 0.2189
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 2432,
+            "trafienia": 2350,
+            "falszywe": 82,
+            "pominiete": 3788,
+            "precision": 0.9663,
+            "recall": 0.3829,
+            "f1": 0.5484
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 4677,
+            "trafienia": 2870,
+            "falszywe": 1807,
+            "pominiete": 5775,
+            "precision": 0.6136,
+            "recall": 0.332,
+            "f1": 0.4309
+          }
+        ],
+        "0.3": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 1528,
+            "trafienia": 464,
+            "falszywe": 1064,
+            "pominiete": 2043,
+            "precision": 0.3037,
+            "recall": 0.1851,
+            "f1": 0.23
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 2215,
+            "trafienia": 2155,
+            "falszywe": 60,
+            "pominiete": 3983,
+            "precision": 0.9729,
+            "recall": 0.3511,
+            "f1": 0.516
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 3743,
+            "trafienia": 2619,
+            "falszywe": 1124,
+            "pominiete": 6026,
+            "precision": 0.6997,
+            "recall": 0.3029,
+            "f1": 0.4228
+          }
+        ],
+        "0.4": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 864,
+            "trafienia": 372,
+            "falszywe": 492,
+            "pominiete": 2135,
+            "precision": 0.4306,
+            "recall": 0.1484,
+            "f1": 0.2207
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 1791,
+            "trafienia": 1758,
+            "falszywe": 33,
+            "pominiete": 4380,
+            "precision": 0.9816,
+            "recall": 0.2864,
+            "f1": 0.4434
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 2655,
+            "trafienia": 2130,
+            "falszywe": 525,
+            "pominiete": 6515,
+            "precision": 0.8023,
+            "recall": 0.2464,
+            "f1": 0.377
+          }
+        ],
+        "0.5": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 511,
+            "trafienia": 289,
+            "falszywe": 222,
+            "pominiete": 2218,
+            "precision": 0.5656,
+            "recall": 0.1153,
+            "f1": 0.1915
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 1413,
+            "trafienia": 1394,
+            "falszywe": 19,
+            "pominiete": 4744,
+            "precision": 0.9866,
+            "recall": 0.2271,
+            "f1": 0.3692
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 1924,
+            "trafienia": 1683,
+            "falszywe": 241,
+            "pominiete": 6962,
+            "precision": 0.8747,
+            "recall": 0.1947,
+            "f1": 0.3185
+          }
+        ],
+        "0.6": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 308,
+            "trafienia": 208,
+            "falszywe": 100,
+            "pominiete": 2299,
+            "precision": 0.6753,
+            "recall": 0.083,
+            "f1": 0.1478
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 1111,
+            "trafienia": 1097,
+            "falszywe": 14,
+            "pominiete": 5041,
+            "precision": 0.9874,
+            "recall": 0.1787,
+            "f1": 0.3027
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 1419,
+            "trafienia": 1305,
+            "falszywe": 114,
+            "pominiete": 7340,
+            "precision": 0.9197,
+            "recall": 0.151,
+            "f1": 0.2593
+          }
+        ],
+        "0.7": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 187,
+            "trafienia": 137,
+            "falszywe": 50,
+            "pominiete": 2370,
+            "precision": 0.7326,
+            "recall": 0.0546,
+            "f1": 0.1017
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 751,
+            "trafienia": 747,
+            "falszywe": 4,
+            "pominiete": 5391,
+            "precision": 0.9947,
+            "recall": 0.1217,
+            "f1": 0.2169
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 938,
+            "trafienia": 884,
+            "falszywe": 54,
+            "pominiete": 7761,
+            "precision": 0.9424,
+            "recall": 0.1023,
+            "f1": 0.1845
+          }
+        ],
+        "0.8": [
+          {
+            "typ": "face",
+            "oznaczenia": 2507,
+            "wykrycia": 85,
+            "trafienia": 72,
+            "falszywe": 13,
+            "pominiete": 2435,
+            "precision": 0.8471,
+            "recall": 0.0287,
+            "f1": 0.0556
+          },
+          {
+            "typ": "plate",
+            "oznaczenia": 6138,
+            "wykrycia": 277,
+            "trafienia": 276,
+            "falszywe": 1,
+            "pominiete": 5862,
+            "precision": 0.9964,
+            "recall": 0.045,
+            "f1": 0.086
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 8645,
+            "wykrycia": 362,
+            "trafienia": 348,
+            "falszywe": 14,
+            "pominiete": 8297,
+            "precision": 0.9613,
+            "recall": 0.0403,
+            "f1": 0.0773
+          }
+        ]
+      },
+      "podgrupy_przy_wybranym_progu": {
+        "paris": {
+          "obrazy": 1450,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 2301,
+              "wykrycia": 403,
+              "trafienia": 232,
+              "falszywe": 171,
+              "pominiete": 2069,
+              "precision": 0.5757,
+              "recall": 0.1008,
+              "f1": 0.1716
+            },
+            {
+              "typ": "plate",
+              "oznaczenia": 5571,
+              "wykrycia": 3029,
+              "trafienia": 2716,
+              "falszywe": 313,
+              "pominiete": 2855,
+              "precision": 0.8967,
+              "recall": 0.4875,
+              "f1": 0.6316
+            }
+          ]
+        },
+        "switzerland": {
+          "obrazy": 372,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 52,
+              "wykrycia": 11,
+              "trafienia": 1,
+              "falszywe": 10,
+              "pominiete": 51,
+              "precision": 0.0909,
+              "recall": 0.0192,
+              "f1": 0.0317
+            },
+            {
+              "typ": "plate",
+              "oznaczenia": 449,
+              "wykrycia": 253,
+              "trafienia": 205,
+              "falszywe": 48,
+              "pominiete": 244,
+              "precision": 0.8103,
+              "recall": 0.4566,
+              "f1": 0.584
+            }
+          ]
+        },
+        "zurich": {
+          "obrazy": 50,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 154,
+              "wykrycia": 97,
+              "trafienia": 56,
+              "falszywe": 41,
+              "pominiete": 98,
+              "precision": 0.5773,
+              "recall": 0.3636,
+              "f1": 0.4462
+            },
+            {
+              "typ": "plate",
+              "oznaczenia": 118,
+              "wykrycia": 61,
+              "trafienia": 50,
+              "falszywe": 11,
+              "pominiete": 68,
+              "precision": 0.8197,
+              "recall": 0.4237,
+              "f1": 0.5587
+            }
+          ]
+        }
+      }
+    }
+  },
+  "progi_wybrane_na_dev": {
+    "face": 0.5,
+    "plate": 0.1
+  },
+  "liczebnosc_proby": {
+    "dev": 1331,
+    "test": 1872
+  },
+  "uwagi": "prog do tabel podgrup wybrany na dev (maks. F1), test bez strojenia; oceniane tylko typy oznaczane w zbiorze"
+}
