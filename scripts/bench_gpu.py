@@ -42,6 +42,31 @@ _SRC = _ROOT / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
+
+def _register_nvidia_dlls() -> list[str]:
+    """Dodaje katalogi DLL z pakietów ``nvidia-*`` (pip) do PATH i ścieżek ładowania (Windows).
+
+    Bez tego onnxruntime-gpu i ctranslate2 nie znajdują cublas/cudnn i spadają na CPU albo
+    kończą się błędem. PATH dziedziczą procesy robocze.
+    """
+    added: list[str] = []
+    for base in sys.path:
+        root = Path(base) / "nvidia"
+        if not root.is_dir():
+            continue
+        for dll in root.glob("**/bin/**/*.dll"):
+            folder = str(dll.parent)
+            if folder not in added:
+                added.append(folder)
+    for folder in added:
+        os.environ["PATH"] = folder + os.pathsep + os.environ.get("PATH", "")
+        if hasattr(os, "add_dll_directory"):
+            os.add_dll_directory(folder)
+    return added
+
+
+_NVIDIA_DLL_DIRS = _register_nvidia_dlls()
+
 SAMPLES: dict[str, tuple[int, int]] = {
     "720p": (1280, 720),
     "1080p": (1920, 1080),
@@ -129,11 +154,23 @@ class VramMonitor:
 
 
 def cuda_available() -> bool:
+    """Prawda tylko gdy sesja ONNX Runtime faktycznie startuje na CUDA (nie sama lista)."""
     try:
         import onnxruntime as ort
     except ImportError:
         return False
-    return "CUDAExecutionProvider" in ort.get_available_providers()
+    if "CUDAExecutionProvider" not in ort.get_available_providers():
+        return False
+    model = next((_ROOT / "models").glob("face_detection_yunet*.onnx"), None)
+    if model is None:
+        return True  # brak modelu do sprawdzenia: ufamy liście dostawców
+    try:
+        session = ort.InferenceSession(
+            str(model), providers=["CUDAExecutionProvider", "CPUExecutionProvider"]
+        )
+    except Exception:  # noqa: BLE001
+        return False
+    return session.get_providers()[0] == "CUDAExecutionProvider"
 
 
 # --- wyniki ---------------------------------------------------------------------------
@@ -564,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
     nvml = Nvml()
     cuda = cuda_available()
     wants_gpu = args.profile == "gpu"
-    use_gpu = cuda and nvml.ok
+    use_gpu = cuda and nvml.ok and wants_gpu  # profil dev zawsze mierzy CPU (punkt odniesienia)
     if wants_gpu and not use_gpu:
         msg("UWAGA: profil gpu, ale brak działającego CUDA/NVML. Wykonuję tylko pomiary CPU.")
     if not cuda:
