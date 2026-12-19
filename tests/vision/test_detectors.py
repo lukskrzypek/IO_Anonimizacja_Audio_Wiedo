@@ -74,17 +74,26 @@ def test_tile_grid_covers_frame() -> None:
 def test_settings_profiles_and_validation() -> None:
     dev = load_vision_settings("dev")
     gpu = load_vision_settings("gpu")
-    assert dev.plate_tiling == "auto"
-    assert gpu.plate_tiling == "auto"
-    assert dev.face_tiling == "auto"
-    assert dev.face_tiling_min_side == 1920
+    # dev: kafelki wyłączone (testy włączają jawnie); gpu: tablice zawsze, twarze od 1280 px
+    assert not dev.plate_tiles.enabled and not dev.face_tiles.enabled
+    assert gpu.plate_tiles.enabled and gpu.plate_tiles.min_width == 0
+    assert gpu.face_tiles.enabled and gpu.face_tiles.min_width == 1280
+    for cfg in (gpu.plate_tiles, gpu.face_tiles):
+        assert (cfg.size, cfg.overlap, cfg.global_pass) == (640, 0.25, True)
+        assert cfg.max_tiles_per_frame == 48 and cfg.full_every_n_frames == 5
     assert dev.face_model_path.is_absolute()
     with pytest.raises(ConfigError):
         settings_from_dict({"unknown": 1})
-    with pytest.raises(ConfigError):
-        settings_from_dict({"plate_tiling": "maybe"})
-    with pytest.raises(ConfigError):
-        settings_from_dict({"plate_tiling": "maybe"})
+    for bad in (
+        {"plate_tiles": {"overlap": 1.0}},
+        {"plate_tiles": {"size": 0}},
+        {"face_tiles": {"max_tiles_per_frame": 0}},
+        {"face_tiles": {"enabled": "yes"}},
+        {"face_tiles": {"nope": 1}},
+        {"face_tiles": "on"},
+    ):
+        with pytest.raises(ConfigError):
+            settings_from_dict(bad)
 
 
 def test_yunet_decodes_to_normalized_bbox(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -151,9 +160,7 @@ def test_yunet_tiling_shifts_box_by_tile_origin(monkeypatch: pytest.MonkeyPatch)
 
     session = _LaterTile()
     _patch_session(monkeypatch, session)
-    settings = settings_from_dict(
-        {"face_tiling": "on", "face_tile_size": tile, "face_tile_overlap": 0.2}
-    )
+    settings = settings_from_dict({"face_tiles": {"enabled": True, "size": tile, "overlap": 0.2}})
     detector = YuNetFaceDetector(settings, load_profile("dev"), "dev")
     found = detector.detect(_frame(width, height))
     assert session.calls == 1 + len(tiles)
@@ -168,10 +175,10 @@ def test_yunet_tiling_shifts_box_by_tile_origin(monkeypatch: pytest.MonkeyPatch)
     assert found[0].bbox[2] == pytest.approx(30 / width, abs=1e-3)
 
 
-def test_yunet_tiling_auto_skips_720p(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_yunet_tiling_min_width_skips_narrow_frames(monkeypatch: pytest.MonkeyPatch) -> None:
     session = _FakeSession(_yunet_outputs(None))
     _patch_session(monkeypatch, session)
-    settings = settings_from_dict({"face_tiling": "auto", "face_tiling_min_side": 1920})
+    settings = settings_from_dict({"face_tiles": {"enabled": True, "min_width": 1920}})
     detector = YuNetFaceDetector(settings, load_profile("dev"), "dev")
     assert detector.detect(_frame(1280, 720)) == []
     assert session.calls == 1

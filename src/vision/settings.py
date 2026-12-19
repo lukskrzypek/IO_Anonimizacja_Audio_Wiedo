@@ -26,25 +26,69 @@ def repo_root() -> Path:
 
 
 @dataclass(frozen=True)
+class TilesConfig:
+    """Kafelkowanie jednego detektora (``plate_tiles`` / ``face_tiles`` w profilu).
+
+    ``enabled`` i ``min_width`` decydują, czy klatka idzie w kafelkach; ``size`` i ``overlap``
+    opisują siatkę; ``global_pass`` dokłada przebieg na całej klatce; ``nms_iou`` i ``containment``
+    sterują scalaniem; ``max_tiles_per_frame`` to limit (przekroczenie zmienia siatkę, nie pomija
+    obszaru); ``full_every_n_frames`` to co ile klatek wideo robimy pełne kafelkowanie.
+    """
+
+    enabled: bool = False
+    size: int = 640
+    overlap: float = 0.25
+    global_pass: bool = True
+    nms_iou: float = 0.5
+    max_tiles_per_frame: int = 48
+    min_width: int = 0
+    full_every_n_frames: int = 5
+    containment: float = 0.9
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool) or not isinstance(self.global_pass, bool):
+            raise ConfigError("tiles: enabled i global_pass muszą być true/false.")
+        for name in ("size", "max_tiles_per_frame", "full_every_n_frames"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ConfigError(f"tiles.{name} musi być dodatnią liczbą całkowitą.")
+        if isinstance(self.min_width, bool) or not isinstance(self.min_width, int):
+            raise ConfigError("tiles.min_width musi być liczbą całkowitą >= 0.")
+        if self.min_width < 0:
+            raise ConfigError("tiles.min_width musi być liczbą całkowitą >= 0.")
+        if not 0.0 <= self.overlap < 1.0:
+            raise ConfigError("tiles.overlap musi być z zakresu [0, 1).")
+        for name in ("nms_iou", "containment"):
+            if not 0.0 < getattr(self, name) <= 1.0:
+                raise ConfigError(f"tiles.{name} musi być z zakresu (0, 1].")
+
+
+_TILES_FIELDS = frozenset(TilesConfig.__dataclass_fields__)
+
+
+def _tiles_config(name: str, raw: Any) -> TilesConfig:
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{name} musi być mapą.")
+    unknown = set(raw) - _TILES_FIELDS
+    if unknown:
+        raise ConfigError(f"Nieznane pola {name}: {', '.join(sorted(unknown))}.")
+    return TilesConfig(**raw)
+
+
+@dataclass(frozen=True)
 class VisionSettings:
     """Progi i ścieżki detektorów. Urządzenie i rozdzielczość biorą się z ``ProfileConfig``."""
 
     face_model_path: Path
     face_score_threshold: float
     face_nms_iou: float
-    face_tiling: str
-    face_tile_size: int
-    face_tile_overlap: float
-    face_tiling_min_side: int
+    face_tiles: TilesConfig
     plate_model_path: Path
     plate_input_size: int
     plate_score_threshold: float
     plate_nms_iou: float
     plate_output_decoded: bool
-    plate_tiling: str
-    plate_tile_size: int
-    plate_tile_overlap: float
-    plate_tiling_min_side: int
+    plate_tiles: TilesConfig
     text_model_path: Path
     text_det_side: int
     text_thresh: float
@@ -80,24 +124,12 @@ class VisionSettings:
         for name in ("face_nms_iou", "plate_nms_iou"):
             if not 0.0 < getattr(self, name) <= 1.0:
                 raise ConfigError(f"{name} musi być z zakresu (0, 1].")
-        for name in (
-            "plate_input_size",
-            "plate_tile_size",
-            "plate_tiling_min_side",
-            "face_tile_size",
-            "face_tiling_min_side",
-        ):
+        for name in ("plate_input_size",):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 raise ConfigError(f"{name} musi być dodatnią liczbą całkowitą.")
         if self.plate_input_size % 32 != 0:
             raise ConfigError("plate_input_size musi być wielokrotnością 32.")
-        for name in ("plate_tile_overlap", "face_tile_overlap"):
-            if not 0.0 <= getattr(self, name) < 1.0:
-                raise ConfigError(f"{name} musi być z zakresu [0, 1).")
-        for name in ("plate_tiling", "face_tiling"):
-            if getattr(self, name) not in VALID_TILING:
-                raise ConfigError(f"{name} musi być off, auto albo on.")
         if self.mask_mode not in VALID_MASK_MODES:
             raise ConfigError("mask_mode musi być pixelate albo blur.")
         for name in (
@@ -154,19 +186,13 @@ _DEFAULTS: dict[str, Any] = {
     "face_model_path": "models/face_detection_yunet_2023mar.onnx",
     "face_score_threshold": 0.6,
     "face_nms_iou": 0.3,
-    "face_tiling": "auto",
-    "face_tile_size": 960,
-    "face_tile_overlap": 0.2,
-    "face_tiling_min_side": 1920,
+    "face_tiles": {},
     "plate_model_path": "models/yolo-v9-t-640-license-plates-end2end.onnx",
     "plate_input_size": 640,
     "plate_score_threshold": 0.15,
     "plate_nms_iou": 0.45,
     "plate_output_decoded": False,
-    "plate_tiling": "auto",
-    "plate_tile_size": 960,
-    "plate_tile_overlap": 0.2,
-    "plate_tiling_min_side": 2400,
+    "plate_tiles": {},
     "text_model_path": "models/text_detection_en_ppocrv3_2023may.onnx",
     "text_det_side": 960,
     "text_thresh": 0.3,
@@ -224,19 +250,13 @@ def settings_from_dict(section: dict[str, Any]) -> VisionSettings:
             face_model_path=face_path if face_path.is_absolute() else root / face_path,
             face_score_threshold=float(merged["face_score_threshold"]),
             face_nms_iou=float(merged["face_nms_iou"]),
-            face_tiling=_tiling_mode(merged["face_tiling"]),
-            face_tile_size=merged["face_tile_size"],
-            face_tile_overlap=float(merged["face_tile_overlap"]),
-            face_tiling_min_side=merged["face_tiling_min_side"],
+            face_tiles=_tiles_config("face_tiles", merged["face_tiles"]),
             plate_model_path=plate_path if plate_path.is_absolute() else root / plate_path,
             plate_input_size=merged["plate_input_size"],
             plate_score_threshold=float(merged["plate_score_threshold"]),
             plate_nms_iou=float(merged["plate_nms_iou"]),
             plate_output_decoded=bool(merged["plate_output_decoded"]),
-            plate_tiling=_tiling_mode(merged["plate_tiling"]),
-            plate_tile_size=merged["plate_tile_size"],
-            plate_tile_overlap=float(merged["plate_tile_overlap"]),
-            plate_tiling_min_side=merged["plate_tiling_min_side"],
+            plate_tiles=_tiles_config("plate_tiles", merged["plate_tiles"]),
             text_model_path=text_path if text_path.is_absolute() else root / text_path,
             text_det_side=merged["text_det_side"],
             text_thresh=float(merged["text_thresh"]),

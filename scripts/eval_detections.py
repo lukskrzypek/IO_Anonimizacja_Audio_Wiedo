@@ -256,7 +256,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--max-groups", type=int, default=12, help="Maks. podgrup w tabelach.")
     parser.add_argument("--machine", choices=["laptop-cpu", "rtx3060ti"], help="Tryb --index.")
-    parser.add_argument("--profile", choices=["dev", "gpu"], default="dev", help="Tryb --index.")
+    parser.add_argument(
+        "--profile",
+        choices=["dev", "gpu"],
+        help="Tryb --index. Przy --pred-jsonl profil bierze się z `_meta` pliku wyników "
+        "(faktycznie użyty); to pole służy tylko dla --pred-dir.",
+    )
     parser.add_argument(
         "--measure-dir", type=Path, default=_POMIARY, help="Gdzie zapisać pomiar (tryb --index)."
     )
@@ -277,7 +282,32 @@ def main(argv: list[str] | None = None) -> int:
         default=_DEFAULT_IOU,
         help="Próg IoU (domyślnie 0,5).",
     )
+    parser.add_argument(
+        "--protocol",
+        action="store_true",
+        help="Protokół pomiaru (z --index i --pred-jsonl): IoU, pokrycie, rozmiary, Wilson.",
+    )
+    parser.add_argument(
+        "--coverage-min",
+        type=float,
+        default=_DEFAULT_COVERAGE,
+        help="Pokrycie: GT trafione, gdy wykrycia pokrywają co najmniej tę część pola (0,5).",
+    )
+    parser.add_argument(
+        "--min-height-px",
+        default=",".join(f"{v:g}" for v in _DEFAULT_MIN_HEIGHTS),
+        help="Minimalne wysokości ramek w px, po przecinku; osobny raport dla każdej (24,48).",
+    )
+    parser.add_argument(
+        "--min-conf",
+        type=float,
+        default=_DEFAULT_PROTOCOL_CONF,
+        help="Próg ufności wykryć w trybie --protocol (0,5).",
+    )
+    parser.add_argument("--tag", help="Dopisek do nazwy plików pomiaru (tryb --protocol).")
     args = parser.parse_args(argv)
+    if args.index is not None and args.protocol:
+        return _main_protocol(args, parser)
     if args.index is not None:
         return _main_dataset(args, parser)
     if args.truth is None or args.predictions is None:
@@ -836,6 +866,27 @@ def sweep_record(
     }
 
 
+UNKNOWN_PROFILE = "nieznany"
+
+
+def resolve_profile(meta: dict[str, Any] | None, declared: str | None) -> str:
+    """Profil do pola `profil` pomiaru: faktycznie użyty (z `_meta` wyników), nie z domyślnej flagi.
+
+    Gdy `--profile` jest podany i różni się od `_meta`, wygrywa `_meta` (ostrzeżenie na stderr).
+    Bez `_meta` zostaje flaga, a bez flagi ``nieznany``.
+    """
+    used = meta.get("profile") if meta else None
+    if isinstance(used, str) and used:
+        if declared and declared != used:
+            print(
+                f"Uwaga: --profile {declared} różni się od profilu z pliku wyników ({used}); "
+                f"zapisuję {used}.",
+                file=sys.stderr,
+            )
+        return used
+    return declared or UNKNOWN_PROFILE
+
+
 def _main_sweep(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     if args.machine is None:
         parser.error("tryb --pred-jsonl wymaga --machine")
@@ -887,7 +938,7 @@ def _main_sweep(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             results,
             iou_threshold=args.iou,
             machine=args.machine,
-            profile=args.profile,
+            profile=resolve_profile(results.meta, args.profile),
         )
         args.measure_dir.mkdir(parents=True, exist_ok=True)
         base = args.measure_dir / f"{record['data']}_{args.machine}_{index['dataset']}_progi"
@@ -923,7 +974,11 @@ def _main_dataset(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
             print("Podzbiór debugowy: pomiaru nie zapisano (użyj --force-measurement).")
             return 0
         record = measurement_record(
-            index, reports, iou_threshold=args.iou, machine=args.machine, profile=args.profile
+            index,
+            reports,
+            iou_threshold=args.iou,
+            machine=args.machine,
+            profile=args.profile or UNKNOWN_PROFILE,
         )
         args.measure_dir.mkdir(parents=True, exist_ok=True)
         base = args.measure_dir / f"{record['data']}_{args.machine}_{index['dataset']}_ewaluacja"
@@ -937,6 +992,417 @@ def _main_dataset(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         return 1
     except OSError:
         print(_WRITE, file=sys.stderr)
+        return 1
+    return 0
+
+
+# --- protokół pomiaru (docs/zbior_testowy.md, „Protokół pomiaru”) ---------------------
+
+_Z95 = 1.959963984540054
+_DEFAULT_COVERAGE = 0.5
+_DEFAULT_PROTOCOL_CONF = 0.5
+_DEFAULT_MIN_HEIGHTS = (24.0, 48.0)
+_BUCKET_EDGES = (12.0, 24.0, 48.0, 96.0)
+_ALL_SIZES = "wszystkie rozmiary (drugorzędny)"
+_EXCLUDED_GROUPS = ("fisheye",)
+METRICS = ("recall_iou", "precision_iou", "recall_pokrycie")
+
+
+def wilson_interval(successes: int, total: int, z: float = _Z95) -> tuple[float, float]:
+    """95% przedział ufności Wilsona dla proporcji. Dla ``total == 0``: (0, 1) (brak informacji)."""
+    if total < 0 or successes < 0 or successes > total:
+        raise ValueError("successes musi mieścić się w 0..total")
+    if total == 0:
+        return 0.0, 1.0
+    p = successes / total
+    z2 = z * z
+    denom = 1 + z2 / total
+    center = (p + z2 / (2 * total)) / denom
+    half = z * ((p * (1 - p) / total + z2 / (4 * total * total)) ** 0.5) / denom
+    low = 0.0 if successes == 0 else max(0.0, center - half)
+    high = 1.0 if successes == total else min(1.0, center + half)
+    return low, high
+
+
+def coverage_fraction(
+    truth_box: tuple[float, float, float, float],
+    boxes: list[tuple[float, float, float, float]],
+) -> float:
+    """Jaka część pola ``truth_box`` jest zakryta sumą ramek ``boxes`` (zakładki liczone raz)."""
+    tx1, ty1 = truth_box[0], truth_box[1]
+    tx2, ty2 = tx1 + truth_box[2], ty1 + truth_box[3]
+    area = truth_box[2] * truth_box[3]
+    if area <= 0:
+        return 0.0
+    clipped: list[tuple[float, float, float, float]] = []
+    for x, y, w, h in boxes:
+        x1, y1, x2, y2 = max(x, tx1), max(y, ty1), min(x + w, tx2), min(y + h, ty2)
+        if x2 > x1 and y2 > y1:
+            clipped.append((x1, y1, x2, y2))
+    if not clipped:
+        return 0.0
+    xs = sorted({c[0] for c in clipped} | {c[2] for c in clipped})
+    covered = 0.0
+    for left, right in zip(xs, xs[1:], strict=False):
+        spans = sorted((c[1], c[3]) for c in clipped if c[0] <= left and c[2] >= right)
+        length = 0.0
+        end = float("-inf")
+        for y1, y2 in spans:
+            if y2 <= end:
+                continue
+            length += y2 - max(y1, end)
+            end = y2
+        covered += (right - left) * length
+    return min(1.0, covered / area)
+
+
+@dataclass(frozen=True)
+class TruthObject:
+    kind: str
+    height_px: float
+    iou_hit: bool
+    coverage: float
+
+
+@dataclass(frozen=True)
+class PredObject:
+    kind: str
+    height_px: float
+    matched: bool
+
+
+def protocol_objects(
+    truth: list[Detection],
+    predictions: list[Detection],
+    image_height: float,
+    *,
+    iou_threshold: float = _DEFAULT_IOU,
+) -> tuple[list[TruthObject], list[PredObject]]:
+    """Cechy obiektów jednego obrazu: trafienie IoU, pokrycie i wysokość w pikselach.
+
+    Dopasowanie IoU (1:1) robi się na wszystkich obiektach, a filtr rozmiaru stosuje się dopiero
+    przy zliczaniu, żeby ucięcie małych obiektów nie zmieniało par. Pokrycie: ułamek pola GT
+    zakryty sumą wykryć tego samego typu. Obiekty bez ramki (audio) są pomijane.
+    """
+    pairs = match_detections(truth, predictions, iou_threshold=iou_threshold)
+    hit_truth = {t for t, _p in pairs}
+    hit_pred = {p for _t, p in pairs}
+    truth_objects: list[TruthObject] = []
+    for index, item in enumerate(truth):
+        if item.bbox is None:
+            continue
+        same = [p.bbox for p in predictions if p.type == item.type and p.bbox is not None]
+        truth_objects.append(
+            TruthObject(
+                item.type,
+                item.bbox[3] * image_height,
+                index in hit_truth,
+                coverage_fraction(item.bbox, same),
+            )
+        )
+    pred_objects = [
+        PredObject(item.type, item.bbox[3] * image_height, index in hit_pred)
+        for index, item in enumerate(predictions)
+        if item.bbox is not None
+    ]
+    return truth_objects, pred_objects
+
+
+@dataclass(frozen=True)
+class SizeSlice:
+    name: str
+    low: float
+    high: float | None  # wykluczone; None = bez górnej granicy
+    kind: str  # "wszystkie" | "prog" | "koszyk"
+
+    def contains(self, height_px: float) -> bool:
+        return height_px >= self.low and (self.high is None or height_px < self.high)
+
+
+def build_slices(min_heights: tuple[float, ...]) -> list[SizeSlice]:
+    """Wszystkie rozmiary (drugorzędny), progi ``--min-height-px`` i koszyki rozmiaru."""
+    slices = [SizeSlice(_ALL_SIZES, 0.0, None, "wszystkie")]
+    for value in sorted(set(min_heights)):
+        slices.append(SizeSlice(f"wysokość ≥ {value:g} px", value, None, "prog"))
+    edges = _BUCKET_EDGES
+    slices.append(SizeSlice(f"< {edges[0]:g} px", 0.0, edges[0], "koszyk"))
+    for low, high in zip(edges, edges[1:], strict=False):
+        slices.append(SizeSlice(f"{low:g}–{high:g} px", low, high, "koszyk"))
+    slices.append(SizeSlice(f"≥ {edges[-1]:g} px", edges[-1], None, "koszyk"))
+    return slices
+
+
+def _cell(successes: int, total: int) -> dict[str, Any]:
+    low, high = wilson_interval(successes, total)
+    return {
+        "k": successes,
+        "n": total,
+        "wartosc": None if total == 0 else round(successes / total, 4),
+        "ci95_dol": None if total == 0 else round(low, 4),
+        "ci95_gora": None if total == 0 else round(high, 4),
+    }
+
+
+def protocol_cells(
+    truths: list[TruthObject],
+    preds: list[PredObject],
+    size_slice: SizeSlice,
+    *,
+    coverage_min: float,
+) -> dict[str, dict[str, Any]]:
+    """Trzy metryki dla jednego typu i jednego przekroju rozmiaru."""
+    truth_in = [t for t in truths if size_slice.contains(t.height_px)]
+    pred_in = [p for p in preds if size_slice.contains(p.height_px)]
+    return {
+        "recall_iou": _cell(sum(t.iou_hit for t in truth_in), len(truth_in)),
+        "precision_iou": _cell(sum(p.matched for p in pred_in), len(pred_in)),
+        "recall_pokrycie": _cell(sum(t.coverage >= coverage_min for t in truth_in), len(truth_in)),
+    }
+
+
+@dataclass
+class ProtocolScope:
+    scope: str
+    images: int
+    truths: dict[str, list[TruthObject]]
+    preds: dict[str, list[PredObject]]
+
+
+def evaluate_protocol(
+    index_path: Path,
+    results: JsonlResults,
+    *,
+    min_conf: float = _DEFAULT_PROTOCOL_CONF,
+    iou_threshold: float = _DEFAULT_IOU,
+) -> tuple[list[ProtocolScope], dict[str, int]]:
+    """Zbiera obiekty z obrazów obecnych w JSONL, osobno dla splitów i łącznie.
+
+    Wyłączone: grupy z ``_EXCLUDED_GROUPS`` (fisheye) oraz obrazy z błędem odczytu.
+    Zwraca też liczniki pominięć.
+    """
+    _check_threshold(iou_threshold)
+    index = _load_index(index_path)
+    kinds = [k for k in _TYPE_ORDER if k in index.get("types", [])]
+    order: list[str] = []
+    per: dict[str, ProtocolScope] = {}
+    skipped = {"fisheye": 0, "blad_odczytu": 0, "bez_wiersza_w_jsonl": 0}
+    for item in index["images"]:
+        if item["group"] in _EXCLUDED_GROUPS or item["split"] in _EXCLUDED_GROUPS:
+            skipped["fisheye"] += 1
+            continue
+        if item["id"] not in results.predictions:
+            skipped["bez_wiersza_w_jsonl"] += 1
+            continue
+        if item["id"] in results.errors:
+            skipped["blad_odczytu"] += 1
+            continue
+        truth, _media = load_detections(
+            index_path.parent / "annotations" / item["split"] / f"{item['id']}.json"
+        )
+        truth = [d for d in truth if d.type in kinds]
+        preds = [
+            d
+            for d in results.predictions[item["id"]]
+            if d.type in kinds and d.confidence >= min_conf
+        ]
+        t_objs, p_objs = protocol_objects(
+            truth, preds, float(item["height"]), iou_threshold=iou_threshold
+        )
+        if item["split"] not in per:
+            order.append(item["split"])
+            per[item["split"]] = ProtocolScope(
+                item["split"], 0, {k: [] for k in kinds}, {k: [] for k in kinds}
+            )
+        scope = per[item["split"]]
+        scope.images += 1
+        for t_obj in t_objs:
+            scope.truths[t_obj.kind].append(t_obj)
+        for p_obj in p_objs:
+            scope.preds[p_obj.kind].append(p_obj)
+    ordered = [s for s in _SPLIT_ORDER if s in per] + sorted(
+        s for s in per if s not in _SPLIT_ORDER
+    )
+    scopes = [per[s] for s in ordered]
+    if len(scopes) > 1:
+        scopes.append(
+            ProtocolScope(
+                "razem",
+                sum(s.images for s in scopes),
+                {k: [o for s in scopes for o in s.truths[k]] for k in kinds},
+                {k: [o for s in scopes for o in s.preds[k]] for k in kinds},
+            )
+        )
+    return scopes, skipped
+
+
+def protocol_result(
+    scopes: list[ProtocolScope], slices: list[SizeSlice], *, coverage_min: float
+) -> dict[str, Any]:
+    """Wynik: ``scope -> typ -> przekrój rozmiaru -> metryka -> komórka``."""
+    return {
+        s.scope: {
+            "obrazy": s.images,
+            "typy": {
+                kind: {
+                    sl.name: protocol_cells(
+                        s.truths[kind], s.preds[kind], sl, coverage_min=coverage_min
+                    )
+                    for sl in slices
+                }
+                for kind in s.truths
+            },
+        }
+        for s in scopes
+    }
+
+
+def _fmt_cell(cell: dict[str, Any]) -> str:
+    if cell["n"] == 0:
+        return "n/d (0)"
+    return (
+        f"{cell['wartosc'] * 100:.1f}% [{cell['ci95_dol'] * 100:.1f}–"
+        f"{cell['ci95_gora'] * 100:.1f}] ({cell['k']}/{cell['n']})"
+    )
+
+
+def format_protocol_report(
+    index: dict[str, Any],
+    result: dict[str, Any],
+    skipped: dict[str, int],
+    *,
+    min_conf: float,
+    iou_threshold: float,
+    coverage_min: float,
+    meta: dict[str, Any] | None,
+) -> str:
+    lines = [
+        f"# Protokół pomiaru: {index.get('dataset', '?')}",
+        "",
+        f"Próg ufności wykryć: {min_conf:g}. IoU ≥ {iou_threshold:g}. "
+        "Pokrycie: GT trafione, gdy wykrycia "
+        f"tego samego typu zakrywają ≥ {coverage_min * 100:.0f}% jego pola. "
+        "Komórka: wartość [95% przedział Wilsona] (trafienia/liczność).",
+        "Rozmiar = wysokość ramki w pikselach oryginału. Dopasowanie IoU 1:1 na wszystkich "
+        "obiektach, "
+        "filtr rozmiaru przy zliczaniu: recall liczy GT w przekroju, precision wykrycia "
+        "w przekroju "
+        "(wg ich własnej wysokości). Pokrycie nie ma precision.",
+        "Fisheye wyłączony z wyniku (pominięte obrazy: "
+        f"{skipped['fisheye']}); obrazy bez wiersza w JSONL: {skipped['bez_wiersza_w_jsonl']}; "
+        f"z błędem odczytu: {skipped['blad_odczytu']}.",
+    ]
+    if meta:
+        lines.append(
+            f"Przebieg: profil {meta.get('profile')}, "
+            f"konfiguracja {meta.get('config', 'domyślna')}, "
+            f"detektory {','.join(meta.get('detectors', []))}, "
+            f"próg wejściowy {meta.get('min_conf')}."
+        )
+    lines.append("")
+    for scope, body in result.items():
+        for kind, by_slice in body["typy"].items():
+            lines.extend(
+                [
+                    f"## {scope}: {kind} (obrazy: {body['obrazy']})",
+                    "",
+                    "| rozmiar | GT | recall (IoU) | precision (IoU) | recall (pokrycie) |",
+                    "|---|---:|---|---|---|",
+                ]
+            )
+            for name, cells in by_slice.items():
+                lines.append(
+                    f"| {name} | {cells['recall_iou']['n']} | {_fmt_cell(cells['recall_iou'])} | "
+                    f"{_fmt_cell(cells['precision_iou'])} | {_fmt_cell(cells['recall_pokrycie'])} |"
+                )
+            lines.append("")
+    return "\n".join(lines)
+
+
+def _parse_heights(text: str) -> tuple[float, ...]:
+    try:
+        values = tuple(float(v) for v in text.split(",") if v.strip())
+    except ValueError as exc:
+        raise ValidationError("annotations_invalid", "--min-height-px: lista liczb.") from exc
+    if any(v <= 0 for v in values):
+        raise ValidationError("annotations_invalid", "--min-height-px: liczby większe od 0.")
+    return values
+
+
+def _main_protocol(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    if args.pred_jsonl is None or args.machine is None:
+        parser.error("--protocol wymaga --index, --pred-jsonl i --machine")
+    try:
+        _check_threshold(args.iou)
+        if not 0 < args.coverage_min <= 1:
+            raise ValidationError("annotations_invalid", "--coverage-min: liczba z (0, 1].")
+        heights = _parse_heights(args.min_height_px)
+        index = _load_index(args.index)
+        if index.get("limit") is not None and not args.force_measurement:
+            print("Podzbiór debugowy (--limit): użyj --force-measurement.", file=sys.stderr)
+            return 1
+        results = load_jsonl_results(args.pred_jsonl)
+        scopes, skipped = evaluate_protocol(
+            args.index, results, min_conf=args.min_conf, iou_threshold=args.iou
+        )
+        if not scopes:
+            print("Brak obrazów z indeksu w pliku wyników.", file=sys.stderr)
+            return 1
+        slices = build_slices(heights)
+        result = protocol_result(scopes, slices, coverage_min=args.coverage_min)
+        table = format_protocol_report(
+            index,
+            result,
+            skipped,
+            min_conf=args.min_conf,
+            iou_threshold=args.iou,
+            coverage_min=args.coverage_min,
+            meta=results.meta,
+        )
+        print(table, end="")
+        in_index = sum(1 for i in index["images"] if i["group"] not in _EXCLUDED_GROUPS)
+        record = {
+            "data": date.today().isoformat(),
+            "maszyna": args.machine,
+            "profil": resolve_profile(results.meta, args.profile),
+            "commit": _commit(),
+            "probka": (
+                f"zbior publiczny {index.get('dataset')} bez fisheye; plik {args.pred_jsonl.name}; "
+                f"przebieg: {results.meta}"
+            ),
+            "metryka": (
+                f"protokol pomiaru: recall/precision IoU >= {args.iou}, pokrycie >= "
+                f"{args.coverage_min}, rozmiar = wysokosc ramki w px, przedzial Wilsona 95%"
+            ),
+            "parametry": {
+                "min_conf": args.min_conf,
+                "iou": args.iou,
+                "coverage_min": args.coverage_min,
+                "min_height_px": list(heights),
+                "koszyki_px": list(_BUCKET_EDGES),
+            },
+            "wynik": result,
+            "pominiete": skipped,
+            "liczebnosc_proby": {s.scope: s.images for s in scopes},
+            "obrazy_w_indeksie_bez_fisheye": in_index,
+            # ostatni zakres to „razem” (albo jedyny split)
+            "pelny_przebieg": scopes[-1].images == in_index,
+            "uwagi": "wynik glowny = przekroj progowy; wszystkie rozmiary: drugorzedny",
+        }
+        args.measure_dir.mkdir(parents=True, exist_ok=True)
+        tag = f"_{args.tag}" if args.tag else ""
+        base = args.measure_dir / (
+            f"{record['data']}_{args.machine}_{index['dataset']}_protokol{tag}"
+        )
+        base.with_suffix(".json").write_text(
+            json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        base.with_suffix(".md").write_text(table, encoding="utf-8")
+        print(f"\nZapisano pomiar: {base.name}.json i .md w {args.measure_dir.name}/")
+    except ValidationError as exc:
+        print(exc.message_pl, file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as exc:
+        print(f"{_WRITE} ({type(exc).__name__})", file=sys.stderr)
         return 1
     return 0
 

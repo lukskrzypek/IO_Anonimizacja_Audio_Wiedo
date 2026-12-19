@@ -16,7 +16,76 @@ Stan prac i znane problemy: `STATUS.md`. Kontrakty między modułami: `CONTRACTS
 - Maszyna z GPU (profil `gpu`): karta NVIDIA (docelowo RTX 3060 Ti, 8 GB VRAM) ze sterownikiem CUDA
   zgodnym z zainstalowanym `onnxruntime-gpu` (niesprawdzone na GPU).
 
-## Instalacja
+## Szybki start
+
+Z czystego klonu, w PowerShell (5.1 lub 7), w katalogu repozytorium. Wybierz **jedną** ścieżkę:
+`cpu` (laptop, profil `dev`) albo `gpu` (komputer z RTX, profil `gpu`). Nigdy obu w jednym venv.
+Potrzebne: Python 3.11+ (launcher `py`), FFmpeg z `ffprobe` na `PATH` (`winget install Gyan.FFmpeg`), internet w kroku 3.
+
+**1. Środowisko wirtualne**
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+```
+
+**2. Instalacja** (jedna komenda)
+
+```powershell
+pip install -e ".[dev,vision,audio,plates,cpu]"    # laptop (profil dev)
+pip install -e ".[dev,vision,audio,plates,gpu]"    # komputer z RTX (profil gpu)
+```
+
+Tylko ścieżka RTX: `faster-whisper` dociąga CPU-owy `onnxruntime`, który psuje `onnxruntime-gpu`. Zaraz po instalacji:
+
+```powershell
+pip uninstall -y onnxruntime
+pip install --force-reinstall --no-deps onnxruntime-gpu==1.32.0
+```
+
+Na RTX potrzebny jest też sterownik NVIDIA z CUDA 12 i cuDNN 9 (niesprawdzone na GPU). Ścieżka `cpu` nie wymaga niczego więcej.
+
+**3. Modele** (jednorazowo, idempotentnie: ponowne uruchomienie niczego nie pobiera)
+
+```powershell
+python scripts/download_models.py --profile dev    # laptop
+python scripts/download_models.py --profile gpu    # RTX
+```
+
+Na końcu skrypt wypisuje podsumowanie i zmienne do ustawienia; wklej je do sesji, np.:
+
+```powershell
+$env:APP_PROFILE = "dev"                               # albo "gpu"
+```
+
+`ANON_AUDIO_MODEL_DIR` jest opcjonalna: bez niej moduł audio używa `<korzeń repo>/models`, jeśli ten katalog
+istnieje; jawna zmienna ma pierwszeństwo. `scripts/doctor.py` sprawdza też, że pliki `.md/.py/.yaml/.json/.js/.html/.css`
+są w UTF-8 bez BOM (lista błędnych plików w raporcie). *Niesprawdzone poza testami `tests/test_doctor.py`.*
+
+**4. Preflight**
+
+```powershell
+python scripts/doctor.py
+```
+
+Każda pozycja to `OK`, `BRAK` (krytyczne, kod wyjścia 1) albo `UWAGA`; przy braku skrypt podaje dokładną komendę naprawy.
+Przed dalszymi krokami powinno być `0 BRAK`. Tego samego `doctor.py` woła `scripts\check.ps1`.
+
+**5. Konto i uruchomienie**
+
+```powershell
+$env:ANON_SECURITY_DIR = "storage"
+$env:ANON_MASTER_PASSPHRASE = "<własne hasło główne, min. 10 znaków>"
+python scripts/create_user.py --login redaktor1       # pyta o hasło, wypisuje sekret TOTP
+python scripts/make_samples.py                        # próbki do data/samples/
+python -m core.pipeline data/samples/sample_720p.mp4 data/output/sample_720p_anon.mp4 --scope face audio
+uvicorn api.main:app --app-dir src                    # GUI: http://127.0.0.1:8000/static/index.html
+```
+
+Szczegóły i opis extras niżej. Przy problemach: `python scripts/doctor.py` mówi, co naprawić.
+
+## Instalacja (szczegóły)
 
 Zawsze w osobnym środowisku wirtualnym (PowerShell). Na laptopie venv powstaje z extra `cpu`,
 na komputerze z RTX z extra `gpu` — nigdy z obu w tym samym środowisku:
@@ -32,7 +101,8 @@ Extras (`pyproject.toml`):
 | Extra | Zawartość |
 |---|---|
 | `vision` | `opencv-python-headless` (detekcja i maskowanie obrazu) |
-| `audio` | `faster-whisper`, `ctranslate2` (WAV przez bibliotekę standardową; MP3 przez FFmpeg na `PATH`) |
+| `audio` | `faster-whisper`, `ctranslate2`, `huggingface_hub` (WAV przez bibliotekę standardową; MP3 przez FFmpeg na `PATH`) |
+| `plates` | `open-image-models` (tablice) |
 | `cpu` | `onnxruntime` |
 | `gpu` | `onnxruntime-gpu` (wyklucza się z `cpu`; nie instaluj obu) |
 | `dev` | `pytest`, `ruff`, `mypy`, `httpx`, `types-PyYAML` |
@@ -40,13 +110,13 @@ Extras (`pyproject.toml`):
 Laptop (CPU):
 
 ```powershell
-pip install -e ".[dev,vision,audio,cpu]"
+pip install -e ".[dev,vision,audio,plates,cpu]"
 ```
 
 Maszyna z RTX (GPU):
 
 ```powershell
-pip install -e ".[dev,vision,audio,gpu]"
+pip install -e ".[dev,vision,audio,plates,gpu]"
 ```
 
 ### Procedura dla GPU (niesprawdzone na GPU)
@@ -215,7 +285,7 @@ docs/        decyzje.md, wcag_checklist.md, zbior_testowy.md
 ## Rozwiązywanie problemów
 
 - `pytest` zgłasza `No module named 'cryptography'` albo `faster_whisper`: zainstaluj extras
-  (`pip install -e ".[dev,vision,audio,cpu]"`) w aktywnym venv (`python -c "import sys; print(sys.prefix)"`).
+  (`pip install -e ".[dev,vision,audio,plates,cpu]"`) w aktywnym venv (`python -c "import sys; print(sys.prefix)"`).
 - `ffmpeg` / `ffprobe` nie znaleziony: dodaj katalog FFmpeg do `PATH` i otwórz nowe okno PowerShell (`where.exe ffmpeg`).
 - `onnxruntime` nie widzi CUDA: patrz procedura w sekcji Instalacja (usuń CPU-owy `onnxruntime`); niesprawdzone na GPU.
 - `pip check` zgłasza konflikt `onnxruntime` kontra `onnxruntime-gpu`: zainstalowano oba extras `cpu` i `gpu`; wybierz jeden.

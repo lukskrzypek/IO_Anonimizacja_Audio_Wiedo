@@ -1,0 +1,177 @@
+{
+  "data": "2026-12-17",
+  "maszyna": "laptop-cpu",
+  "profil": "n/d (bez detektorów)",
+  "wynik": {
+    "gt_jako_wykrycia": {
+      "dev": {
+        "face": {
+          "oznaczenia": 1090,
+          "wykrycia": 1090,
+          "trafienia": 1090,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "plate": {
+          "oznaczenia": 1649,
+          "wykrycia": 1649,
+          "trafienia": 1649,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "test": {
+        "face": {
+          "oznaczenia": 2507,
+          "wykrycia": 2507,
+          "trafienia": 2507,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "plate": {
+          "oznaczenia": 6138,
+          "wykrycia": 6138,
+          "trafienia": 6138,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      }
+    },
+    "gt_przesuniete_o_10pct_szerokosci_obrazu": {
+      "dev": {
+        "face": {
+          "oznaczenia": 1090,
+          "wykrycia": 1090,
+          "trafienia": 14,
+          "precision": 0.0128,
+          "recall": 0.0128
+        },
+        "plate": {
+          "oznaczenia": 1649,
+          "wykrycia": 1649,
+          "trafienia": 19,
+          "precision": 0.0115,
+          "recall": 0.0115
+        }
+      },
+      "test": {
+        "face": {
+          "oznaczenia": 2507,
+          "wykrycia": 2507,
+          "trafienia": 63,
+          "precision": 0.0251,
+          "recall": 0.0251
+        },
+        "plate": {
+          "oznaczenia": 6138,
+          "wykrycia": 6138,
+          "trafienia": 70,
+          "precision": 0.0114,
+          "recall": 0.0114
+        }
+      }
+    },
+    "gt_przesuniete_o_10pct_szerokosci_ramki": {
+      "dev": {
+        "face": {
+          "oznaczenia": 1090,
+          "wykrycia": 1090,
+          "trafienia": 1090,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "plate": {
+          "oznaczenia": 1649,
+          "wykrycia": 1649,
+          "trafienia": 1649,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "test": {
+        "face": {
+          "oznaczenia": 2507,
+          "wykrycia": 2507,
+          "trafienia": 2507,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "plate": {
+          "oznaczenia": 6138,
+          "wykrycia": 6138,
+          "trafienia": 6138,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      }
+    },
+    "gt_z_zamienionymi_osiami": {
+      "dev": {
+        "face": {
+          "oznaczenia": 1090,
+          "wykrycia": 1090,
+          "trafienia": 0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "plate": {
+          "oznaczenia": 1649,
+          "wykrycia": 1649,
+          "trafienia": 1,
+          "precision": 0.0006,
+          "recall": 0.0006
+        }
+      },
+      "test": {
+        "face": {
+          "oznaczenia": 2507,
+          "wykrycia": 2507,
+          "trafienia": 0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "plate": {
+          "oznaczenia": 6138,
+          "wykrycia": 6138,
+          "trafienia": 8,
+          "precision": 0.0013,
+          "recall": 0.0013
+        }
+      }
+    },
+    "przez_jsonl": {
+      "dev": {
+        "face": {
+          "oznaczenia": 1090,
+          "wykrycia": 1090,
+          "trafienia": 1090,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "plate": {
+          "oznaczenia": 1649,
+          "wykrycia": 1649,
+          "trafienia": 1649,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      },
+      "test": {
+        "face": {
+          "oznaczenia": 2507,
+          "wykrycia": 2507,
+          "trafienia": 2507,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "plate": {
+          "oznaczenia": 6138,
+          "wykrycia": 6138,
+          "trafienia": 6138,
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      }
+    }
+  }
+}

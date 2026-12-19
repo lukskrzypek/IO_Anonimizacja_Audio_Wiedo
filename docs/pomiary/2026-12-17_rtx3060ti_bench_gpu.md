@@ -1,4 +1,4 @@
-﻿# Benchmark GPU, RTX 3060 Ti (8 GB), 2026-12-17
+# Benchmark GPU, RTX 3060 Ti (8 GB), 2026-12-17
 
 Dane: `2026-12-17_rtx3060ti_bench_gpu.json` (profil `gpu`) i `2026-12-17_rtx3060ti_bench_cpu_detekcja.json`
 (profil `dev`, ten sam skrypt, CPU jako punkt odniesienia). Skrypt: `scripts/bench_gpu.py`, commit w historii gałęzi.

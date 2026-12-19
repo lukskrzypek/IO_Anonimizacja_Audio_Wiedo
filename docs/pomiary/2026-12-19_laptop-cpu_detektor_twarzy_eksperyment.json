@@ -1,0 +1,104 @@
+{
+  "data": "2026-12-19",
+  "maszyna": "laptop-cpu",
+  "profil": "gpu",
+  "uwaga_profilu": "modele i limit wysokości profilu gpu uruchomione na CPU laptopa; koszt ms/obraz i VRAM nie były celem tego przebiegu",
+  "commit": "94e02ae",
+  "srodowisko": "%TEMP%\\anon-face-det-exp\\.venv (poza repo; .venv projektu bez zmian)",
+  "wagi": {
+    "yunet": {
+      "plik": "face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "licencja": "MIT (Zoo); dane treningowe WIDER FACE CC-BY-NC-ND"
+    },
+    "scrfd10g": {
+      "plik": "det_10g.onnx",
+      "zrodlo": "insightface v0.7 buffalo_l.zip, https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip",
+      "sha256": "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",
+      "bajty": 16923827,
+      "zip_sha256": "80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f",
+      "licencja": "tylko badania niekomercyjne",
+      "wariant": "SCRFD-10GF z punktami charakterystycznymi (buffalo_l); punkty ignorowane"
+    }
+  },
+  "probka": {
+    "wider_face_val": "500 obrazów, ziarno 42, split all; 350 dev / 150 test wewnętrznego podziału WIDER; twarze ≥ 32 px: n=1822",
+    "wider_200_nie_jest_podzbiorem_500": true,
+    "pp4av_dev": "1331 obrazów, bez fisheye; twarze ≥ 24 px: n=515",
+    "pp4av_test": "1872 obrazy, tylko SCRFD-10G wariant a; twarze ≥ 24 px: n=383"
+  },
+  "metryka": "protokół docs/zbior_testowy.md: IoU ≥ 0,5, recall i precision; próg ufności = max F1 na części dev próbki WIDER 500 dla twarzy ≥ 32 px",
+  "wiersze": [
+    {
+      "model": "yunet",
+      "wariant": "a",
+      "prog": 0.6,
+      "wider_recall_32": 0.7942,
+      "wider_recall_32_k_n": "1447/1822",
+      "wider_precision_32": 0.9239,
+      "pp4av_dev_recall_24": 0.1612,
+      "pp4av_dev_precision_24": 0.7155,
+      "ms_obraz": null,
+      "decyzja": "odniesienie"
+    },
+    {
+      "model": "scrfd10g",
+      "wariant": "a",
+      "prog": 0.4,
+      "wider_recall_32": 0.9155,
+      "wider_recall_32_k_n": "1668/1822",
+      "wider_precision_32": 0.9541,
+      "delta_vs_yunet_ten_sam_wariant_pkt": 12.1,
+      "pp4av_dev_recall_24": 0.4,
+      "pp4av_dev_precision_24": 0.6263,
+      "pp4av_test_recall_24": 0.3473,
+      "pp4av_test_precision_24": 0.4902,
+      "ms_obraz": null,
+      "decyzja": "kryterium recallu spełnione (+12,1 pkt); koszt RTX niezmierzony; nie wdrażać"
+    },
+    {
+      "model": "scrfd10g",
+      "wariant": "b",
+      "prog": 0.4,
+      "wider_recall_32": 0.9045,
+      "wider_recall_32_k_n": "1648/1822",
+      "wider_precision_32": 0.9514,
+      "pp4av_dev_recall_24": 0.6252,
+      "pp4av_dev_precision_24": 0.5764,
+      "ms_obraz": null,
+      "decyzja": "YuNet nie ma wariantu b; najlepszy PP4AV dev; koszt RTX niezmierzony; nie wdrażać"
+    },
+    {
+      "model": "yunet",
+      "wariant": "c",
+      "prog": 0.6,
+      "wider_recall_32": 0.7832,
+      "wider_recall_32_k_n": "1427/1822",
+      "wider_precision_32": 0.9197,
+      "pp4av_dev_recall_24": 0.2272,
+      "pp4av_dev_precision_24": 0.657,
+      "ms_obraz": null,
+      "decyzja": "odniesienie przy kafelkach"
+    },
+    {
+      "model": "scrfd10g",
+      "wariant": "c",
+      "prog": 0.5,
+      "wider_recall_32": 0.8886,
+      "wider_recall_32_k_n": "1619/1822",
+      "wider_precision_32": 0.9671,
+      "delta_vs_yunet_ten_sam_wariant_pkt": 10.5,
+      "pp4av_dev_recall_24": 0.5476,
+      "pp4av_dev_precision_24": 0.6448,
+      "ms_obraz": null,
+      "decyzja": "kryterium recallu spełnione (+10,5 pkt); koszt RTX niezmierzony; nie wdrażać"
+    }
+  ],
+  "wider_test_split": {
+    "yunet_a_recall_32": 0.7796,
+    "scrfd10g_a_recall_32": 0.9062
+  },
+  "cel_97_procent": "nieosiągnięty; najlepszy WIDER ≥ 32 px = 91,5%",
+  "yolov5m_face": "pominięty: ONNX SCRFD zdobyty w mniej niż 2 h",
+  "koszt_rtx": "niezmierzony; skrypt: scripts/eksperyment_detektora.py bench --device cuda --profile gpu"
+}

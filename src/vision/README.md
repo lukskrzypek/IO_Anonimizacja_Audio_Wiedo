@@ -19,7 +19,7 @@ i `scripts/train_plates.py` (napisane, nieuruchamiane; to etap z GPU).
 `mask_video`, `register()`). Użycie w pipeline: `from vision import video; video.register()`, potem `run_pipeline(...)`
 (zakres `face` = twarze i tablice). Rejestrację przy starcie robi `core.bootstrap.register_all`
 (także `python -m core.pipeline`). Ustawienia: sekcja `vision` w `config/profiles.yaml` (`mask_*`, `hold_ms`,
-`detect_every_n_frames`, `video_encoder`, `face_tiling`). H.265 na wejściu jest kodowane z powrotem do H.265
+`detect_every_n_frames`, `video_encoder`, `face_tiles`, `plate_tiles`). H.265 na wejściu jest kodowane z powrotem do H.265
 (`libx265`), gdy build FFmpeg ma ten koder. `h264_nvenc` jest wybierany tylko po udanej próbie jednej klatki;
 inaczej zostaje `libx264`. NVENC jest **niesprawdzone na GPU**. Wymaga ffmpeg na PATH.
 Sprawdzone: `python -m pytest tests/vision -q` (z ffmpeg na PATH).
@@ -41,3 +41,14 @@ Bez pliku modelu to atrapa (`ATRAPA detektora tekstu`), a ostrzeżenie `txt_inac
 tekstu przed cięciem. Model: `python scripts/download_models.py --profile dev`. Testy: `python -m pytest
 tests/vision/test_text.py -q` (szybkie) i `-m slow` (klipy drawtext, wymaga ffmpeg i modelu).
 Znane ograniczenie: bez śledzenia (tyg. 5) ramka odcinka to suma ramek z próbek, więc maska bywa większa od napisu.
+
+## Kafelkowanie (twarze i tablice)
+
+`face_tiles` i `plate_tiles` w sekcji `vision` (pola: `enabled`, `size` 640, `overlap` 0,25, `global_pass`,
+`nms_iou`, `max_tiles_per_frame`, `min_width`, `full_every_n_frames`, `containment`). Profil `gpu`: tablice
+zawsze, twarze od szerokości 1280 px; `dev`: wyłączone (testy włączają jawnie). Obrazy statyczne zawsze
+dostają pełne kafelkowanie. W wideo pełne kafelkowanie jest co `full_every_n_frames` przebiegów detektora,
+w klatkach pośrednich działa przebieg globalny, a ramki z ostatniej pełnej klatki są przenoszone
+(`vision.tiling.propagate_detections`; tydzień 5 podmieni to na śledzenie). Przekroczenie
+`max_tiles_per_frame` zmniejsza zakładkę, a potem powiększa kafelki (obszar nigdy nie jest pomijany) i ustawia
+`detector.warnings` ⊇ `{"tiles_capped"}`.

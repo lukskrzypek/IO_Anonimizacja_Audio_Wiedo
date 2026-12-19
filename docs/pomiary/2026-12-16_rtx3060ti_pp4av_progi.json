@@ -1,7 +1,7 @@
 {
   "data": "2026-12-16",
   "maszyna": "rtx3060ti",
-  "profil": "dev",
+  "profil": "gpu",
   "commit": "10f9779",
   "probka": "zbior publiczny pp4av, podzial dev/test (ziarno 42), obrazy jako 1-klatkowe klipy; przebieg: {'dataset': 'pp4av', 'profile': 'gpu', 'detectors': ['face', 'plate'], 'min_conf': 0.05}",
   "metryka": "precision i recall dla IoU >= 0.5 w funkcji progu ufnosci, osobno dev i test, per typ i per podgrupa",

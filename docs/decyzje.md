@@ -399,3 +399,146 @@ Zbiory służą wyłącznie do lokalnego pomiaru skuteczności detekcji; nie są
 ND wyklucza publikowanie zmodyfikowanych wersji zbioru, więc zbiory, skonwertowane adnotacje (`data/samples/public/converted/`)
 i wyniki pośrednie zostają poza repozytorium. W repo są tylko skrypty i zbiorcze liczby pomiarów (`docs/pomiary/`).
 Przy publikacji lub dystrybucji ocenić od nowa.
+
+## Kafelkowanie twarzy i tablic (2026-12-18)
+
+**Decyzja (wdrożenie, parametry):** `face_tiles` / `plate_tiles` w `config/profiles.yaml`: kafelki 640×640, zakładka 25%,
+przebieg globalny obok kafelków, scalanie NMS (IoU 0,5) i usuwanie ramek uciętych granicą kafelka (≥ 90% pola w większej
+ramce z innego przebiegu), limit 48 kafelków na klatkę (po przekroczeniu: mniejsza zakładka, potem większe kafelki,
+ostrzeżenie `tiles_capped`, bez pomijania obszaru). Profil `gpu`: tablice zawsze, twarze od szerokości ≥ 1280 px;
+`dev`: wyłączone. Wideo: pełne kafelkowanie co 5 przebiegów, w pośrednich przebieg globalny + propagacja ramek.
+**Uzasadnienie:** `docs/analiza_pp4av.md` (kroki 4–5): kafelki 640 podniosły recall tablic z 31,9% do 79,2% i twarzy
+12–24 px o kilkanaście punktów; poprzednio kafelki dla tablic nie włączały się nigdy w PP4AV (próg 2400 px), a dla twarzy
+od 1920 px. Zastąpiło to kluczy `face_tiling*`, `plate_tiling*` (usunięte). Bez nowych zależności i modeli.
+**Koszt:** 6–8 dodatkowych przebiegów sieci na klatkę 720p–1080p, ok. 40 dla 4K.
+**Status: OTWARTE.** Czas na obraz i VRAM na RTX 3060 Ti (720p, 1080p, 4K; bez kafelków i z kafelkami) nie zostały
+zmierzone (laptop bez CUDA). Decyzja o domyślnym włączeniu w profilu `gpu` i o wartości N jest warunkowa do pomiaru
+(`scripts/eksperyment_skala.py --config baseline|profil --per-group 1000 --face-first 1000`).
+
+## Kandydaci na lepszy detektor twarzy niż YuNet 2023mar (2026-12-18, nic nie pobrano ani nie zainstalowano)
+
+**Cel:** recall twarzy ≥ 32 px na WIDER FACE val jak najbliżej 97% (wynik główny wg `docs/zbior_testowy.md`, „Protokół pomiaru”),
+rozsądny FPS na RTX 3060 Ti, akceptowalny CPU. **Stan wyjściowy (nasz pomiar, YuNet 2023mar, WIDER val, 200 obrazów, próg 0,5):**
+85,4% (n = 759); przy progu 0,05: 91,7%. Zgodne z AP Medium YuNet w `opencv_zoo` (86,6%).
+**Zmiana względem A2.1/A2.2 (2026-12-11):** SCRFD i YOLO-face były odrzucone przez licencję wag/AGPL przy założeniu produktu
+komercyjnego; teraz GPL/AGPL/NC są dozwolone (projekt akademicki, decyzja właściciela), więc wracają do rozważań.
+**Skutek uboczny do zapamiętania:** wybór któregokolwiek z poniższych zamyka drogę do komercyjnego wdrożenia bez ponownego licencjonowania.
+
+Źródła (czytane 2026-12-18, tylko strony i pliki tekstowe; wagi nie pobierano): `opencv_zoo` (README i `LICENSE` katalogu YuNet),
+`deepinsight/insightface` (README, `detection/scrfd/README.md`, `detection/retinaface/README.md`, `python-package/README.md`),
+`biubug6/Pytorch_Retinaface` (README, `LICENSE.MIT`), `deepcam-cn/yolov5-face` (README, `LICENSE`, `export.py`),
+`derronqi/yolov8-face` i `derronqi/yolov7-face` (README, plik licencji), `akanametov/yolo-face` (plik licencji), `ultralytics/ultralytics` (`LICENSE`).
+Liczby WIDER FACE to AP **z publikacji/README autorów** (nie recall; patrz uwaga niżej), przy pojedynczej skali, zwykle VGA (dłuższy bok 640).
+
+### Licencje (kod i wagi)
+
+| Kandydat | Licencja kodu | Licencja wag | Status |
+|---|---|---|---|
+| YuNet `2023mar` / `2026may` (`opencv_zoo`) | MIT (`LICENSE` katalogu, „Copyright (c) 2020 Shiqi Yu”; README: „All files in this directory are licensed under MIT”) | MIT (jak wyżej); dane treningowe WIDER FACE (CC-BY-NC-ND wg właściciela projektu) | **potwierdzone** (wzmianka o WIDER: jak w poprzednich wpisach, niepotwierdzona w plikach) |
+| SCRFD (`insightface/detection/scrfd`) | MIT (README `insightface`: „The code of InsightFace is released under the MIT License”) | **tylko badania niekomercyjne** („The training data containing the annotation (and the models trained with these data) are available for non-commercial research purposes only”; `python-package`: „pretrained models ... non-commercial research only”) | **potwierdzone** (z README; plik `LICENSE` w głównym katalogu nie został odczytany: adres raw dał 404). Paczki modeli (np. `buffalo_l`, zawiera detektor SCRFD-10G) wymagają kontaktu w sprawie licencji (README, uwaga z 2025-11-24) |
+| RetinaFace, `biubug6/Pytorch_Retinaface` | MIT (`LICENSE.MIT`) | **niepotwierdzone**: README nie podaje licencji wag (Google Drive/Baidu), trenowane na WIDER FACE | kod potwierdzony, wagi niepotwierdzone |
+| RetinaFace, `insightface/detection/retinaface` (MXNet, R50) | MIT | niekomercyjne (polityka insightface, j.w.) | potwierdzone z README |
+| YOLOv5-face (`deepcam-cn`) | GPL-3.0 (plik `LICENSE`, nagłówek sprawdzony) | **niepotwierdzone**: README nie mówi o licencji wag (Baidu/Google Drive) | kod potwierdzony, wagi niepotwierdzone |
+| YOLOv7-face (`derronqi`) | GPL-3.0 (plik `LICENSE.md`, nagłówek sprawdzony) | niepotwierdzone (Google Drive/Baidu) | kod potwierdzony, wagi niepotwierdzone |
+| YOLOv8-face (`derronqi`) | GPL-3.0 (plik `LICENSE`, nagłówek sprawdzony); oparty na `ultralytics`, którego `LICENSE` to **AGPL-3.0** | niepotwierdzone (Google Drive) | kod potwierdzony; relacja GPL-3.0 repo ↔ AGPL-3.0 Ultralytics niewyjaśniona |
+| `akanametov/yolo-face` | GPL-3.0 (nagłówek pliku `LICENSE`); README to ogólny README Ultralytics (nic o wagach twarzy) | niepotwierdzone | **pominięty**: README nie opisuje wag ani wyników |
+
+### Dane techniczne i wyniki WIDER FACE val (AP Easy / Medium / Hard, %, z README autorów)
+
+| Kandydat | Wagi ONNX | Wejście / dynamiczne | Easy / Medium / Hard | Złożoność | Szac. FPS RTX 3060 Ti / CPU (**niezmierzone**) | Główne ryzyka |
+|---|---|---|---|---|---|---|
+| YuNet `2023mar` (nasz stan) | gotowy ONNX (mamy) | 640×640 stałe; README: wykrywa ok. 10–300 px **na tensorze** | zoo: 88,4 / 86,6 / 75,0 (eval Zoo); w README: 83,4 / 82,4 / 70,8 | 0,2 MB | > 300 / 40–100 (A2.1, niezmierzone) | słaby recall małych i niefrontalnych (nasz pomiar 85,4% ≥ 32 px) |
+| YuNet `2026may` (`opencv_zoo`) | **potwierdzone: istnieje** (README, lista plików); sprawdzony już 2026-12-12 | **dynamiczne** `[1,3,H,W]` (README, sesja ORT) | te same wagi → **te same** AP | 0,2 MB | j.w.; koszt rośnie z polem obrazu | brak zysku z samej zmiany pliku; wymaga dekodera pod zmienną siatkę. Wcześniej oceniony i niepodmieniany |
+| SCRFD-10G (KPS: `SCRFD_10G_KPS`) | pliki `.pth` (OneDrive); ONNX przez `tools/scrfd2onnx.py` (README: „can accept dynamic input as default”) albo wewnątrz paczki `buffalo_l` (**niepotwierdzone** nazwa i adres pliku) | **dynamiczne** (README); test na VGA | 95,16 / 93,87 / 83,05 (10G); 95,40 / 94,01 / 82,80 (10G_KPS) | 3,86 M par., 9,98 GFLOPs; VGA: 4,9 ms (README, platforma **niepodana**) | GPU ok. 150–300 (ORT CUDA, szac.) / CPU ok. 15–40 na VGA (szac.) | wagi tylko badawcze; konwersja wymaga starego `mmcv-full` (1.2.6/1.3.3); paczka `buffalo_l` wymaga kontaktu licencyjnego |
+| SCRFD-34G | j.w. | dynamiczne | 96,06 / 94,92 / 85,29 | 9,80 M, 34,13 GFLOPs; 11,7 ms VGA | GPU 100–200 / CPU 5–15 | j.w.; wolniejszy na CPU |
+| SCRFD-2.5G / 0.5G | j.w. | dynamiczne | 93,78 / 92,16 / 77,87; 90,57 / 88,12 / 68,51 | 2,53 / 0,508 GFLOPs; 0,5G: 28,3 ms/VGA na 1 wątku CPU (README, **potwierdzone**) | GPU > 300 / CPU 30–100 | słabsze Medium; przydatne tylko jako wariant „lekki” |
+| RetinaFace R50 (insightface, MXNet) | **brak ONNX w README**; wagi Baidu/Google Drive; konwersja MXNet→ONNX trzeba zrobić samemu | zależnie od eksportu | 96,5 / 95,6 / 90,4 (README insightface); Pytorch R50: 94,82 / 93,84 / 89,60 (README biubug6, skala jak MXNet) | 29,5 M par., 37,6 GFLOPs (tabela SCRFD) | GPU 60–150 / CPU 2–6 | wagi niekomercyjne/niepotwierdzone, brak gotowego ONNX, ciężki na CPU; „najlepszy model wstrzymano” (README) |
+| RetinaFace MobileNet0.25 (biubug6) | brak ONNX (eksport własny) | j.w. | 88,67 / 87,09 / 80,99 (VGA-like) | 0,44 M par., 0,8 GFLOPs | GPU > 300 / CPU 30–80 | AP Medium zbliżone do YuNet: **bez sensu jako ulepszenie** |
+| YOLOv5-face s / m / l (`deepcam-cn`) | `export.py` → ONNX (opset 12); **`--dynamic` otwiera tylko oś batch**, wymiary H×W stałe (z kodu); wagi Baidu/Google Drive | 640 domyślnie (`--img_size H W` przy eksporcie) | s 94,33 / 92,61 / 83,15; m 95,30 / 93,76 / 85,28; l 95,78 / 94,30 / 86,13 | m: 21,1 M par., 18,1 GFLOPs; TensorRT FP16 na RTX 2080 Ti (README, **potwierdzone**): s 2,2 ms, m 3,3 ms, l 4,5 ms | GPU 200–400 (m, TRT) lub 100–200 (ORT, szac.) / CPU 5–15 (m) | GPL-3.0; wagi niepotwierdzone; stałe wejście |
+| YOLOv7-face (`derronqi`) | wagi Google Drive/Baidu; ONNX **niepotwierdzone** (są zewnętrzne demo ONNX Runtime) | 640 (w6: 960/1280) | yolov7 96,9 / 95,5 / 88,0 (103 GFLOPs); yolov7-tiny 94,7 / 92,6 / 82,1; yolov7s 94,8 / 93,1 / 85,2; w6+TTA 1280: 96,9 / 95,8 / 90,4 | 103,4 GFLOPs (pełny) | GPU 40–100 / CPU 0,5–2 | ciężki; GPL-3.0; wagi niepotwierdzone |
+| YOLOv8-face (`derronqi`) | wagi tylko dla n, lite-t, lite-s (Google Drive); **s i m: brak linków** (README „-”); ONNX przez eksport Ultralytics (**niepotwierdzone** dla tego forka) | 640 (eksport z `dynamic` w Ultralytics: **niepotwierdzone**) | n 94,6 / 92,3 / 79,6; s 96,1 / 94,2 / 83,1 (brak wag); m 96,6 / 95,0 / 84,7 (brak wag) | n ok. 8,7 GFLOPs (COCO) | GPU 200+ / CPU 10–25 | najlepsze AP „s/m” bez dostępnych wag; AGPL/GPL |
+
+**Uwaga o metryce.** AP z publikacji nie jest naszym recallem. Podzbiory WIDER: Easy ≈ twarze > 50 px, Medium ≈ > 30 px, Hard ≈ > 10 px
+(definicja z benchmarku, z pamięci, **niepotwierdzona w pobranych plikach**), więc nasz próg ≥ 32 px odpowiada mniej więcej AP Medium. Najlepsze
+publikowane AP Medium to 94–96% (SCRFD-34G 94,9; YOLOv8m 95,0 bez wag; RetinaFace-R50 95,6; YOLOv7-face 95,5), więc **97% recall przy progu pewności
+używanym w produkcji jest poza zasięgiem wszystkich kandydatów**; realny cel to 92–94% przy progu 0,3–0,5 (recall przy niskim progu bywa wyższy niż AP, nasz YuNet: 85,4% → 91,7% przy 0,5 → 0,05,
+kosztem precision). Zysk, który da się osiągnąć: ok. +7 do +9 pkt względem YuNet (AP Medium 86,6 → 93,9 dla SCRFD-10G).
+
+### Plan eksperymentu (do zatwierdzenia; do czasu zgody nic nie jest pobierane)
+
+1. **Zbiory:** WIDER FACE val, ten sam podzbiór 500 obrazów (`run_detectors.py --dataset wider_face_val --limit 500`, ziarno 42; sprawdzić, że 200 obrazów z
+   poprzedniego pomiaru jest jego podzbiorem), oraz PP4AV `dev` (1 331 obrazów, bez fisheye). `test` PP4AV tylko raz, na końcu, dla wybranego modelu.
+2. **Protokół** wg `docs/zbior_testowy.md`: `eval_detections.py --protocol` (recall IoU 0,5, pokrycie ≥ 50%, precision; wysokość ≥ 32 px dla WIDER
+   i ≥ 24/48 px dla PP4AV, koszyki rozmiaru, 95% przedział Wilsona); wynik dla wszystkich rozmiarów drugorzędny. Próg pewności wybierany **na części dev**
+   (maks. F1), raportowany na części test; dodatkowo tabela progów 0,05–0,8.
+3. **Warianty każdego modelu:** (a) jeden przebieg na obrazie przeskalowanym tak, jak dziś (limit wysokości z profilu), (b) przebieg w natywnej rozdzielczości
+   (tylko modele z dynamicznym wejściem), (c) kafelki 640×640 z zakładką 25% i przebiegiem globalnym (`face_tiles`, ten sam silnik scalania co dziś).
+4. **Pomiar kosztu (profil `gpu`, RTX 3060 Ti, ORT CUDA; oraz CPU laptopa):** ms/obraz (mediana i średnia, po rozgrzewce), liczba kafelków, VRAM szczytowy
+   (`nvidia-smi`), osobno dla 720p, 1080p, 4K (klatki syntetyczne lub przeskalowane z PP4AV), w logu `perf`.
+5. **Kandydaci w kolejności:** (0) YuNet 2023mar jako punkt odniesienia, (1) **SCRFD-10G**, (2) YOLOv5m-face, (3) opcjonalnie SCRFD-34G jako sufit tej rodziny.
+   RetinaFace-R50 i YOLOv7-face tylko jeśli (1) i (2) nie dadzą ≥ +5 pkt. YOLOv8-face odpada (brak wag dla s/m).
+6. **Środowisko:** nowy, osobny venv w katalogu tymczasowym (bez zmian w `.venv` repo i bez instalacji globalnych); wagi do katalogu tymczasowego poza repo
+   z zapisem SHA-256; adaptery modeli tylko w skrypcie eksperymentu (`scripts/`), **bez zmian w `src/vision/detectors.py`** do czasu decyzji.
+7. **Kryterium decyzji (ustalone przed pomiarem):** model jest wart wdrożenia, gdy recall (IoU 0,5) ≥ 32 px na WIDER 500 jest o ≥ 5 pkt wyższy niż YuNet
+   (przy tym samym wariancie kafelków) **i** koszt na RTX mieści się w budżecie czasu (cel: 1080p ≤ 100 ms/klatka dla twarzy, łącznie z tablicami ≤ 15 s opóźnienia RTSP po
+   uwzględnieniu N), a na CPU `dev` nie pogarsza się o więcej niż 3× (inaczej zostaje YuNet w `dev`, a nowy model tylko w `gpu`).
+
+### Rekomendacja: **SCRFD-10G (wariant bez punktów charakterystycznych, `SCRFD_10G`) jako kandydat do próby**
+
+- Najlepszy stosunek AP Medium/Hard do kosztu wśród kandydatów z **potwierdzonym** dynamicznym wejściem (README SCRFD) i potwierdzonymi wynikami
+  (93,87 Medium, 83,05 Hard przy 10 GFLOPs; YuNet: 86,6 / 75,0). Dynamiczne wejście pozwala przetestować wariant (b) bez kafelków.
+- Licencja wag (tylko badania) jest do zaakceptowania w projekcie akademickim; **wpisana jako ograniczenie**.
+- Ryzyka: (1) pozyskanie ONNX: albo konwersja `scrfd2onnx.py` (stary `mmcv-full`, kłopotliwa instalacja), albo wyciągnięcie `det_10g.onnx` z paczki `buffalo_l`
+  (licencja paczki wymaga kontaktu; niepotwierdzone, czy to ten sam plik); (2) własny dekoder (anchory dla strides 8/16/32, bez zależności od `insightface`);
+  (3) wyniki AP z README dotyczą VGA, a nie naszych materiałów.
+- Plan B: **YOLOv5m-face** (GPL-3.0; potwierdzony eksport ONNX, TensorRT FP16 3,3 ms na RTX 2080 Ti, AP Medium 93,76), gdy z SCRFD nie uda się zdobyć ONNX.
+
+**Status: eksperyment wykonany 2026-12-19** (zakres zatwierdzony przez użytkownika). Wyniki poniżej. Nic nie wdrożono; `src/vision/detectors.py` bez zmian.
+
+## 2026-12-19 · Eksperyment: YuNet 2023mar vs SCRFD-10G (laptop CPU, bez wdrożenia)
+
+Zakres: kandydaci (0) YuNet 2023mar i (1) SCRFD-10G. YOLOv5m-face pominięty, bo ONNX SCRFD zdobyto w mniej niż 2 h.
+Środowisko: osobny venv w `%TEMP%\anon-face-det-exp` (`.venv` projektu bez zmian, bez instalacji globalnych).
+Wagi poza repo. Detektor w `src/` bez zmian; adapter SCRFD tylko w `scripts/eksperyment_detektora.py`.
+
+### Wagi
+
+| Model | Plik | Źródło | SHA-256 | Licencja wag |
+|---|---|---|---|---|
+| YuNet 2023mar | `face_detection_yunet_2023mar.onnx` (232 589 B) | `opencv/opencv_zoo` (kopia z `models/` projektu) | `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` | MIT (Zoo); WIDER FACE CC-BY-NC-ND |
+| SCRFD-10G | `det_10g.onnx` (16 923 827 B) | `https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip` | `5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91` | **tylko badania niekomercyjne** |
+
+Paczka `buffalo_l` zawiera wariant SCRFD-10GF z punktami charakterystycznymi (9 wyjść ONNX). Punkty są ignorowane; używane są ramki i wyniki.
+Wejście ONNX dynamiczne `[1, 3, ?, ?]`. SHA-256 archiwum zip: `80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f`.
+
+### Protokół
+
+- WIDER FACE val: 500 obrazów, ziarno 42 (`--limit 500`). Próbka 200 z pomiaru 2026-12-17 **nie jest** podzbiorem tej 500 (wspólnych 143): `apply_limit` losuje osobno przy innym limicie.
+- PP4AV `dev`: 1331 obrazów, bez fisheye. PP4AV `test` raz, tylko dla wybranego modelu.
+- Profil `gpu` (limit wysokości 2160), urządzenie CPU. Próg ufności: maks. F1 na części `dev` próbki WIDER, twarze ≥ 32 px, IoU 0,5.
+- Wariant (a) jeden przebieg po limicie wysokości i letterboksie 640; (b) natywna rozdzielczość (tylko SCRFD); (c) kafelki 640, zakładka 25%, przebieg globalny.
+- Koszt ms/obraz i VRAM: nie mierzony na laptopie. Skrypt na RTX: `scripts/eksperyment_detektora.py bench --device cuda --profile gpu` (nie uruchamiany).
+
+### Wynik
+
+Pełne liczby: `docs/pomiary/2026-12-19_laptop-cpu_detektor_twarzy_eksperyment.json`.
+
+| model | wariant | recall ≥ 32 px (WIDER) | recall ≥ 24 px (PP4AV dev) | precision | ms/obraz | decyzja |
+|---|---|---|---|---|---|---|
+| YuNet 2023mar | a | 79,4% (1447/1822), próg 0,6 | 16,1% | 92,4% | niezmierzono | odniesienie |
+| SCRFD-10G | a | 91,5% (1668/1822), próg 0,4 | 40,0% | 95,4% | niezmierzono | +12,1 pkt vs YuNet a; koszt RTX niezmierzony; **nie wdrażać** |
+| SCRFD-10G | b | 90,5% (1648/1822), próg 0,4 | 62,5% | 95,1% | niezmierzono | YuNet bez wariantu b; koszt RTX niezmierzony; **nie wdrażać** |
+| YuNet 2023mar | c | 78,3% (1427/1822), próg 0,6 | 22,7% | 92,0% | niezmierzono | odniesienie przy kafelkach |
+| SCRFD-10G | c | 88,9% (1619/1822), próg 0,5 | 54,8% | 96,7% | niezmierzono | +10,5 pkt vs YuNet c; koszt RTX niezmierzony; **nie wdrażać** |
+
+Kolumna precision to WIDER ≥ 32 px. Precision PP4AV dev ≥ 24 px: YuNet a 71,5%, SCRFD a 62,6%, SCRFD b 57,6%, YuNet c 65,7%, SCRFD c 64,5%.
+
+Kryterium z punktu 7: przy tym samym wariancie kafelków SCRFD-10G ma ≥ 5 pkt recallu więcej niż YuNet (a: +12,1; c: +10,5). Warunek kosztu na RTX **nie jest sprawdzony**, więc model nie jest dopuszczony do wdrożenia.
+
+Cel 97% recall ≥ 32 px nadal nieosiągnięty (najlepiej 91,5%). Na części `test` próbki WIDER: YuNet a 78,0%, SCRFD a 90,6%.
+
+Wybrany model do jednorazowego PP4AV test: **SCRFD-10G, wariant a** (najwyższy recall WIDER). PP4AV test, próg 0,4: recall ≥ 24 px **34,7%** (133/383), precision 49,0% (75/153); wszystkie rozmiary (drugorzędny) recall 17,9% (449/2507). To powyżej historycznego YuNet na teście PP4AV (11,5% wszystkich rozmiarów przy progu 0,5), ale protokół i próg są inne, a YuNet na tym teście nie był ponownie liczony.
+
+Wariant b ma wyraźnie wyższy recall PP4AV dev (62,5%), przy nieco niższym WIDER niż wariant a. Wybór wariantu do ewentualnego wdrożenia zostaje po pomiarze kosztu na RTX.
+
+Licencja SCRFD zamyka drogę do wdrożenia komercyjnego bez nowego licencjonowania wag.

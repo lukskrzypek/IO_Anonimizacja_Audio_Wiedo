@@ -287,6 +287,33 @@ def test_sweep_cli_dev_only_run_is_saved_with_only_dev(tmp_path: Path, fake: _Fa
     assert set(record["wynik"]) == {"dev"}
 
 
+def test_sweep_measurement_records_profile_from_meta_not_from_default_flag(
+    tmp_path: Path, fake: _FakeDetector
+) -> None:
+    index, out = _evaluated(tmp_path, fake, "--profile", "gpu")  # przebieg faktycznie na `gpu`
+    measure = tmp_path / "pomiary"
+    args = [
+        "--index",
+        str(index),
+        "--pred-jsonl",
+        str(out),
+        "--machine",
+        "rtx3060ti",
+        "--measure-dir",
+        str(measure),
+    ]  # fmt: skip  (bez --profile: dawniej zapisywało się `dev`)
+    assert ev.main(args) == 0
+    record = json.loads(next(measure.glob("*_pp4av_progi.json")).read_text(encoding="utf-8"))
+    assert record["profil"] == "gpu"
+
+
+def test_resolve_profile_prefers_meta_and_never_invents_dev() -> None:
+    assert ev.resolve_profile({"profile": "gpu"}, None) == "gpu"
+    assert ev.resolve_profile({"profile": "gpu"}, "dev") == "gpu"  # niezgodność: wygrywa _meta
+    assert ev.resolve_profile(None, "dev") == "dev"
+    assert ev.resolve_profile(None, None) == ev.UNKNOWN_PROFILE
+
+
 def test_sweep_cli_partial_split_is_not_saved(tmp_path: Path, fake: _FakeDetector) -> None:
     index, out = _evaluated(tmp_path, fake)
     lines = out.read_text(encoding="utf-8").splitlines()

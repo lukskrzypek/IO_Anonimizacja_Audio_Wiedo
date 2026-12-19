@@ -34,8 +34,9 @@ DECYZJE = ROOT / "docs" / "decyzje.md"
 
 YUNET_COMMIT = "48b10fa505aeb51fbd127fc60a5c660040e823b7"  # opencv_zoo
 YUNET_FILE = "face_detection_yunet_2023mar.onnx"
+# .onnx w opencv_zoo to Git LFS: raw.githubusercontent.com oddaje 131-bajtowy wskaźnik, więc media.
 YUNET_URL = (
-    f"https://raw.githubusercontent.com/opencv/opencv_zoo/{YUNET_COMMIT}"
+    f"https://media.githubusercontent.com/media/opencv/opencv_zoo/{YUNET_COMMIT}"
     f"/models/face_detection_yunet/{YUNET_FILE}"
 )
 YUNET_LICENSE_URL = (
@@ -254,20 +255,37 @@ def main(argv: list[str] | None = None) -> int:
         "--dir", default=str(ROOT / "models"), help="katalog docelowy (domyślnie models/)"
     )
     a = ap.parse_args(argv)
+    models_dir = Path(a.dir).resolve()
     try:
-        run(a.profile, Path(a.dir))
+        results = run(a.profile, models_dir)
     except DownloadError as exc:
         print(f"Błąd: {exc}", file=sys.stderr)
         return 1
     except OSError as exc:  # sieć, dysk
         print(f"Błąd sieci lub dysku: {exc}", file=sys.stderr)
         return 1
+    except ImportError as exc:  # huggingface_hub: brak extra `audio`
+        print(
+            f"Błąd: brak pakietu ({exc.name}). Zainstaluj extras zgodnie z README, "
+            'np. pip install -e ".[dev,vision,audio,plates,cpu]".',
+            file=sys.stderr,
+        )
+        return 1
+    print(f"\nPodsumowanie (profil {a.profile}, katalog {models_dir}):")
+    for r in results:
+        print(f"  [OK] {r.name}: {r.status}")
     print("\nLicencje:")
     print(f"- {LICENSES['yunet']}\n  tekst: {YUNET_LICENSE_URL}")
     print(f"- {LICENSES['textdet']}\n  tekst: {TEXTDET_LICENSE_URL}")
     print(f"- {LICENSES['whisper']}")
     print(f"- {LICENSES['plates']}")
-    print(f"\nUstaw: $env:ANON_AUDIO_MODEL_DIR = '{a.dir}'")
+    print("\nUstaw zmienne środowiskowe (w każdej nowej sesji PowerShell):")
+    print(f"  $env:APP_PROFILE = '{a.profile}'")
+    print(f"  $env:ANON_AUDIO_MODEL_DIR = '{models_dir}'")
+    print(
+        "Ścieżki modeli wideo (YuNet, tekst, tablice) są w config/profiles.yaml "
+        "(względem katalogu repo), osobnych zmiennych nie wymagają."
+    )
     return 0
 
 

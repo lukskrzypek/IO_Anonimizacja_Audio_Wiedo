@@ -20,7 +20,17 @@ import numpy.typing as npt
 
 from core.config import DEFAULT_PROFILE, ENV_PROFILE, ProfileConfig, load_profile
 from core.types import Detection
-from vision.settings import VisionSettings, load_vision_settings
+from vision.settings import TilesConfig, VisionSettings, load_vision_settings
+from vision.tiling import (
+    PassFn,
+    nms,
+    propagate_detections,
+    run_passes,
+    tile_grid,
+    tiles_needed,
+)
+
+__all__ = ["nms", "tile_grid"]  # nms i tile_grid mieszkają w vision.tiling; tu zostają re-eksporty
 
 perf_logger = logging.getLogger("perf")
 logger = logging.getLogger(__name__)
@@ -40,6 +50,93 @@ class Detector(Protocol):
     def detect(self, frame: Frame, t_ms: int = 0) -> list[Detection]:
         """Zwraca wykrycia w klatce z chwili ``t_ms``. ``bbox`` = ``[x, y, w, h]`` w 0–1."""
         ...
+
+
+class _TiledDetector:
+    """Wspólna część detektorów twarzy i tablic: kafelki, scalanie, propagacja w wideo.
+
+    ``detect(frame, t_ms, full=True)``: ``full=True`` to pełne kafelkowanie (obrazy statyczne i
+    pomiary zawsze tak). Wideo woła z ``full=False`` w klatkach pośrednich: wtedy działa tylko
+    przebieg globalny, a ramki z ostatniej pełnej klatki są przenoszone (``propagate_detections``).
+    ``warnings`` zbiera kody ostrzeżeń (``tiles_capped``); ``last_tile_count`` to liczba kafelków
+    ostatniej klatki.
+    """
+
+    type: str
+    tile_stride: int  # co ile klatek wideo pełne kafelkowanie (0 = kafelki wyłączone)
+
+    def _init_tiling(self, cfg: TilesConfig) -> None:
+        self._tiles_cfg = cfg
+        self.tile_stride = cfg.full_every_n_frames if cfg.enabled else 0
+        self.warnings: set[str] = set()
+        self.last_tile_count = 0
+        self._last_full: list[Detection] | None = None
+        self._last_size: tuple[int, int] | None = None
+
+    def reset_state(self) -> None:
+        """Zapomina ostatnią pełną klatkę (początek nowego materiału)."""
+        self._last_full = None
+        self._last_size = None
+
+    def _run(
+        self,
+        frame: Frame,
+        t_ms: int,
+        full: bool,
+        global_fn: PassFn,
+        tile_fn: PassFn,
+        intra_nms_iou: float,
+    ) -> list[Detection]:
+        height, width = frame.shape[:2]
+        cfg = self._tiles_cfg
+        active = tiles_needed(cfg, width)
+        self.last_tile_count = 0
+        if not active:
+            self.reset_state()
+            result = run_passes(
+                frame,
+                cfg,
+                global_fn=global_fn,
+                tile_fn=tile_fn,
+                intra_nms_iou=intra_nms_iou,
+                use_tiles=False,
+            )
+            return _to_detections(self.type, result.boxes, result.scores, width, height, t_ms)
+        previous = self._last_full if self._last_size == (width, height) else None
+        if not full and previous is not None:
+            # klatka pośrednia: przebieg globalny + ramki z ostatniej pełnej klatki
+            result = run_passes(
+                frame,
+                cfg,
+                global_fn=global_fn,
+                tile_fn=tile_fn,
+                intra_nms_iou=intra_nms_iou,
+                use_tiles=False,
+            )
+            current = _to_detections(self.type, result.boxes, result.scores, width, height, t_ms)
+            return propagate_detections(previous, current, t_ms, cfg.nms_iou)
+        result = run_passes(
+            frame,
+            cfg,
+            global_fn=global_fn,
+            tile_fn=tile_fn,
+            intra_nms_iou=intra_nms_iou,
+            use_tiles=True,
+        )
+        self.last_tile_count = result.tiles
+        if result.capped:
+            if "tiles_capped" not in self.warnings:
+                logger.warning(
+                    "Kafelkowanie %s: limit max_tiles_per_frame=%d zmienił siatkę "
+                    "(mniejsza zakładka albo większe kafelki), obszar nie został pominięty.",
+                    self.type,
+                    cfg.max_tiles_per_frame,
+                )
+            self.warnings.add("tiles_capped")
+        detections = _to_detections(self.type, result.boxes, result.scores, width, height, t_ms)
+        self._last_full = detections
+        self._last_size = (width, height)
+        return detections
 
 
 # --- wspólne funkcje pomocnicze -------------------------------------------------
@@ -78,29 +175,6 @@ def letterbox(frame: Frame, size: int, pad_value: int) -> tuple[Frame, float, in
     canvas = np.full((size, size, 3), pad_value, dtype=np.uint8)
     canvas[:new_h, :new_w] = resized
     return canvas, scale, 0, 0
-
-
-def nms(boxes: FloatArray, scores: FloatArray, iou_threshold: float) -> list[int]:
-    """NMS na ramkach ``x1, y1, x2, y2``. Zwraca indeksy od najpewniejszej."""
-    if len(boxes) == 0:
-        return []
-    x1, y1, x2, y2 = boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3]
-    areas = np.maximum(0.0, x2 - x1) * np.maximum(0.0, y2 - y1)
-    order = scores.argsort()[::-1]
-    keep: list[int] = []
-    while order.size > 0:
-        best = int(order[0])
-        keep.append(best)
-        rest = order[1:]
-        if rest.size == 0:
-            break
-        inter_w = np.maximum(0.0, np.minimum(x2[best], x2[rest]) - np.maximum(x1[best], x1[rest]))
-        inter_h = np.maximum(0.0, np.minimum(y2[best], y2[rest]) - np.maximum(y1[best], y1[rest]))
-        inter = inter_w * inter_h
-        union = areas[best] + areas[rest] - inter
-        iou = np.where(union > 0, inter / np.maximum(union, 1e-9), 0.0)
-        order = rest[iou <= iou_threshold]
-    return keep
 
 
 def _providers(device: str) -> list[str]:
@@ -176,12 +250,11 @@ def _to_detections(
 # --- twarze: YuNet ------------------------------------------------------------------
 
 
-class YuNetFaceDetector:
+class YuNetFaceDetector(_TiledDetector):
     """Detektor twarzy YuNet (OpenCV Zoo, ``..._2023mar.onnx``, wejście 640×640).
 
-    Plik ma stałe wejście, więc klatka większa niż 1080p (dłuższy bok ≥ ``face_tiling_min_side``)
-    idzie też w kafelkach, tak jak tablice. Inaczej mała twarz po zmniejszeniu do 640 px
-    spada poniżej zakresu modelu (ok. 10 px).
+    Plik ma stałe wejście 640×640, więc mała twarz po zmniejszeniu klatki spada poniżej zakresu
+    modelu (ok. 10 px). Kafelki (``face_tiles`` w profilu) dają jej skalę 1:1.
     """
 
     type = "face"
@@ -192,52 +265,40 @@ class YuNetFaceDetector:
         self._profile_name = profile_name
         self._session = _LazySession(settings.face_model_path, profile.device)
         self._device = profile.device
+        self._init_tiling(settings.face_tiles)
 
-    def detect(self, frame: Frame, t_ms: int = 0) -> list[Detection]:
+    def detect(self, frame: Frame, t_ms: int = 0, full: bool = True) -> list[Detection]:
         _check_frame(frame)
         started = time.perf_counter()
         height, width = frame.shape[:2]
-        scaled = limit_height(frame, self._max_height)
-        factor_x = width / scaled.shape[1]
-        factor_y = height / scaled.shape[0]
-        boxes, scores = self._infer(scaled)
-        boxes_list = [boxes * np.array([factor_x, factor_y, factor_x, factor_y], np.float32)]
-        scores_list = [scores]
-        tiles = 0
-        if self._use_tiling(width, height):
-            for x0, y0, x1, y1 in tile_grid(
-                width, height, self._settings.face_tile_size, self._settings.face_tile_overlap
-            ):
-                tile_boxes, tile_scores = self._infer(frame[y0:y1, x0:x1])
-                boxes_list.append(tile_boxes + np.array([x0, y0, x0, y0], np.float32))
-                scores_list.append(tile_scores)
-                tiles += 1
-        all_boxes = np.concatenate(boxes_list)
-        all_scores = np.concatenate(scores_list)
-        keep = nms(all_boxes, all_scores, self._settings.face_nms_iou)
-        detections = _to_detections("face", all_boxes[keep], all_scores[keep], width, height, t_ms)
+
+        def global_pass(image: Frame) -> tuple[FloatArray, FloatArray]:
+            scaled = limit_height(image, self._max_height)
+            boxes, scores = self._infer(scaled)
+            if len(boxes):
+                fx = width / scaled.shape[1]
+                fy = height / scaled.shape[0]
+                boxes = boxes * np.array([fx, fy, fx, fy], np.float32)
+            return boxes, scores
+
+        detections = self._run(
+            frame, t_ms, full, global_pass, self._infer, self._settings.face_nms_iou
+        )
         elapsed = time.perf_counter() - started
         perf_logger.info(
             "perf stage=detect_face seconds=%.6f profile=%s device=%s width=%d height=%d "
-            "tiles=%d faces=%d ms_per_frame=%.3f",
+            "tiles=%d full=%s faces=%d ms_per_frame=%.3f",
             elapsed,
             self._profile_name,
             self._device,
             width,
             height,
-            tiles,
+            self.last_tile_count,
+            full,
             len(detections),
             elapsed * 1000,
         )
         return detections
-
-    def _use_tiling(self, width: int, height: int) -> bool:
-        mode = self._settings.face_tiling
-        if mode == "off":
-            return False
-        if mode == "on":
-            return True
-        return max(width, height) >= self._settings.face_tiling_min_side
 
     def _infer(self, image: Frame) -> tuple[FloatArray, FloatArray]:
         """Jeden przebieg 640×640. Ramki ``x1, y1, x2, y2`` w pikselach ``image``."""
@@ -279,35 +340,13 @@ class YuNetFaceDetector:
 # --- tablice: YOLOX-s ---------------------------------------------------------------
 
 
-def tile_grid(
-    width: int, height: int, tile: int, overlap: float
-) -> list[tuple[int, int, int, int]]:
-    """Kafelki ``(x0, y0, x1, y1)`` o boku ``tile`` z zakładką ``overlap``, pokrywają klatkę."""
-    if width <= tile and height <= tile:
-        return [(0, 0, width, height)]
-    step = max(1, round(tile * (1.0 - overlap)))
-
-    def starts(length: int) -> list[int]:
-        if length <= tile:
-            return [0]
-        values = list(range(0, length - tile, step))
-        values.append(length - tile)
-        return values
-
-    return [
-        (x0, y0, min(x0 + tile, width), min(y0 + tile, height))
-        for y0 in starts(height)
-        for x0 in starts(width)
-    ]
-
-
 class PlateBackend(Protocol):
     """Minimalny interfejs detektora z ``open_image_models`` (``predict`` jednego obrazu BGR)."""
 
     def predict(self, images: Any) -> Any: ...
 
 
-class PlateDetector:
+class PlateDetector(_TiledDetector):
     """Detektor tablic: YOLOv9 end2end z pakietu ``open-image-models`` (A3.4).
 
     Wagi ONNX (``plate_model_path``) pobiera ``scripts/download_models.py``; pakiet jest w extra
@@ -334,6 +373,7 @@ class PlateDetector:
         self._factory = backend_factory
         self._backend: PlateBackend | None = None
         self._warned = False
+        self._init_tiling(settings.plate_tiles)
 
     @property
     def is_stub(self) -> bool:
@@ -370,7 +410,7 @@ class PlateDetector:
             )
         return self._backend
 
-    def detect(self, frame: Frame, t_ms: int = 0) -> list[Detection]:
+    def detect(self, frame: Frame, t_ms: int = 0, full: bool = True) -> list[Detection]:
         _check_frame(frame)
         ready, reason = self._reason_ready()
         if not ready:
@@ -383,48 +423,33 @@ class PlateDetector:
             return []
         started = time.perf_counter()
         height, width = frame.shape[:2]
-        boxes_list: list[FloatArray] = []
-        scores_list: list[FloatArray] = []
-        # przebieg globalny na klatce zmniejszonej do rozdzielczości detekcji
-        scaled = limit_height(frame, self._max_height)
-        factor_x = width / scaled.shape[1]
-        factor_y = height / scaled.shape[0]
-        boxes, scores = self._infer(scaled)
-        boxes_list.append(boxes * np.array([factor_x, factor_y, factor_x, factor_y], np.float32))
-        scores_list.append(scores)
-        tiles = 0
-        if self._use_tiling(width, height):
-            for x0, y0, x1, y1 in tile_grid(
-                width, height, self._settings.plate_tile_size, self._settings.plate_tile_overlap
-            ):
-                tile_boxes, tile_scores = self._infer(frame[y0:y1, x0:x1])
-                boxes_list.append(tile_boxes + np.array([x0, y0, x0, y0], np.float32))
-                scores_list.append(tile_scores)
-                tiles += 1
-        all_boxes = np.concatenate(boxes_list)
-        all_scores = np.concatenate(scores_list)
-        keep = nms(all_boxes, all_scores, self._settings.plate_nms_iou)
-        detections = _to_detections("plate", all_boxes[keep], all_scores[keep], width, height, t_ms)
+
+        def global_pass(image: Frame) -> tuple[FloatArray, FloatArray]:
+            # przebieg globalny na klatce zmniejszonej do rozdzielczości detekcji
+            scaled = limit_height(image, self._max_height)
+            boxes, scores = self._infer(scaled)
+            if len(boxes):
+                fx = width / scaled.shape[1]
+                fy = height / scaled.shape[0]
+                boxes = boxes * np.array([fx, fy, fx, fy], np.float32)
+            return boxes, scores
+
+        detections = self._run(
+            frame, t_ms, full, global_pass, self._infer, self._settings.plate_nms_iou
+        )
         perf_logger.info(
             "perf stage=detect_plate seconds=%.6f profile=%s device=%s width=%d height=%d "
-            "tiles=%d plates=%d",
+            "tiles=%d full=%s plates=%d",
             time.perf_counter() - started,
             self._profile_name,
             self._device,
             width,
             height,
-            tiles,
+            self.last_tile_count,
+            full,
             len(detections),
         )
         return detections
-
-    def _use_tiling(self, width: int, height: int) -> bool:
-        mode = self._settings.plate_tiling
-        if mode == "off":
-            return False
-        if mode == "on":
-            return True
-        return max(width, height) >= self._settings.plate_tiling_min_side
 
     def _infer(self, image: Frame) -> tuple[FloatArray, FloatArray]:
         """Jeden przebieg modelu. Zwraca ramki ``x1, y1, x2, y2`` w pikselach ``image``."""

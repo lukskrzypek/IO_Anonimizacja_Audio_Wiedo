@@ -35,7 +35,13 @@ from core.registry import (
     set_text_active,
 )
 from core.types import Detection
-from vision.detectors import Detector, build_detectors, plates_weights_ready, text_weights_ready
+from vision.detectors import (
+    Detector,
+    Frame,
+    build_detectors,
+    plates_weights_ready,
+    text_weights_ready,
+)
 from vision.masking import MaskSettings, apply_masks
 from vision.scene import SceneChangeDetector
 from vision.settings import VisionSettings, load_vision_settings
@@ -326,6 +332,20 @@ def _rotation_ccw(stream: dict[str, Any]) -> int:
     return 0
 
 
+def _detect_scheduled(
+    detector: Detector, frame: Frame, t_ms: int, call_index: int
+) -> list[Detection]:
+    """Pełne kafelkowanie co ``tile_stride`` wywołań, w pozostałych przebieg globalny z propagacją.
+
+    Detektory bez kafelków (``tile_stride`` brak albo 0) są wołane jak dotąd.
+    """
+    stride = getattr(detector, "tile_stride", 0)
+    if not isinstance(stride, int) or stride <= 0:
+        return detector.detect(frame, t_ms)
+    tiled: Any = detector
+    return list(tiled.detect(frame, t_ms, full=call_index % stride == 0))
+
+
 def detect_video(
     input_path: str,
     detectors: list[Detector],
@@ -345,6 +365,11 @@ def detect_video(
         else None
     )
     text_every = settings.text_detect_every_n_frames
+    for detector in other_detectors:
+        reset = getattr(detector, "reset_state", None)
+        if callable(reset):
+            reset()
+    other_calls = 0
     for index, frame, fps in _frames(input_path):
         t_ms = round(index * 1000 / fps)
         if builder is None:
@@ -361,7 +386,8 @@ def detect_video(
         found: list[Detection] = []
         if run_other:
             for detector in other_detectors:
-                found.extend(detector.detect(frame, t_ms))
+                found.extend(_detect_scheduled(detector, frame, t_ms, other_calls))
+            other_calls += 1
         if run_text:
             for detector in text_detectors:
                 found.extend(detector.detect(frame, t_ms))

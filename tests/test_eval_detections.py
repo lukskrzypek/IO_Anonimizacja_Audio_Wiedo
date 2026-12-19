@@ -172,3 +172,73 @@ def test_main_prints_polish_message_for_invalid_detection(
     assert code == 1
     assert "Detekcja nie ma pola" in capsys.readouterr().err
     assert not output.exists()
+
+
+# --- protokół pomiaru ----------------------------------------------------------------
+
+
+def test_coverage_partial_box() -> None:
+    truth = (0.0, 0.0, 0.2, 0.2)
+    assert eval_detections.coverage_fraction(truth, [(0.0, 0.0, 0.1, 0.2)]) == pytest.approx(0.5)
+    assert eval_detections.coverage_fraction(truth, [(0.5, 0.5, 0.1, 0.1)]) == 0.0
+    # ramka większa niż GT: pokrycie 1, choć IoU byłoby małe
+    assert eval_detections.coverage_fraction(truth, [(-1.0, -1.0, 3.0, 3.0)]) == pytest.approx(1.0)
+
+
+def test_coverage_two_detections_together_and_overlap_counted_once() -> None:
+    truth = (0.0, 0.0, 0.2, 0.2)
+    halves = [(0.0, 0.0, 0.1, 0.2), (0.1, 0.0, 0.1, 0.2)]
+    assert eval_detections.coverage_fraction(truth, halves) == pytest.approx(1.0)
+    overlapping = [(0.0, 0.0, 0.15, 0.2), (0.05, 0.0, 0.1, 0.2)]  # razem x od 0 do 0,15
+    assert eval_detections.coverage_fraction(truth, overlapping) == pytest.approx(0.75)
+
+
+def test_protocol_objects_coverage_hits_where_iou_misses() -> None:
+    truth = [_detection("t", "face", 0, 40, (0.0, 0.0, 0.2, 0.2))]
+    preds = [
+        _detection("a", "face", 0, 40, (0.0, 0.0, 0.09, 0.2)),
+        _detection("b", "face", 0, 40, (0.09, 0.0, 0.09, 0.2)),
+        _detection("c", "plate", 0, 40, (0.0, 0.0, 0.2, 0.2)),  # inny typ: nie liczy się
+    ]
+    t_objs, p_objs = eval_detections.protocol_objects(truth, preds, 100.0)
+    assert not t_objs[0].iou_hit  # IoU każdej części = 0,45 < 0,5
+    assert t_objs[0].coverage == pytest.approx(0.9)
+    assert [p.matched for p in p_objs] == [False, False, False]
+    assert t_objs[0].height_px == pytest.approx(20.0)
+    partial = eval_detections.protocol_objects(truth, preds[:1], 100.0)[0][0]
+    assert not partial.iou_hit and partial.coverage == pytest.approx(0.45)
+    whole = eval_detections.protocol_objects(truth, truth, 100.0)[0][0]
+    assert whole.iou_hit and whole.coverage == pytest.approx(1.0)
+
+
+def test_size_slices_filter_by_height() -> None:
+    slices = {s.name: s for s in eval_detections.build_slices((24.0, 48.0))}
+    truths = [
+        eval_detections.TruthObject("face", h, True, 1.0) for h in (10.0, 24.0, 30.0, 48.0, 100.0)
+    ]
+    cells = {
+        name: eval_detections.protocol_cells(truths, [], sl, coverage_min=0.5)["recall_iou"]["n"]
+        for name, sl in slices.items()
+    }
+    assert cells["wysokość ≥ 24 px"] == 4  # granica włączona
+    assert cells["wysokość ≥ 48 px"] == 2
+    assert cells["< 12 px"] == 1 and cells["24–48 px"] == 2 and cells["≥ 96 px"] == 1
+    assert cells[eval_detections._ALL_SIZES] == 5
+
+
+def test_wilson_interval_edges() -> None:
+    low, high = eval_detections.wilson_interval(0, 50)
+    assert low == 0.0 and 0.05 < high < 0.10  # ok. 0,071
+    low, high = eval_detections.wilson_interval(50, 50)
+    assert high == 1.0 and 0.90 < low < 0.95
+    low, high = eval_detections.wilson_interval(5, 10)
+    assert low == pytest.approx(0.2366, abs=1e-3) and high == pytest.approx(0.7634, abs=1e-3)
+    assert eval_detections.wilson_interval(0, 0) == (0.0, 1.0)
+    with pytest.raises(ValueError):
+        eval_detections.wilson_interval(3, 2)
+
+
+def test_protocol_cell_empty_has_no_value() -> None:
+    cell = eval_detections._cell(0, 0)
+    assert cell["n"] == 0 and cell["wartosc"] is None
+    assert eval_detections._fmt_cell(cell) == "n/d (0)"

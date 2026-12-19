@@ -250,3 +250,67 @@ Progi wejściowe detektorów są niskie tylko na czas przebiegu, logika detektor
 Próg dla tabel podgrup (pole `group`, np. miasto, dzień/noc) jest wybierany **na `dev`** (maks. F1 na typ), nie na teście;
 `--group-threshold face=0.5,plate=0.3` go nadpisuje. Oceniane są tylko obrazy obecne w JSONL. Pomiar zapisuje się do
 `docs/pomiary/` tylko dla kompletnego przebiegu bez `--limit` (inaczej `--force-measurement`).
+
+## Protokół pomiaru
+
+Obowiązuje od 2026-12-18; wynika z `docs/analiza_pp4av.md`. Liczy go `scripts/eval_detections.py --protocol`
+(z `--index` i `--pred-jsonl`), bez ponownej detekcji: wejściem są istniejące pliki JSONL z `run_detectors.py`.
+
+```text
+python scripts/eval_detections.py --protocol --index data/samples/public/converted/pp4av/index.json --pred-jsonl <plik.jsonl> --machine laptop-cpu --tag <opis> --min-height-px 24,48 --coverage-min 0.5
+```
+
+### Metryki
+
+- **Recall i precision wg IoU** (jak dotąd, IoU ≥ 0,5, dopasowanie 1:1 na wszystkich obiektach obrazu).
+- **Pokrycie** (`--coverage-min`, domyślnie 0,5): GT jest trafione, gdy suma wykryć tego samego typu zakrywa ≥ 50% jego
+  pola (zakładki liczone raz). Dla maskowania liczy się zakrycie obiektu, nie IoU. Pokrycie ma tylko recall.
+- **Rozmiar** = wysokość ramki w pikselach oryginału. Przekroje: `--min-height-px` (domyślnie 24 i 48; dla WIDER FACE
+  dodaj 32) oraz koszyki < 12, 12–24, 24–48, 48–96, ≥ 96 px. Filtr rozmiaru działa przy zliczaniu: recall liczy GT
+  w przekroju, precision wykrycia w przekroju (wg ich wysokości); pary IoU się nie zmieniają.
+- Każda komórka metryka × rozmiar ma liczebność (trafienia/n) i **95% przedział ufności Wilsona**; `n/d (0)` oznacza
+  pusty przekrój. Wynik idzie do JSON i tabeli Markdown w `docs/pomiary/` (`*_protokol_<opis>.json|.md`).
+- **Fisheye jest wyłączony** z wyniku (grupa `fisheye` i split `fisheye` są pomijane, także z `--include-fisheye`).
+
+### Co jest wynikiem głównym
+
+| Typ | Wynik główny | Uzupełniający |
+|---|---|---|
+| twarz | **WIDER FACE val, wysokość ≥ 32 px** | PP4AV, wysokość ≥ 24 px (i ≥ 48 px) |
+| tablica | **PP4AV, wysokość ≥ 24 px** | brak (WIDER nie ma tablic) |
+
+**Wynik dla wszystkich rozmiarów jest zawsze podawany obok jako drugorzędny** (w tabelach wiersz „wszystkie rozmiary
+(drugorzędny)”), z odwołaniem do `docs/analiza_pp4av.md`: w PP4AV **75% twarzy i 91% tablic ma wysokość poniżej 24 px**
+(Paryż: 87% i 95%), a ten sam detektor na WIDER FACE daje 85,4% dla ≥ 32 px i 49,5% dla wszystkich rozmiarów.
+Niski wynik „na wszystkich” opisuje skład zbioru, nie błąd pomiaru (krok 0–3 analizy).
+
+### Uzasadnienie progu rozmiaru
+
+- Zbiory publiczne (kamera samochodowa, tłum w oddali) mają głównie obiekty o kilkunastu pikselach; wymagania projektu
+  (wywiad, reporter, kadry z bliska, 720p–4K) dotyczą obiektów większych. Wynik na obiektach, które w materiale
+  docelowym prawie nie występują, zaniżałby ocenę i nie dałby się porównać z literaturą.
+- 32 px dla twarzy to konwencja przy WIDER FACE (poniżej tego recall zależy od rozdzielczości wejścia sieci, nie od
+  jakości detektora), więc wynik jest porównywalny z publikowanymi. 24 px dla tablic to próg, od którego w PP4AV
+  detektor ma 91% (kafelki: 98%), a poniżej wynik rozstrzyga skala wejścia (analiza, krok 5).
+- Pokrycie ≥ 50% jest uzupełnieniem IoU, bo styl ramek GT (głowy, kaski) różni się od ramek detektora (H6 w analizie).
+
+**Założenie wymaga zatwierdzenia przez prowadzącego.** Progi 32/24 px, pokrycie 50% i wybór WIDER FACE jako wyniku
+głównego dla twarzy to nasza propozycja, nie wymaganie klienta; cele skuteczności (twarze 97%, tablice 95%) nie
+precyzują minimalnego rozmiaru obiektu. Do czasu zatwierdzenia w raportach podajemy oba wyniki (główny i drugorzędny),
+a skuteczności z wymagań nie ogłaszamy jako osiągniętej ani nieosiągniętej.
+
+### Wyniki na istniejących JSONL (2026-12-18, laptop-cpu, próg ufności 0,5, IoU 0,5, pokrycie 0,5)
+
+Pełne tabele z przedziałami: `docs/pomiary/2026-12-18_laptop-cpu_*_protokol_*.md`. Recall (IoU) / pokrycie:
+
+| Przebieg | typ | ≥ próg rozmiaru | wszystkie (drugorzędny) |
+|---|---|---|---|
+| WIDER val, 200 obrazów, profil `gpu` | twarz ≥ 32 px (główny) | 85,4% / 87,9% (n = 759) | 49,5% / 54,2% (n = 1 965) |
+| PP4AV, próbka 280 obr., baseline `gpu` | twarz ≥ 24 px | 61,2% / 66,5% (n = 322) | 42,4% / 47,2% (n = 649) |
+| PP4AV, próbka 280 obr., baseline `gpu` | tablica ≥ 24 px (główny) | 91,1% / 91,1% (n = 90) | 31,9% / 31,9% (n = 542) |
+| PP4AV, próbka 280 obr., `kafelki640` | tablica ≥ 24 px (główny) | 97,8% / 97,8% (n = 90) | 79,2% / 80,4% (n = 542) |
+| PP4AV, pełny zbiór dev+test, profil `dev` | twarz ≥ 24 px | 48,6% / 52,8% (n = 898) | 20,2% / 23,1% (n = 3 597) |
+| PP4AV, pełny zbiór dev+test, profil `dev` | tablica ≥ 24 px (główny) | 88,1% / 88,2% (n = 680) | 26,8% / 26,9% (n = 7 787) |
+
+Zastrzeżenia: WIDER to podzbiór 200 obrazów (ziarno 42), próbki PP4AV 280 obrazów mają szerokie przedziały w małych
+przekrojach (np. tablice ≥ 48 px: n = 3–7); przebiegi `gpu` były liczone na CPU (te same modele co na RTX).

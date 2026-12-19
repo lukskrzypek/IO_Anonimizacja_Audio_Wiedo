@@ -1,4 +1,2 @@
-fastapi
-uvicorn[standard]
-pydantic
-python-multipart
+﻿# Nieużywany. Instalacja: README.md, sekcja Szybki start (pip install -e ".[dev,vision,audio,plates,cpu]"; zależności są w pyproject.toml).
+

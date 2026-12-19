@@ -49,10 +49,13 @@ class _FakeBackend:  # ATRAPA backendu YOLOv9: zwraca zadane wyniki, liczy wywoÅ
         return self.results
 
 
+_TILES_960 = {"enabled": True, "size": 960, "overlap": 0.2}
+
+
 def _settings(tmp_path: Path, **overrides: Any) -> VisionSettings:
     weights = tmp_path / "plates.onnx"
     weights.write_bytes(b"x")
-    base: dict[str, Any] = {"plate_model_path": str(weights), "plate_tiling": "off"}
+    base: dict[str, Any] = {"plate_model_path": str(weights)}
     base.update(overrides)
     return settings_from_dict(base)
 
@@ -135,7 +138,7 @@ def test_default_threshold_is_lower_than_package_default() -> None:
 
 def test_tiling_runs_extra_passes_and_merges_duplicates(tmp_path: Path) -> None:
     backend = _FakeBackend([_Result(_Box(10, 10, 90, 40), 0.7)])  # ta sama ramka w kaÅ¼dym przebiegu
-    settings = _settings(tmp_path, plate_tiling="on", plate_tile_size=960)
+    settings = _settings(tmp_path, plate_tiles=_TILES_960)
     detector = _detector(settings, backend)
     items = detector.detect(_frame(2000, 1000))
     tiles = tile_grid(2000, 1000, 960, 0.2)
@@ -154,7 +157,7 @@ def test_tile_box_shifted_by_tile_origin(tmp_path: Path) -> None:
             return []
 
     backend = _TileOnly()
-    detector = _detector(_settings(tmp_path, plate_tiling="on", plate_tile_size=960), backend)
+    detector = _detector(_settings(tmp_path, plate_tiles=_TILES_960), backend)
     frame = _frame(2000, 1000)
     items = detector.detect(frame)
     x0, y0, _, _ = tile_grid(2000, 1000, 960, 0.2)[1]
@@ -165,7 +168,7 @@ def test_tile_box_shifted_by_tile_origin(tmp_path: Path) -> None:
 def test_tiling_auto_only_for_large_frames(tmp_path: Path) -> None:
     backend = _FakeBackend()
     detector = _detector(
-        _settings(tmp_path, plate_tiling="auto", plate_tiling_min_side=2400), backend
+        _settings(tmp_path, plate_tiles={**_TILES_960, "min_width": 2400}), backend
     )
     detector.detect(_frame(1280, 720))
     assert len(backend.shapes) == 1
