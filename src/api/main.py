@@ -1,4 +1,4 @@
-"""API (FastAPI) zgodne z CONTRACTS v0.4. Atrapa przetwarzania: postęp liczony z czasu."""
+"""API (FastAPI) zgodne z CONTRACTS v0.6. Przetwarzanie i render w procesie roboczym."""
 
 from __future__ import annotations
 
@@ -22,16 +22,18 @@ from fastapi.responses import FileResponse, PlainTextResponse
 
 import core
 import security
-from core import bootstrap
+from core import bootstrap, datadir
 from core.config import JobConfig, ProfileConfig, load_profile
 from core.errors import MediaError, ValidationError
-from core.pipeline import pipeline_warnings
+from core.restore import save_detection_mappings
+from core.types import Detection as CoreDetection
 from core.validation import validate_media
 
 from .auth import CurrentSession, bearer_token, require_session
 from .errors import api_error, register_error_handlers
 from .middleware import add_security_headers
 from .previews import PREVIEW_TTL_SECONDS, PREVIEWS, file_response, pick_preview_file
+from .queue import JobQueue, get_passphrase
 from .schemas import (
     Detection,
     DetectionCreate,
@@ -81,8 +83,9 @@ def _configure_security() -> None:
     Gdy ich nie ma, moduł zostaje nieskonfigurowany, a endpointy z sesją odpowiadają 503.
     Błędne hasło główne przerywa start (ConfigError).
     """
-    if os.environ.get("ANON_SECURITY_DIR") and os.environ.get("ANON_MASTER_PASSPHRASE"):
-        security.configure()
+    passphrase = get_passphrase()  # getpass z run_server.py albo ANON_MASTER_PASSPHRASE
+    if os.environ.get("ANON_SECURITY_DIR") and passphrase:
+        security.configure(passphrase=passphrase)
     else:
         logger.warning("security not configured: ANON_SECURITY_DIR/ANON_MASTER_PASSPHRASE unset")
 
@@ -90,10 +93,26 @@ def _configure_security() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.profile = load_profile()  # APP_PROFILE, domyślnie dev
+    datadir.ensure_layout()  # DataDirError przerywa start (zły układ katalogów)
     _configure_security()
+    # Rejestracja modułów tylko podpina funkcje (restore_original potrzebuje nakładania obrazu).
+    # Modele ML ładują się leniwie przy pierwszym przetwarzaniu, tylko w workerze.
     app.state.modules = bootstrap.register_all()
-    logger.info("api start profile_device=%s", app.state.profile.device)
-    yield
+    counts = JOBS.recover_after_restart()
+    queue = JobQueue(JOBS)
+    app.state.queue = queue
+    queue.start()
+    logger.info(
+        "api start profile_device=%s interrupted=%d resumed=%d failed=%d",
+        app.state.profile.device,
+        counts["interrupted"],
+        counts["resumed"],
+        counts["failed"],
+    )
+    try:
+        yield
+    finally:
+        queue.stop()
 
 
 app = FastAPI(title="System Anonimizacji Wideo i Audio (API v0.3)", lifespan=lifespan)
@@ -180,7 +199,7 @@ def logout(request: Request) -> dict[str, bool]:
 async def create_job(request: Request) -> dict[str, str]:
     """multipart: ``file`` (MP4/MOV/MP3) i ``config`` (JSON ``JobConfig``)."""
     profile = _profile(request)
-    upload = await receive_upload(request, profile.data_dir / "tmp", profile.max_upload_bytes)
+    upload = await receive_upload(request, datadir.tmp_root(), profile.max_upload_bytes)
     perf_logger.info("perf stage=upload_write bytes=%d seconds=%.6f", upload.size, upload.seconds)
     job_id: str | None = None
     job_dir: Path | None = None
@@ -190,7 +209,7 @@ async def create_job(request: Request) -> dict[str, str]:
         assert upload.tmp_path is not None  # receive_upload gwarantuje plik
         check_signature(upload.tmp_path, upload.ext)
         job_id = JOBS.reserve_id()
-        job_dir = profile.data_dir / "jobs" / job_id
+        job_dir = JOBS.job_dir(job_id)
         job_dir.mkdir(parents=True)
         input_path = job_dir / f"input{upload.ext}"
         os.replace(upload.tmp_path, input_path)
@@ -205,7 +224,9 @@ async def create_job(request: Request) -> dict[str, str]:
                 config=config,
                 display_name=upload.display_name,
                 input_path=input_path,
-                warnings=pipeline_warnings(config.scope),
+                warnings=[],  # ostrzeżenia o atrapach liczy worker (modele są tylko tam)
+                status="queued",
+                progress=0,
             )
         )
         done = True
@@ -217,12 +238,15 @@ async def create_job(request: Request) -> dict[str, str]:
             if job_dir is not None:
                 shutil.rmtree(job_dir, ignore_errors=True)
     logger.info("job created job_id=%s bytes=%d", job_id, upload.size)
+    queue: JobQueue | None = getattr(request.app.state, "queue", None)
+    if queue is not None:
+        queue.notify()
     return {"job_id": str(job_id)}
 
 
-@protected.get("/jobs/{job_id}", response_model=JobStatusResponse)
+@protected.get("/jobs/{job_id}", response_model=JobStatusResponse, response_model_exclude_none=True)
 def get_job(job_id: str) -> JobStatusResponse:
-    status, progress, warnings, stale = JOBS.status_full(job_id)  # czysty odczyt
+    status, progress, warnings, stale, message = JOBS.status_full(job_id)  # czysty odczyt
     return JobStatusResponse.model_validate(
         {
             "job_id": job_id,
@@ -230,11 +254,12 @@ def get_job(job_id: str) -> JobStatusResponse:
             "progress": progress,
             "warnings": warnings,
             "preview_stale": stale,
+            "message_pl": message,  # tylko dla status=error (None jest pomijane w odpowiedzi)
         }
     )
 
 
-# --- podgląd i render (CONTRACTS v0.4 pkt b-d; atrapa) -------------------------------------------
+# --- podgląd i render (CONTRACTS v0.4 pkt b-d) ---------------------------------------------------
 @protected.post("/jobs/{job_id}/preview-link", response_model=PreviewLinkResponse)
 def create_preview_link(job_id: str, request: Request) -> PreviewLinkResponse:
     JOBS.status(job_id)  # 404 dla nieistniejącego zadania
@@ -245,8 +270,11 @@ def create_preview_link(job_id: str, request: Request) -> PreviewLinkResponse:
 
 
 @protected.post("/jobs/{job_id}/render", status_code=202)
-def render_job(job_id: str) -> dict[str, str]:
+def render_job(job_id: str, request: Request) -> dict[str, str]:
     JOBS.start_render(job_id)
+    queue: JobQueue | None = getattr(request.app.state, "queue", None)
+    if queue is not None:
+        queue.notify()
     return {
         "job_id": job_id,
         "status": "running",
@@ -259,14 +287,50 @@ def get_detections(job_id: str) -> list[Detection]:
     return JOBS.detections(job_id)
 
 
+def _core_detection(item: Detection) -> CoreDetection:
+    return CoreDetection.from_dict(item.model_dump())
+
+
+def _drop_rejected_mappings(job_id: str, det_id: str) -> None:
+    """Usuwa mapowania odrzuconej detekcji, gdy ``security.delete_mappings`` istnieje."""
+    deleter = getattr(security, "delete_mappings", None)
+    if deleter is None:
+        # TODO(delete_mappings): security nie ma jeszcze kasowania; fragmenty zostają
+        # zaszyfrowane w magazynie do retencji (FR-13). Manifest po renderze ich nie wskazuje.
+        logger.info("delete_mappings unavailable job_id=%s det_id=%s", job_id, det_id)
+        return
+    keys = [det_id, *(f"{det_id}.p{index:04d}" for index in range(10_000))]
+    deleter(job_id, keys)
+
+
 @protected.patch("/jobs/{job_id}/detections/{det_id}", response_model=Detection)
 def patch_detection(job_id: str, det_id: str, payload: DetectionUpdate) -> Detection:
-    return JOBS.update_detection(job_id, det_id, payload)
+    updated = JOBS.update_detection(job_id, det_id, payload)
+    if payload.status == "rejected":
+        _drop_rejected_mappings(job_id, det_id)
+    return updated
 
 
 @protected.post("/jobs/{job_id}/detections", response_model=Detection)
 def add_manual_detection(job_id: str, payload: DetectionCreate) -> Detection:
-    return JOBS.add_manual(job_id, payload)
+    det = JOBS.add_manual(job_id, payload)
+    record = JOBS.snapshot(job_id)
+    source = record.input_path
+    if source is None or not source.is_file():
+        return det
+    try:
+        save_detection_mappings(job_id, source, [_core_detection(det)])
+    except (ValidationError, MediaError) as exc:
+        JOBS.rollback_manual(job_id, det.id)
+        raise api_error(500, exc.code, exc.message_pl) from None
+    except Exception:
+        JOBS.rollback_manual(job_id, det.id)
+        raise api_error(
+            500,
+            "originals_save_failed",
+            "Nie udało się zapisać oryginalnych fragmentów. Zadanie przerwano.",
+        ) from None
+    return det
 
 
 @protected.post("/jobs/{job_id}/approve")
@@ -293,7 +357,7 @@ def reject_job(job_id: str) -> dict[str, str]:
 def restore_original(
     job_id: str, payload: RestoreRequest, session: CurrentSession
 ) -> dict[str, Any]:
-    """Odzyskanie oryginału: sesja → zadanie → ``security.authorize_restore`` → ``core``."""
+    """Odzyskanie oryginału: sesja → zadanie → wyłącznie ``core.restore_original``."""
     if not JOB_ID_RE.match(job_id):
         raise api_error(404, "NOT_FOUND", "Nie znaleziono zadania.")
     JOBS.status(job_id)  # 404 dla nieistniejącego zadania

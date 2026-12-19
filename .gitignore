@@ -69,6 +69,9 @@ data/samples/*
 data/input/
 data/output/
 data/tmp/
+# Dane zadań API (ANON_DATA_DIR, domyślnie data/runtime/) i pliki tymczasowe pipeline (job-*)
+data/runtime/
+data/job-*/
 output/
 outputs/
 tmp/

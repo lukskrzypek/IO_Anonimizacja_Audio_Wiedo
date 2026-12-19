@@ -17,7 +17,9 @@ import importlib.metadata as md
 import importlib.util
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -310,10 +312,145 @@ def check_onnxruntime(profile: str) -> list[Check]:
     return out
 
 
+def _git(args: list[str]) -> subprocess.CompletedProcess[str] | None:
+    try:
+        return subprocess.run(  # noqa: S603, S607 (stałe argumenty)
+            ["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=30, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _check_one_dir(
+    label: str,
+    path: Path,
+    env_name: str,
+    *,
+    create: bool,
+    tracked_ok: bool = False,
+    probe: str = "x",
+) -> list[Check]:
+    """Zapisywalny, wolne miejsce, poza plikami śledzonymi przez git."""
+    from core.datadir import MIN_FREE_BYTES, free_bytes
+
+    name = f"{label} ({env_name})"
+    out: list[Check] = []
+    try:
+        if create:
+            path.mkdir(parents=True, exist_ok=True)
+        elif not path.is_dir():
+            return [
+                Check(
+                    UWAGA, name, f"{path} jeszcze nie istnieje", "zostanie utworzony przy starcie"
+                )
+            ]
+        with tempfile.NamedTemporaryFile(dir=path, prefix=".doctor-", delete=True):
+            pass
+        out.append(Check(OK, f"{name}: zapis", str(path)))
+    except OSError as exc:
+        return [
+            Check(
+                BRAK,
+                f"{name}: zapis",
+                f"{path}: {type(exc).__name__}",
+                f"ustaw {env_name} na zapisywalny katalog",
+            )
+        ]
+    free = free_bytes(path)
+    free_gb = free / 1024**3
+    if free < MIN_FREE_BYTES:
+        out.append(
+            Check(UWAGA, f"{name}: wolne miejsce", f"{free_gb:.2f} GB", "zwolnij miejsce na dysku")
+        )
+    else:
+        out.append(Check(OK, f"{name}: wolne miejsce", f"{free_gb:.1f} GB"))
+    try:
+        relative = path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        out.append(Check(OK, f"{name}: poza repozytorium", "katalog leży poza repo"))
+        return out
+    tracked = None if tracked_ok else _git(["ls-files", "--", relative])
+    if tracked_ok:  # katalog współdzielony z plikami repo (np. data/): liczy się tylko ignorowanie
+        tracked = subprocess.CompletedProcess([], 0, stdout="")
+    if tracked is None or tracked.returncode != 0:
+        out.append(
+            Check(UWAGA, f"{name}: pliki śledzone", "git niedostępny, pominięto sprawdzenie")
+        )
+    elif tracked.stdout.strip():
+        out.append(
+            Check(
+                BRAK,
+                f"{name}: pliki śledzone",
+                "katalog zawiera pliki śledzone przez git",
+                f"git rm -r --cached {relative}",
+            )
+        )
+    else:
+        ignored = _git(["check-ignore", "-q", "--", f"{relative}/{probe}"])
+        if ignored is not None and ignored.returncode == 0:
+            out.append(Check(OK, f"{name}: poza śledzonymi", "w repo, ale w .gitignore"))
+        else:
+            out.append(
+                Check(
+                    UWAGA,
+                    f"{name}: poza śledzonymi",
+                    "w repo i nie w .gitignore",
+                    f"dopisz {relative}/ do .gitignore",
+                )
+            )
+    return out
+
+
+def check_data_dirs(profile: str) -> list[Check]:
+    """Katalog danych zadań i magazyn bezpieczeństwa: osobne, zapisywalne, bez śladów w git."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from core import datadir
+
+    data = datadir.job_data_dir()
+    security = datadir.security_data_dir()
+    out = _check_one_dir("katalog danych zadań", data, datadir.ENV_DATA_DIR, create=True)
+    if security is None:
+        out.append(
+            Check(
+                UWAGA,
+                f"magazyn bezpieczeństwa ({datadir.ENV_SECURITY_DIR})",
+                "nie ustawiony",
+                f"ustaw {datadir.ENV_SECURITY_DIR} (np. storage)",
+            )
+        )
+    else:
+        out += _check_one_dir(
+            "magazyn bezpieczeństwa", security, datadir.ENV_SECURITY_DIR, create=True
+        )
+    try:
+        datadir.check_separation(data, security)
+        out.append(Check(OK, "katalogi zadań i bezpieczeństwa są rozdzielone"))
+    except datadir.DataDirError as exc:
+        out.append(Check(BRAK, "rozdzielenie katalogów", str(exc), "wskaż osobne katalogi"))
+    try:
+        from core.config import load_profile
+
+        temp = load_profile(profile).data_dir
+        temp = temp if temp.is_absolute() else ROOT / temp
+        out += _check_one_dir(
+            "pliki tymczasowe pipeline",
+            temp.resolve(),
+            "data_dir z profilu",
+            create=True,
+            tracked_ok=True,
+            probe="job-probe/x",
+        )
+    except Exception as exc:  # profil niepoprawny: osobny błąd, nie przerywamy doctora
+        out.append(
+            Check(BRAK, "data_dir z profilu", type(exc).__name__, "popraw config/profiles.yaml")
+        )
+    return out
+
+
 def run_checks(profile: str) -> list[Check]:
     checks = check_venv() + check_python() + check_imports(profile)
     checks += check_ffmpeg() + check_onnxruntime(profile) + check_models(profile)
-    checks += check_encoding()
+    checks += check_encoding() + check_data_dirs(profile)
     return checks
 
 

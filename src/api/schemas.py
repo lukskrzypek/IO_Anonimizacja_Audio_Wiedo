@@ -102,6 +102,8 @@ class JobStatusResponse(BaseModel):
     progress: int = Field(ge=0, le=100)
     warnings: list[str] = Field(default_factory=list)
     preview_stale: bool = False  # v0.4: są zmiany detekcji od ostatniego renderu
+    # Propozycja v0.4.1 (do uzgodnienia): komunikat po polsku, tylko dla status=error.
+    message_pl: str | None = None
 
 
 class PreviewLinkResponse(BaseModel):

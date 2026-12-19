@@ -82,7 +82,7 @@ $env:ANON_MASTER_PASSPHRASE = "<własne hasło główne, min. 10 znaków>"
 python scripts/create_user.py --login redaktor1       # pyta o hasło, wypisuje sekret TOTP
 python scripts/make_samples.py                        # próbki do data/samples/
 python -m core.pipeline data/samples/sample_720p.mp4 data/output/sample_720p_anon.mp4 --scope face audio
-uvicorn api.main:app --app-dir src                    # GUI: http://127.0.0.1:8000/static/index.html
+python scripts/run_server.py                          # pyta o hasło główne; GUI: http://127.0.0.1:8000/
 ```
 
 Szczegóły i opis extras niżej. Przy problemach: `python scripts/doctor.py` mówi, co naprawić.
@@ -185,7 +185,8 @@ Wzór: `.env.example` (plik `.env` nie jest wczytywany automatycznie; ustaw zmie
 |---|---|
 | `APP_PROFILE` | `dev` albo `gpu` |
 | `ANON_SECURITY_DIR` | katalog lokalnego magazynu (zaszyfrowane mapowania, konta, log audytowy); w `.gitignore` |
-| `ANON_MASTER_PASSPHRASE` | hasło główne, z którego wyprowadzany jest klucz AES-256-GCM (nigdy do repo) |
+| `ANON_MASTER_PASSPHRASE` | hasło główne (klucz AES-256-GCM, nigdy do repo). `run_server.py` pyta o nie przez `getpass`; zmienna to alternatywa dla testów i skryptów demo |
+| `ANON_DATA_DIR` | **jedyny** katalog danych zadań API (domyślnie `data/runtime/`, względne ścieżki od korzenia repo, w `.gitignore`): `jobs/<job_id>/`, `tmp/`, `logs/` |
 | `ANON_AUDIO_*` | ustawienia ASR, patrz `src/audio/README.md` |
 
 ## Uruchomienie
@@ -219,16 +220,44 @@ ignoruje (liczy się tylko flaga „tylko do odczytu"). Ochronę zapewniają wte
 użytkownika. Katalog `ANON_SECURITY_DIR` trzymaj w profilu użytkownika (nie w katalogu współdzielonym) i nie
 nadawaj dostępu innym kontom; szczegóły w `src/security/README.md`.
 
-Serwer API z atrapą GUI (niesprawdzone w tej konfiguracji):
+Serwer API (A4.1a: `POST /jobs` uruchamia prawdziwy pipeline w procesie roboczym):
 
 ```powershell
-uvicorn api.main:app --app-dir src --reload
+$env:ANON_SECURITY_DIR = "storage"
+python scripts/run_server.py                  # pyta o hasło główne (getpass); --host, --port
+python scripts/run_server.py --no-prompt      # automatyzacja: hasło tylko z ANON_MASTER_PASSPHRASE
 ```
+
+Brak hasła albo złe hasło kończy start komunikatem po polsku (kod 2). Hasło nie jest logowane ani
+zapisywane; do workera trafia wyłącznie w zmiennej środowiskowej jego podprocesu (nie w argumentach).
+Uruchomienie samego `uvicorn api.main:app` nie ustawia hasła (logowanie zwróci 503), więc służy tylko do testów.
+
+Jak to działa: `POST /jobs` zapisuje plik do `<ANON_DATA_DIR>/jobs/<job_id>/input.<ext>` i tworzy rekord
+(`job.json`, zapis atomowy) w stanie `queued`. Kolejka w serwerze uruchamia po jednym zadaniu
+`python -m src.core.worker <katalog_zadania>` (modele ładuje tylko worker; API zostaje responsywne).
+Worker zapisuje postęp etapami (0–100), `warnings` i wynik w `state.json`, detekcje w `detections.json`,
+wynik w `output.<ext>`. Błąd to status `error` i `message_pl` (po polsku, bez stosu); stos jest w
+`<ANON_DATA_DIR>/logs/worker-<job_id>.log`. Po restarcie serwera `running` staje się `error` („Przerwano.”),
+a `queued` wznawiane są po jednym, w kolejności utworzenia; brak pliku wejściowego lub uszkodzony rekord daje `error`.
+Render (`POST /jobs/{id}/render`) zwraca 202 i uruchamia workera `python -m src.core.worker <katalog_zadania> --render`: maski są nakładane ponownie na oryginał według aktualnej listy detekcji (bez `rejected`). Po zakończeniu zadanie wraca do `review`, a `preview_stale` jest `false`, gdy wersja detekcji zgadza się z `rendered_version`.
+
+Katalogi (nie mylić):
+
+| Katalog | Co tam jest |
+|---|---|
+| `ANON_DATA_DIR` (domyślnie `data/runtime/`) | dane zadań: wejście, wynik, stan, detekcje, uploady w toku (`tmp/`), logi workera (`logs/`) |
+| `data_dir` z `config/profiles.yaml` (domyślnie `data/`) | tylko pliki tymczasowe pipeline: `data/job-*/` (rozdzielone ścieżki audio/wideo w trakcie przetwarzania, kasowane po jego końcu) |
+| `ANON_SECURITY_DIR` (np. `storage/`) | konta, zaszyfrowany magazyn mapowań, log audytowy; **nie może leżeć wewnątrz** `ANON_DATA_DIR` (serwer się wtedy nie uruchomi) |
+
+`python scripts/doctor.py` sprawdza wszystkie trzy (zapis, wolne miejsce, brak plików śledzonych przez git).
 
 Upload (`POST /jobs`, multipart z polami `file` i `config`): tylko MP4, MOV i MP3; limit `max_upload_bytes`
 z `config/profiles.yaml` (domyślnie 2 GiB, 413 `file_too_large`); zdjęcia reportera w `config.reporter_photos` to
-same nazwy plików z katalogu `reporter_photos_dir` profilu. Przetwarzanie to na razie atrapa (postęp z czasu,
-pole `warnings` w `GET /jobs/{id}`). *Sprawdzone testami `tests/api` (281 zaliczonych razem z `tests/test_config.py`);
+same nazwy plików z katalogu `reporter_photos_dir` profilu. Upload jest strumieniowy: pomiar
+`python scripts/measure_upload.py --size-mb 1024` (2026-12-19, profil `dev`, Windows): przyrost pamięci serwera
+1 MB, największe opóźnienie `GET` w trakcie uploadu 0,2 s.
+*Sprawdzone 2026-12-19 (profil `dev`): `tests/test_job_queue.py`, `tests/test_upload_stream.py`, `tests/api` (w tym E2E
+`tests/api/test_e2e_job.py` z prawdziwym workerem: korekta, render, approve, restore) oraz `python scripts/smoke_api.py` (25 kroków PASS).
 GUI jest jeszcze niezgodne z tym API (patrz `STATUS.md`).*
 
 Klip demo (wideo + mowa TTS + napisy, 27,8 s): `python scripts/make_demo_clip.py` tworzy

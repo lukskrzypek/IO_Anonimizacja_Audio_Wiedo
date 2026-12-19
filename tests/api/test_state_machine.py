@@ -1,4 +1,7 @@
-"""Stan zadania: czystość GET, postęp z czasu, approve/reject tylko z review, stany końcowe."""
+"""Stan zadania: czystość GET, stan z dysku, approve/reject tylko z review, stany końcowe.
+
+Zadania tworzy ATRAPA rekordu (``add_job``), a worker to ``FakeWorker`` z ``conftest``.
+"""
 
 from __future__ import annotations
 
@@ -23,29 +26,31 @@ def _status(client, headers, job_id):
 
 
 def test_get_is_pure_and_repeatable(client, headers, job_clock):
-    job_id = add_job(job_clock, age=0.0)
+    job_id = add_job(job_clock, status="queued")
     before = store.JOBS.snapshot(job_id)
     answers = [_status(client, headers, job_id) for _ in range(10)]
     assert all(a == answers[0] for a in answers)
-    assert answers[0]["status"] == "queued" and answers[0]["progress"] == 10
+    assert answers[0]["status"] == "queued" and answers[0]["progress"] == 0
     after = store.JOBS.snapshot(job_id)
     assert after == before  # GET niczego nie zmienia
 
 
-def test_progress_depends_on_time_not_on_reads(client, headers, job_clock):
-    job_id = add_job(job_clock, age=0.0)
-    for _ in range(20):  # wiele odczytów nie posuwa postępu
-        assert _status(client, headers, job_id)["progress"] == 10
-    seen = []
-    for step in (2.0, 3.0, 3.0):
-        job_clock["t"] += step
-        seen.append(_status(client, headers, job_id))
-    assert [(s["status"], s["progress"]) for s in seen] == [
-        ("running", 40),
-        ("running", 75),
-        ("review", 100),
-    ]
-    job_clock["t"] += 1000
+def test_progress_comes_from_state_file_not_from_time_or_reads(client, headers, job_clock):
+    from core import jobstate
+
+    job_id = add_job(job_clock, status="running", progress=40)
+    for _ in range(20):  # wiele odczytów i upływ czasu nie posuwają postępu
+        job_clock["t"] += 100
+        assert _status(client, headers, job_id)["progress"] == 40
+    jobstate.update_state(store.JOBS.job_dir(job_id), progress=75)
+    assert _status(client, headers, job_id) == {
+        "job_id": job_id,
+        "status": "running",
+        "progress": 75,
+        "warnings": ["video_stub"],
+        "preview_stale": False,
+    }
+    jobstate.update_state(store.JOBS.job_dir(job_id), status="review", progress=100)
     assert _status(client, headers, job_id)["status"] == "review"
 
 
@@ -55,9 +60,9 @@ def test_status_includes_warnings(client, headers, job_clock):
 
 
 @pytest.mark.parametrize("action", ["approve", "reject"])
-@pytest.mark.parametrize("age", [0.0, 3.0, 6.0])
-def test_decision_only_from_review(client, headers, job_clock, action, age):
-    job_id = add_job(job_clock, age=age)
+@pytest.mark.parametrize("state", ["queued", "running"])
+def test_decision_only_from_review(client, headers, job_clock, action, state):
+    job_id = add_job(job_clock, status=state)
     resp = client.post(f"/jobs/{job_id}/{action}", headers=headers)
     assert_error(resp, 409, "job_not_in_review")
     assert _status(client, headers, job_id)["status"] in {"queued", "running"}
@@ -90,9 +95,11 @@ def test_reject_then_everything_is_final(client, headers, job_clock):
 
 def test_early_approve_does_not_revert_later(client, headers, job_clock):
     """Regresja z przeglądu: approve przed review nie może zostać cofnięty ani nadpisany."""
-    job_id = add_job(job_clock, age=0.0)
+    from core import jobstate
+
+    job_id = add_job(job_clock, status="running", progress=50)
     assert client.post(f"/jobs/{job_id}/approve", headers=headers).status_code == 409
-    job_clock["t"] += 100
+    jobstate.update_state(store.JOBS.job_dir(job_id), status="review", progress=100)
     assert client.post(f"/jobs/{job_id}/approve", headers=headers).status_code == 200
     for _ in range(5):
         assert _status(client, headers, job_id)["status"] == "published"

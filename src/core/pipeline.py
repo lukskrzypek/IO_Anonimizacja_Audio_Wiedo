@@ -126,6 +126,7 @@ def run_pipeline(
     profile: ProfileConfig | None = None,
     output_path: str | Path | None = None,
     job_id: str | None = None,
+    on_stage: Callable[[str], None] | None = None,
 ) -> PipelineResult:
     """Przepuszcza plik przez walidację, moduły z rejestru i złożenie wyniku.
 
@@ -147,6 +148,11 @@ def run_pipeline(
     if _same_file(source, destination):
         raise ValidationError("output_same_as_input", _SAME_PATH)
     timings: dict[str, float] = {}
+
+    def notify(stage: str) -> None:
+        if on_stage is not None:
+            on_stage(stage)
+
     active.data_dir.mkdir(parents=True, exist_ok=True)
     output_dir_existed = destination.parent.exists()
     partial = destination.with_name(f".{destination.stem}.partial{destination.suffix}")
@@ -154,8 +160,10 @@ def run_pipeline(
     try:
         with tempfile.TemporaryDirectory(prefix="job-", dir=active.data_dir) as raw_workdir:
             workdir = Path(raw_workdir)
+            notify("validate")
             with timed("validate", timings, profile_name):
                 info = validate_media(source)
+            notify("split")
             with timed("split", timings, profile_name):
                 video_path, audio_path = split_streams(info, workdir)
             audio_params = probe_audio(source) if audio_path is not None else None
@@ -168,6 +176,7 @@ def run_pipeline(
             if video_path is not None and _VIDEO_SCOPE.intersection(config.scope):
                 video_out = workdir / f"video_processed{video_path.suffix}"
                 processor = get_video()
+                notify("video")
                 with timed("video", timings, profile_name):
                     detections.extend(
                         _guarded(
@@ -179,6 +188,7 @@ def run_pipeline(
             if audio_path is not None and "audio" in config.scope:
                 audio_out = workdir / "audio_processed.wav"
                 audio_processor = get_audio()
+                notify("audio")
                 with timed("audio", timings, profile_name):
                     audio_detections = _guarded(
                         "audio_failed",
@@ -188,6 +198,7 @@ def run_pipeline(
                 detections.extend(audio_detections)
                 original_audio = _collect_original_audio(audio_path, audio_detections)
 
+            notify("mux")
             with timed("mux", timings, profile_name):
                 mux(
                     video_out,
@@ -197,6 +208,7 @@ def run_pipeline(
                     audio_params=audio_params,
                 )
             if job_id is not None:
+                notify("save_originals")
                 with timed("save_originals", timings, profile_name):
                     save_originals(
                         job_id,

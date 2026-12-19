@@ -39,6 +39,14 @@ class VideoProcessor(Protocol):
     def __call__(self, input_path: str, output_path: str, config: JobConfig) -> list[Detection]: ...
 
 
+class VideoMasker(Protocol):
+    def __call__(self, input_path: str, output_path: str, detections: list[Detection]) -> int: ...
+
+
+class AudioMasker(Protocol):
+    def __call__(self, input_path: str, output_path: str, detections: list[Detection]) -> None: ...
+
+
 def stub_process_audio(input_path: str, output_path: str, config: JobConfig) -> list[Detection]:
     """Atrapa modułu audio: kopiuje plik i nie zgłasza wykryć."""
     del config
@@ -65,8 +73,10 @@ def _text_stub() -> bool:
 
 _text_active: Callable[[], bool] = _text_stub
 _audio_originals: AudioOriginals | None = None
+_audio_masker: AudioMasker | None = None
 _video_originals: VideoOriginals | None = None
 _video_restorer: VideoRestorer | None = None
+_video_masker: VideoMasker | None = None
 _audio: AudioProcessor = stub_process_audio
 _video: VideoProcessor = stub_process_video
 _plates_active: Callable[[], bool] = _plates_stub
@@ -75,12 +85,14 @@ _plates_active: Callable[[], bool] = _plates_stub
 def register_audio(processor: AudioProcessor) -> None:
     """Podpina moduł audio. Domyślnie działa atrapa.
 
-    Zmiana przetwarzania zeruje też wydobywanie oryginalnych fragmentów: podpina je osobno
-    ``register_audio_originals`` (po ``register_audio``), więc atrapa nigdy nie dziedziczy cudzej.
+    Zmiana przetwarzania zeruje też wydobywanie oryginalnych fragmentów i masker renderu:
+    podpina je osobno ``register_audio_originals`` / ``register_audio_masker`` (po
+    ``register_audio``), więc atrapa nigdy nie dziedziczy cudzej.
     """
-    global _audio, _audio_originals
+    global _audio, _audio_originals, _audio_masker
     _audio = processor
     _audio_originals = None
+    _audio_masker = None
 
 
 def register_audio_originals(extractor: AudioOriginals) -> None:
@@ -94,12 +106,24 @@ def get_audio_originals() -> AudioOriginals | None:
     return _audio_originals
 
 
+def register_audio_masker(masker: AudioMasker) -> None:
+    """Podpina ponowne wyciszenie wg listy detekcji (CONTRACTS v0.6, render)."""
+    global _audio_masker
+    _audio_masker = masker
+
+
+def get_audio_masker() -> AudioMasker | None:
+    """Masker audio do renderu albo ``None`` (atrapa audio)."""
+    return _audio_masker
+
+
 def register_video(processor: VideoProcessor) -> None:
-    """Podpina moduł wideo. Domyślnie działa atrapa (zeruje też wycinki oryginału)."""
-    global _video, _video_originals, _video_restorer
+    """Podpina moduł wideo. Domyślnie działa atrapa (zeruje też wycinki oryginału i masker)."""
+    global _video, _video_originals, _video_restorer, _video_masker
     _video = processor
     _video_originals = None
     _video_restorer = None
+    _video_masker = None
 
 
 def register_video_originals(extractor: VideoOriginals, restorer: VideoRestorer) -> None:
@@ -114,6 +138,17 @@ def get_video_originals() -> tuple[VideoOriginals, VideoRestorer] | None:
     if _video_originals is None or _video_restorer is None:
         return None
     return _video_originals, _video_restorer
+
+
+def register_video_masker(masker: VideoMasker) -> None:
+    """Podpina ponowne nakładanie masek wg listy detekcji (CONTRACTS v0.6, render)."""
+    global _video_masker
+    _video_masker = masker
+
+
+def get_video_masker() -> VideoMasker | None:
+    """Masker wideo do renderu albo ``None`` (atrapa wideo)."""
+    return _video_masker
 
 
 def get_audio() -> AudioProcessor:

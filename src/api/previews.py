@@ -24,9 +24,6 @@ from .errors import api_error
 PREVIEW_TTL_SECONDS = 300
 CHUNK_BYTES = 256 * 1024
 PURGE_AFTER_SECONDS = 3600
-# Atrapa: gdy zadanie nie ma pliku wyniku ani wejścia, podglądem jest próbka z repo.
-SAMPLES_DIR = Path(__file__).resolve().parents[2] / "data" / "samples"
-SAMPLE_PREVIEW = "sample_720p.mp4"
 
 _MEDIA_TYPES = {".mp4": "video/mp4", ".mov": "video/mp4", ".mp3": "audio/mpeg"}
 
@@ -104,8 +101,8 @@ PREVIEWS = PreviewTokens()
 
 
 def pick_preview_file(candidates: list[Path]) -> Path:
-    """Wynik pipeline, potem wejście zadania, na końcu próbka z ``data/samples``."""
-    for path in [*candidates, SAMPLES_DIR / SAMPLE_PREVIEW]:
+    """Plik wynikowy zadania (po publikacji kopia z ``published/``)."""
+    for path in candidates:
         if path.is_file() and path.suffix.lower() in _MEDIA_TYPES:
             return path
     raise api_error(404, "preview_file_missing", "Brak pliku podglądu dla tego zadania.")

@@ -1,6 +1,7 @@
-# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.5)
+# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.6)
 
 > **Changelog**
+> - **v0.6 (2026-12-19, A4.1b):** rejestr `core.registry` dostaje maskery renderu: `register_video_masker` / `get_video_masker` (`(input, output, detections) -> int`) i `register_audio_masker` / `get_audio_masker` (`(input, output, detections) -> None`). `core.render_job` nakłada maski na ORYGINAŁ wg aktualnych detekcji (poza `rejected`) i woła `save_originals`. `save_detection_mappings` zapisuje mapowanie nowej maski ręcznej bez ruszania manifestu. API/worker nie importują wnętrzności `vision`/`audio`. Dotyka B (audio: `register()` podpina `apply_detections`) i C (API, worker). Szczegóły w sekcji 12.
 > - **v0.5 (2026-12-14, A3.3):** `vision.extract_original_patches` zwraca kawałki o kluczach `det_id.pNNNN` (blob = nagłówek `ANP1` + MKV); `run_pipeline(..., job_id=None)` zapisuje oryginały; nowe `core.save_originals` i `core.restore_original` jest realne (API woła tylko ją, 409 `restore_no_mapping`, 501 usunięte). Dotyka B (`security`: tylko użycie `save_mapping`/`load_mapping`/`audit`, bez zmian API) i C (API). Szczegóły w sekcji 11.
 > - **v0.4 (2026-12-12):** `core.restore_original(session, job_id, totp_code)` sam woła `authorize_restore`; podgląd z krótkotrwałym tokenem (`preview-link`, `/preview/{token}`); `POST /jobs/{id}/render`; pole `preview_stale`; uwaga o bbox bez śledzenia. Szczegóły w sekcji 10.
 > - **v0.3 (2026-12-12):** decyzje stabilizacyjne, szczegóły w sekcji 9 (konta i sesje, `authorize_restore`, zasady API, upload, typy wspólne, zakresy, id detekcji, `voice_mode=modify`, `warnings`).
@@ -203,3 +204,14 @@ zanonimizowanego. Błędy: `ValidationError` `restore_no_mapping` (brak mapowani
 
 **e) API.** `POST /jobs/{id}/restore` woła wyłącznie `core.restore_original`; 501 `restore_unavailable` usunięte. Nowe odpowiedzi: 409 `restore_no_mapping`,
 500 z kodem i komunikatem z `MediaError` (np. `restore_corrupted`).
+
+## 12. Ustalenia v0.6 (A4.1b: render, korekta, publikacja)
+Obowiązują ponad wcześniejszymi sekcjami, tam gdzie się z nimi różnią.
+
+**a) Maskery w rejestrze.** Pipeline i render wołają tylko `core.registry`. `vision.video.register()` podpina `mask_video` (ustawienia z profilu). `audio.pipeline.register()` podpina `apply_detections`. `register_video` / `register_audio` zerują masker razem z atrapą (jak `*_originals`).
+
+**b) `core.render_job(job_id, input_path, output_path, detections, config, profile=None, on_stage=None) -> PipelineResult`.** Walidacja, split, maskowanie wideo (gdy jest obraz i masker; inaczej kopia ścieżki), wyciszenie audio wg detekcji audio poza `rejected`, mux, `save_originals` na aktualnych detekcjach (odbudowa `_manifest` i kawałków). Zapis atomowy. Worker: `python -m src.core.worker <job_dir> --render`.
+
+**c) `core.save_detection_mappings(job_id, input_path, detections) -> OriginalsSummary`.** Zapisuje wycinki/segmenty podanych detekcji (poza `rejected`) bez zmiany `_manifest`. Woła to API przy `POST /jobs/{id}/detections` (`status: manual`). Render i tak przebudowuje manifest przez `save_originals`.
+
+**d) Publikacja.** `POST /jobs/{id}/approve` kopiuje wynik do `<ANON_DATA_DIR>/published/<job_id>/` i zapisuje `report.json`. `POST /jobs/{id}/reject` zmienia tylko status (retencja w tygodniu 5). Podgląd serwuje plik wynikowy zadania (po publikacji kopię z `published/`), bez próbki z `data/samples`.

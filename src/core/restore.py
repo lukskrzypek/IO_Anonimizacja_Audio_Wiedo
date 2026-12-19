@@ -33,7 +33,7 @@ import security
 from core.config import ProfileConfig, load_profile
 from core.errors import MediaError, ValidationError
 from core.media import AudioParams, Container, mux, split_streams
-from core.registry import get_video_originals
+from core.registry import get_audio_originals, get_video_originals
 from core.types import Detection
 from core.validation import validate_media
 
@@ -78,6 +78,80 @@ def _container_of(path: Path) -> Container:
     return suffix  # type: ignore[return-value]
 
 
+def _write_detection_blobs(
+    job_id: str,
+    input_path: Path,
+    detections: Sequence[Detection],
+    *,
+    audio_originals: dict[str, bytes] | None,
+    container: Container | None,
+) -> tuple[list[str], dict[str, dict[str, int]]]:
+    """Zapisuje wycinki wideo i segmenty audio. Zwraca klucze i zakresy (bez manifestu)."""
+    kept = [d for d in detections if d.status != "rejected"]
+    video_keys: list[str] = []
+    audio_ranges: dict[str, dict[str, int]] = {}
+    registered = get_video_originals()
+    video_dets = [d for d in kept if d.type in _VIDEO_TYPES and d.bbox is not None]
+    if registered is not None and video_dets and container != "mp3":
+        extractor, _ = registered
+        for key, blob in extractor(str(input_path), video_dets, None):
+            security.save_mapping(job_id, key, blob)
+            video_keys.append(key)
+    for det in kept:
+        segment = (audio_originals or {}).get(det.id)
+        if det.type in _AUDIO_TYPES and segment is not None:
+            security.save_mapping(job_id, det.id, segment)
+            audio_ranges[det.id] = {"start_ms": det.start_ms, "end_ms": det.end_ms}
+    return video_keys, audio_ranges
+
+
+def save_detection_mappings(
+    job_id: str,
+    input_path: str | Path,
+    detections: Sequence[Detection],
+) -> OriginalsSummary:
+    """Zapisuje mapowania podanych detekcji bez zmiany ``_manifest`` (maska ręczna, v0.6).
+
+    Wideo: wycinki z ``input_path`` przez zarejestrowany ekstraktor. Audio: segmenty z
+    ``extract_original_segments``, gdy materiał ma dźwięk. Brak zarejestrowanego modułu
+    pomija ten rodzaj (jak przy atrapie). Render i tak przebuduje manifest.
+    """
+    check_job_id(job_id)
+    source = Path(input_path)
+    started = time.perf_counter()
+    audio_originals: dict[str, bytes] = {}
+    container: Container | None
+    try:
+        container = _container_of(source) if source.suffix else None
+    except ValidationError:
+        container = None
+    try:
+        extractor = get_audio_originals()
+        audio_dets = [d for d in detections if d.type in _AUDIO_TYPES and d.status != "rejected"]
+        if extractor is not None and audio_dets and source.is_file():
+            audio_originals = extractor(str(source), audio_dets)
+        video_keys, audio_ranges = _write_detection_blobs(
+            job_id,
+            source,
+            detections,
+            audio_originals=audio_originals,
+            container=container,
+        )
+    except (ValidationError, MediaError):
+        raise
+    except Exception as exc:
+        logger.error("save detection mappings failed: %s", type(exc).__name__)
+        raise MediaError("originals_save_failed", _SAVE_FAILED) from exc
+    summary = OriginalsSummary(len(video_keys), len(audio_ranges))
+    perf_logger.info(
+        "perf stage=save_detection_mappings seconds=%.6f video_parts=%d audio_segments=%d",
+        time.perf_counter() - started,
+        summary.video_parts,
+        summary.audio_segments,
+    )
+    return summary
+
+
 def save_originals(
     job_id: str,
     input_path: str | Path,
@@ -96,22 +170,14 @@ def save_originals(
     destination = Path(output_path)
     container = _container_of(destination)
     started = time.perf_counter()
-    kept = [d for d in detections if d.status != "rejected"]
-    video_keys: list[str] = []
-    audio_ranges: dict[str, dict[str, int]] = {}
     try:
-        registered = get_video_originals()
-        video_dets = [d for d in kept if d.type in _VIDEO_TYPES and d.bbox is not None]
-        if registered is not None and video_dets and container != "mp3":
-            extractor, _ = registered
-            for key, blob in extractor(str(input_path), video_dets, None):
-                security.save_mapping(job_id, key, blob)
-                video_keys.append(key)
-        for det in kept:
-            segment = (audio_originals or {}).get(det.id)
-            if det.type in _AUDIO_TYPES and segment is not None:
-                security.save_mapping(job_id, det.id, segment)
-                audio_ranges[det.id] = {"start_ms": det.start_ms, "end_ms": det.end_ms}
+        video_keys, audio_ranges = _write_detection_blobs(
+            job_id,
+            Path(input_path),
+            detections,
+            audio_originals=audio_originals,
+            container=container,
+        )
         manifest = {
             "v": MANIFEST_VERSION,
             "output": str(destination),

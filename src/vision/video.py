@@ -30,6 +30,7 @@ from core.config import DEFAULT_PROFILE, ENV_PROFILE, JobConfig
 from core.errors import MediaError
 from core.registry import (
     register_video,
+    register_video_masker,
     register_video_originals,
     set_plates_active,
     set_text_active,
@@ -621,8 +622,15 @@ def process_video(input_path: str, output_path: str, config: JobConfig) -> list[
     return detections
 
 
+def mask_video_registered(input_path: str, output_path: str, detections: list[Detection]) -> int:
+    """Adapter rejestru (v0.6): ``mask_video`` z ustawieniami bieżącego profilu."""
+    profile_name = os.environ.get(ENV_PROFILE, DEFAULT_PROFILE)
+    settings = load_vision_settings(profile_name)
+    return mask_video(input_path, output_path, detections, settings, profile_name)
+
+
 def register() -> None:
-    """Podpina ``process_video`` i sondę wag tablic. Nie jest wołane przy imporcie.
+    """Podpina ``process_video``, masker renderu i sondę wag tablic. Nie jest wołane przy imporcie.
 
     Przy starcie robi to ``core.bootstrap.register_all`` (także z ``python -m core.pipeline``
     i, w P5, przy starcie API).
@@ -631,6 +639,7 @@ def register() -> None:
 
     register_video(process_video)
     register_video_originals(registry_extract, registry_restore)
+    register_video_masker(mask_video_registered)
     set_plates_active(plates_weights_ready)
     set_text_active(text_weights_ready)
 
@@ -641,6 +650,7 @@ __all__ = [
     "clear_encoder_cache",
     "detect_video",
     "mask_video",
+    "mask_video_registered",
     "process_video",
     "register",
 ]
