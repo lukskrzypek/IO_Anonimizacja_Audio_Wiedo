@@ -1,0 +1,33 @@
+{
+  "data": "2026-12-19",
+  "maszyna": "laptop-cpu",
+  "profil": "dev",
+  "commit": "11fee7e",
+  "probka": "data/samples/video1.mp4 (128.9 s kontener, 1920x1080, h264), zakres face,txt,audio, jezyk en",
+  "metryka": "sekundy na etap pipeline (perf), przebieg zimny albo cieply w tej samej sesji",
+  "wynik": {
+    "etapy_s": {
+      "validate": 0.18,
+      "split": 0.89,
+      "video": 1662.19,
+      "audio": 41.7,
+      "mux": 4.44
+    },
+    "razem_s": 1709.39,
+    "czas_sciany_s": 1709.8,
+    "wspolczynnik_do_czasu_rzeczywistego": 13.26,
+    "detekcje": {
+      "face": 29,
+      "plate": 4,
+      "text": 76
+    },
+    "warnings": [],
+    "rozmiar_wyniku_bajty": 17222537,
+    "moduly_prawdziwe": {
+      "video": true,
+      "audio": true
+    }
+  },
+  "liczebnosc_proby": "1 przebieg, 1 nagranie",
+  "uwagi": "Pojedynczy przebieg na laptopie CPU, profil dev, bez zmiany detektorow i progow. Obraz trwa ok. 41 s, kontener i dzwiek ok. 129 s; dekoder zglasza bledy H.264. Lista detekcji i plik wynikowy sa poza repo."
+}
