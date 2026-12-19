@@ -87,6 +87,26 @@ python scripts/run_server.py                          # pyta o hasło główne; 
 
 Szczegóły i opis extras niżej. Przy problemach: `python scripts/doctor.py` mówi, co naprawić.
 
+## Szybki start dla demo
+
+Pokaz na nagraniach prowadzącego (`data/samples/video1.*`, `video2.*`, poza repo). Pełny scenariusz: `docs/demo.md`.
+Katalogi pokazu (`data/demo-runtime/`, `data/demo-security/`, `data/demo-live/`) są w `.gitignore`.
+
+```powershell
+python scripts/prepare_demo.py          # konta editor/authorized, doctor, komendy startu; hasła wypisane raz
+python scripts/precompute_demo.py       # na noc: oba nagrania przez API do stanu review (wznawianie po przerwaniu)
+python scripts/demo_check.py            # pre-flight: modele, ffmpeg, miejsce, konta, nagrania, port, zegar 2FA
+```
+
+`prepare_demo.py` nie nadpisuje istniejących kont bez `--force`. `precompute_demo.py --fresh` wysyła nagrania od zera.
+Na CPU pełne video1 trwa ok. 28 min, video2 ok. 77 min — na żywo podczas pokazu tylko klip ok. 10 s z zakresem audio
+(`data/demo-live/live_10s.mp4`). Start serwera demo: zmienne wypisane przez `prepare_demo.py`, potem
+`python scripts/run_server.py --no-prompt`, GUI `http://127.0.0.1:8000/`.
+
+*Sprawdzone 2026-12-19: `prepare_demo.py` (konta, doctor 0 BRAK, klip 10 s), ponowne uruchomienie bez nadpisania kont,
+`demo_check.py` (port 8000 był zajęty przez wcześniejszy serwer — zgodnie ze sprawdzeniem).
+`precompute_demo.py` na pełnych nagraniach w tej sesji nie był uruchamiany (ok. 1,5–2 h na CPU).*
+
 ## Instalacja (szczegóły)
 
 Zawsze w osobnym środowisku wirtualnym (PowerShell). Na laptopie venv powstaje z extra `cpu`,
@@ -275,6 +295,16 @@ profilu `dev` 2026-12-14.*
 
 Interfejs: `http://127.0.0.1:8000/static/index.html`. Inne skrypty: `scripts/make_samples.py` (próbki),
 `scripts/run_detectors.py`, `scripts/bench_gpu.py`, `scripts/bench_audio.py`, `scripts/eval_wer.py`.
+
+Demo: `docs/demo.md`, `scripts/prepare_demo.py`, `scripts/precompute_demo.py`, `scripts/demo_check.py`.
+
+Nagrania prowadzącego (`data/samples/video1.mp4`, `video2.mp4`, poza repo): metadane
+`python scripts/probe_samples.py`, transkrypcja i zliczenia kategorii PII
+`python scripts/transcribe_samples.py`, pomiar pipeline
+`python scripts/measure_video_samples.py --machine laptop-cpu`, arkusz kontrolny
+`python scripts/review_sheet.py --original ... --result ... --detections ... --out-dir data/samples/public/debug`.
+Wyniki z klatkami i transkryptem zostają w `data/samples/public/debug/`.
+*Sprawdzone 2026-12-19 w profilu `dev`.*
 
 ## Testy i jakość
 

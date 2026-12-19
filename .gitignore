@@ -72,6 +72,10 @@ data/tmp/
 # Dane zadań API (ANON_DATA_DIR, domyślnie data/runtime/) i pliki tymczasowe pipeline (job-*)
 data/runtime/
 data/job-*/
+# Katalogi pokazu (konta, zadania zapasowe, klip na żywo) — poza repo
+data/demo-runtime/
+data/demo-security/
+data/demo-live/
 output/
 outputs/
 tmp/

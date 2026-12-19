@@ -5,12 +5,16 @@
 ## Stan bieżący (nadpisuj)
 
 - **Data:** 2026-12-19. **Tydzień:** 4. **Kontrakty:** v0.6. **Branch:** `a/tydzien-4`. Profil `dev`, Windows, `.venv` repo.
+- **Nagrania prowadzącego:** `video1.mp4` i `video2.mp4` przechodzą `validate_media` (MP4, H.264, 1080p). Pipeline `face,txt,audio`, język `en`, profil `dev`: video1 1709 s (face 29, plate 4, text 76, speech_pii 0), video2 4621 s (face 197, plate 18, text 362, speech_pii 2), warnings brak. Opis bez danych osobowych: `docs/nagrania_prowadzacego.md`.
 - **A4.1b:** render, korekta detekcji, podgląd, approve i restore działają na prawdziwych plikach (bez `render_stub` i bez próbki z `data/samples`). Worker `--render` nakłada maski na oryginał wg aktualnych detekcji. Approve kopiuje wynik do `<ANON_DATA_DIR>/published/<job_id>/` i zapisuje `report.json`. Restore woła wyłącznie `core.restore_original`.
-- **Ta sesja:** `ruff check .` i `ruff format --check .` czyste. `mypy src`: 0 błędów w 50 plikach. Domyślne `pytest`: **321 zaliczonych, 1 pominięty** (322 zebrane). `pytest tests/api/test_e2e_job.py -m slow`: **1 zaliczony** (215,67 s). `python scripts/smoke_api.py`: **25 PASS, 0 FAIL**.
+- **A4.2b (demo):** `scripts/prepare_demo.py`, `precompute_demo.py`, `demo_check.py`, `docs/demo.md`. Katalogi pokazu: `data/demo-runtime/`, `data/demo-security/`, `data/demo-live/` (w `.gitignore`). Konta `editor` i `authorized` założone; hasła tylko w lokalnym `demo_credentials.json` (poza repo). Klip na żywo 10 s z video2. Zadań zapasowych jeszcze nie ma — `precompute_demo.py` nie był uruchamiany (CPU: video1 ok. 28 min, video2 ok. 77 min).
+- **Ta sesja:** `tests/scripts/test_demo_scripts.py` 9 zaliczonych; `ruff` na skryptach demo czysty. `prepare_demo.py` i ponowne uruchomienie (konta pominięte) OK. `demo_check.py`: 1 BRAK (port 8000 zajęty), 2 UWAGA (brak zadań zapasowych).
 - **Dym API** (profil `dev`, klip 5 s z `video1.mp4`): 7 detekcji, odrzucenie, maska ręczna, render 202 → `review` z `preview_stale=false`, podgląd 200 i Range 206, approve i pliki w `published/`, restore editor 403, zły kod 403, nowy kod 200.
-- **Ocena:** API tygodnia 4 na kontrakcie v0.6 dla plików. GUI nie jest jeszcze dopasowane do `message_pl`. Tablice to atrapa (`plates_inactive`). Tekst w kadrze zależy od wag. RTSP niezaczął się. `security.delete_mappings` nie istnieje.
+- **Ocena:** API tygodnia 4 na kontrakcie v0.6 dla plików. GUI nie jest jeszcze dopasowane do `message_pl`. Na nagraniach prowadzącego wagi tablic i tekstu były aktywne (brak `plates_inactive` / `txt_inactive`); skuteczność bez GT niezmierzona. RTSP niezaczął się. `security.delete_mappings` nie istnieje.
 - **Ryzyko:** `POST /approve` przy `preview_stale=true` nie jest blokowane (kontrakt nie ma kodu 409 `preview_stale`). Odrzucone detekcje zostawiają zaszyfrowane fragmenty w magazynie do retencji FR-13; manifest po renderze ich nie wskazuje, więc restore ich nie używa.
 - **GPU (2026-12-14, RTX 3060 Ti 8 GB, profil `gpu`):** pomiary w tabeli „Pomiary”. Tablice: brak wag, n/d.
+- **Fraza do raportu (A4.2b):** Jest skrypt przygotowania pokazu, pre-flight i scenariusz w `docs/demo.md`; pełne nagrania na CPU zostają na wynik zapasowy z nocy, a na żywo idzie 10 s samego audio.
+- **Fraza do raportu (nagrania prowadzącego):** Oba nagrania EN przeszły walidację i pipeline na CPU; video1 ma ucięty obraz i błędy H.264, a bez GT nie da się podać skuteczności masek.
 - **Fraza do raportu (A4.1b):** Redaktor może poprawić detekcje, ponownie nałożyć maski na oryginał, obejrzeć prawdziwy wynik, zatwierdzić kopię do `published/` i odzyskać oryginał po 2FA; dym API 25/25, E2E na klipie 5 s przeszedł.
 - **Fraza do raportu (GPU):** Na RTX 3060 Ti YuNet daje 17,7 kl./s w 1080p i 7,7 kl./s w 4K (z kafelkowaniem), NVENC działa (4K: 58,6 kl./s wobec 40,5 kl./s libx264), a YuNet i Whisper small mieszczą się razem w 8 GB z dużym zapasem (szczyt 2,4 GB); tablice niezmierzone (brak wag).
 
@@ -47,12 +51,17 @@
 
 ## Otwarte problemy
 
+- \[PROBLEM\] 2026-12-19 · gui/demo · GUI po zalogowaniu nie wczytuje wcześniejszego `job_id`, nie odtwarza wyniku przez `preview-link` i nie ma „Zastosuj zmiany” (`POST /render`). Zadania zapasowe są na dysku i w API, ale przegląd z samego GUI po restarcie nie przejdzie · obejście w `docs/demo.md` (API albo nagranie ekranu) · otwarty
+- \[PROBLEM\] 2026-12-19 · demo · zadania zapasowe video1/video2 nie są jeszcze policzone · `python scripts/precompute_demo.py` na noc · otwarty
+- \[PROBLEM\] 2026-12-19 · próbki · `video1.mp4`: obraz ok. 41 s przy dźwięku ok. 129 s oraz błędy dekodowania H.264 (`Invalid NAL unit size`); `validate_media` przepuszcza plik, bo patrzy na długość kontenera · pipeline na oryginale zakończył się kodem 0 · obejście: ponowny eksport albo kopia ffmpeg obok pliku (komenda w `docs/nagrania_prowadzacego.md`, niesprawdzona) · otwarty
+- \[PROBLEM\] 2026-12-19 · audio · na nagraniach prowadzącego `find_pii` dał 0 i 2 zakresy `name`, a w transkrypcie jest więcej imion i nazwisk (część bez wielkiej litery, same nazwiska) · hipoteza: reguły i krótka lista imion · otwarty
+- \[PROBLEM\] 2026-12-19 · vision · arkusz kontrolny: część twarzy w tle bez maski, napisy w belkach często nadal czytelne; 4 i 18 detekcji tablic na materiale bez widocznych tablic · brak GT, skuteczność niezmierzona · otwarty
 - \[PROBLEM\] 2026-12-19 · security · brak `security.delete_mappings`: `PATCH` ze `status=rejected` zostawia zaszyfrowane fragmenty (`det_id`, `det_id.pNNNN`) w magazynie do retencji FR-13. Manifest po renderze ich nie wskazuje, więc `restore` ich nie używa. W kodzie `# TODO(delete_mappings)` w `src/api/main.py` · otwarty
 - \[PROBLEM\] 2026-12-12 · gui · WCAG: brak czytnika, axe i wizualnego fokusu; 1.1.1, 1.4.3, 2.1.1 (poza zakładkami), 2.4.1, 2.4.7 odznaczone w `docs/wcag_checklist.md` · otwarty
 - \[PROBLEM\] 2026-12-11 · security · kasowanie mapowań pod retencję FR-13 · otwarty  
 - \[PROBLEM\] 2026-12-12 · audio · FR-07 i luki recall (liczby słowne, mówiony e-mail) zmierzone tylko na TTS · logiki nie zmieniano · otwarty  
 - \[PROBLEM\] 2026-12-12 · audio · metryka `eval_audio_pii.py` (próg 0,85, własne słowa kluczowe) jest wstępna · otwarty  
-- \[PROBLEM\] 2026-12-11 · vision · recall twarzy niezmierzony (brak prawdziwych nagrań); maska zakrywa tylko to, co detektor zwróci, więc tablice dziś nie są anonimizowane (`plates_inactive`) · otwarty  
+- \[PROBLEM\] 2026-12-11 · vision · recall twarzy niezmierzony (brak GT na prawdziwych nagraniach); maska zakrywa tylko to, co detektor zwróci. Na laptopie 2026-12-19 wagi tablic były obecne (pipeline bez `plates_inactive`); skuteczność tablic nadal niezmierzona · otwarty  
 - \[PROBLEM\] 2026-12-14 · vision · etykieta `nvenc=unverified_on_gpu` w logu `choose_encoder` (`src/vision/video.py` ok. l. 375, test `tests/vision/test_video_formats.py` ok. l. 247) jest stała i po sprawdzeniu NVENC na RTX nieaktualna · kodu pipeline nie ruszano · do decyzji A · otwarty  
 - \[PROBLEM\] 2026-12-14 · scripts · `download_models.py --profile gpu`: skrót SHA-256 YuNet się nie zgadza (jest 0b6ceccb…), bo `raw.githubusercontent.com` zwraca wskaźnik Git LFS (131 B), nie model · ten sam commit przez `media.githubusercontent.com` daje 232 589 B i skrót zgodny z `docs/decyzje.md` · obejście w README, skryptu nie zmieniano · otwarty  
 - \[PROBLEM\] 2026-12-14 · środowisko (maszyna z RTX) · `SSLKEYLOGFILE` wskazuje na potok AVG (`\\.\avgMonFltProxy\…`): HTTPS z Pythona daje `PermissionError` · pomaga `Remove-Item Env:SSLKEYLOGFILE` w sesji · otwarty (konfiguracja maszyny)  
@@ -119,6 +128,9 @@ Wiersze z 2026-12-11/12: profil `dev`, CPU. Wiersze z 2026-12-14: profil `gpu`, 
 | 2026-12-12 | VAD Silero, 4 s | czas | 0,03 s; mowa i cisza rozróżnione |
 | 2026-12-12 | TTS `speech_pl.wav` 27,8 s | WER / recall wypowiedzi / recall danych | 37,7% / 80% / 60% — nie dla FR-07 |
 | 2026-12-12 | TTS `speech_en.wav` 26,7 s | j.w. | 20,6% / 100% / 80% — nie dla FR-07 |
+| 2026-12-19 | video1.mp4, face+txt+audio, en, profil `dev` | pipeline CPU | 1709 s (13,3×); face 29, plate 4, text 76, speech_pii 0 |
+| 2026-12-19 | video2.mp4, face+txt+audio, en, profil `dev` | pipeline CPU | 4621 s (33,3×); face 197, plate 18, text 362, speech_pii 2 |
+| 2026-12-19 | klip 10 s z video2, zakres audio, en, profil `dev` | pipeline CLI | 3 s; wynik 2 781 873 B; warnings brak |
 | 2026-12-12 | te same WAV, Whisper base int8 | RTF | PL 0,19–0,22; EN 0,12–0,20 |
 | 2026-12-14 | gpu, 1080p | dekodowanie CPU / NVDEC | 285,2 / 152,7 kl./s (NVDEC wolniejszy) |
 | 2026-12-14 | gpu, 1080p | transkodowanie libx264 veryfast / NVENC `h264_nvenc` p4 | 123,4 / 108,1 kl./s (obraz łatwy dla libx264) |
@@ -136,12 +148,36 @@ Uwagi: VRAM YuNet w 4K w przebiegu głównym (50 MB) jest niewiarygodny jako kos
 
 ## Następne kroki
 
-1. B: dodać `security.delete_mappings` (kasowanie kluczy detekcji) i podpiąć w `PATCH` rejected; retencja FR-13.
-2. C: GUI: `message_pl` przy `error`, komunikat „czeka w kolejce” dla `queued`, przycisk render i `preview_stale` przeciw prawdziwemu API; audyt WCAG. Uzgodnić `message_pl` (v0.4.1).
-3. A: prawdziwe nagrania twarzy i pomiar YuNet; trening tablic na GPU; śledzenie (tyg. 5); RTSP.
-4. Zespół: czy approve przy `preview_stale=true` ma dostać 409 (wymaga zmiany kontraktu).
+1. Na noc: `python scripts/precompute_demo.py` (zadania zapasowe video1 i video2 do `review`). Przed pokazem zwolnić port 8000 i `python scripts/demo_check.py`.
+2. C / plan B: GUI ma wczytać zadanie po restarcie, odtworzyć `/preview/{token}` i mieć „Zastosuj zmiany”; bez tego przegląd zapasowy z GUI nie przejdzie.
+3. Prowadzący: odpowiedzi na pytania w `docs/nagrania_prowadzacego.md` (GT, zakres anonimizacji, próg odbioru, czy video1 jest ucięty).
+4. B: dodać `security.delete_mappings` (kasowanie kluczy detekcji) i podpiąć w `PATCH` rejected; retencja FR-13.
+5. A: A4.3 przegląd gotowości bety; nagranie ekranu jako zapas. Pomiar skuteczności po GT; śledzenie (tyg. 5); RTSP.
+6. Zespół: czy approve przy `preview_stale=true` ma dostać 409 (wymaga zmiany kontraktu). Czas CPU 13×/33×: kafelki w `dev` są już wyłączone; na pokaz krótki fragment, bez zmiany configu bez zgody.
 
 ## Dziennik (najnowsze na górze)
+
+### 2026-12-19 · A4.2b: skrypty i scenariusz demo
+
+- Nowe: `scripts/demo_common.py`, `scripts/prepare_demo.py`, `scripts/precompute_demo.py`, `scripts/demo_check.py`, `docs/demo.md`, `tests/scripts/test_demo_scripts.py`.
+- Zmienione: `.gitignore` (`data/demo-runtime/`, `data/demo-security/`, `data/demo-live/`), `README.md` (szybki start demo), `STATUS.md`.
+- `prepare_demo.py`: konta `editor`/`authorized`, doctor 0 BRAK, klip 10 s. Drugie uruchomienie nie nadpisało kont. Hasła nie są w tym pliku.
+- `demo_check.py`: modele, ffmpeg, miejsce, konta, nagrania, zegar OK; port 8000 zajęty (BRAK); brak zadań zapasowych (UWAGA).
+- Pomiar: klip 10 s, zakres audio, język `en`, profil `dev`: 3 s.
+- `precompute_demo.py` na pełnych nagraniach nieuruchamiany (czas CPU).
+- Wynik testów: `tests/scripts/test_demo_scripts.py` 9 zaliczonych; ruff na plikach demo czysty.
+- \[PROBLEM\] GUI nie otwiera zadań zapasowych po restarcie · otwarty
+- \[PROBLEM\] brak policzonych zadań zapasowych · otwarty
+- Czas video1/video2 > 3× długości: kafelki w `dev` już `enabled: false`; propozycja pokazu na krótkim fragmencie, bez zmiany configu.
+
+### 2026-12-19 · analiza nagrań prowadzącego (video1, video2)
+
+- Metadane, walidacja FR-01, arkusze kontaktowe, transkrypcja Whisper `base` EN, pipeline `face,txt,audio` profil `dev`. Pliki z treścią tylko w `data/samples/public/debug/` (poza repo).
+- Nowe: `scripts/probe_samples.py`, `scripts/transcribe_samples.py`, `scripts/measure_video_samples.py`, `scripts/review_sheet.py`, `tests/scripts/test_review_sheet.py`, `docs/nagrania_prowadzacego.md`, `docs/pomiary/2026-12-19_laptop-cpu_video1.json`, `_video2.json`.
+- Zmienione: `docs/pomiary/README.md`, `README.md`, `STATUS.md`. Próbki nie były commitowane.
+- Wynik testów: `tests/scripts/test_review_sheet.py` 4 zaliczone; ruff na nowych skryptach czysty.
+- \[PROBLEM\] video1: rozjazd A/V i błędy H.264 · otwarty
+- \[PROBLEM\] recall PII mowy i kompletność masek na tych nagraniach · otwarty
 
 ### 2026-12-19 · A4.1b: prawdziwy render, korekta, podgląd, approve, restore
 
