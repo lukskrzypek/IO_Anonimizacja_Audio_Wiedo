@@ -61,7 +61,7 @@ $env:APP_PROFILE = "dev"                               # albo "gpu"
 
 `ANON_AUDIO_MODEL_DIR` jest opcjonalna: bez niej moduł audio używa `<korzeń repo>/models`, jeśli ten katalog
 istnieje; jawna zmienna ma pierwszeństwo. `scripts/doctor.py` sprawdza też, że pliki `.md/.py/.yaml/.json/.js/.html/.css`
-są w UTF-8 bez BOM (lista błędnych plików w raporcie). *Niesprawdzone poza testami `tests/test_doctor.py`.*
+są w UTF-8 bez BOM (lista błędnych plików w raporcie).
 
 **4. Preflight**
 
@@ -136,8 +136,8 @@ na syntetycznym sygnale. Tej procedury GPU nie uruchamiano.
 
 Modele pobierz raz (potrzebny internet): `python scripts/download_models.py --profile dev` (YuNet + detektor tekstu + tablice YOLOv9-t + Whisper base)
 albo `--profile gpu` (YuNet + detektor tekstu + tablice YOLOv9-s + Whisper small) do `models/`; skróty SHA-256 są w
-`docs/decyzje.md`. Potem `$env:ANON_AUDIO_MODEL_DIR = "models"`. *Profil `dev` sprawdzony; `gpu`
-(Whisper small) niesprawdzony.*
+`docs/decyzje.md`. `ANON_AUDIO_MODEL_DIR` ustawiaj tylko przy innej ścieżce niż `<korzeń repo>/models`.
+*Profil `dev` sprawdzony; `gpu` (Whisper small) niesprawdzony.*
 
 Tablice (FR-04): `pip install -e ".[plates]"` (obok `cpu` albo `gpu`, nie obu naraz), potem pobranie modeli jak wyżej. Bez wag lub pakietu pipeline zgłasza `plates_inactive`. Pomiar czasu: `python scripts/measure_plates.py --machine laptop-cpu` (sprawdzone na CPU); skuteczność niezmierzona.
 
@@ -217,8 +217,9 @@ GUI jest jeszcze niezgodne z tym API (patrz `STATUS.md`).*
 
 Klip demo (wideo + mowa TTS + napisy, 27,8 s): `python scripts/make_demo_clip.py` tworzy
 `data/samples/demo_clip_pl.mp4` i adnotacje; pomiar etapów pipeline: `python scripts/measure_pipeline.py
---machine laptop-cpu` (zapis do `docs/pomiary/`; wymaga modeli z `scripts/download_models.py`, ASR przez
-`ANON_AUDIO_MODEL_DIR=models`). *Sprawdzone 2026-12-14 w profilu `dev`.*
+--machine laptop-cpu` (zapis do `docs/pomiary/`; wymaga modeli z `scripts/download_models.py`;
+ASR bierze `<korzeń repo>/models`, gdy `ANON_AUDIO_MODEL_DIR` nie jest ustawiona).
+*Sprawdzone 2026-12-14 w profilu `dev`.*
 
 Odzyskiwanie oryginału (A3.3): `run_pipeline(..., job_id="job_<12 hex>")` zapisuje zaszyfrowane fragmenty
 spod masek i wyciszeń (`core.save_originals`, `security.save_mapping`), a `core.restore_original(session,
@@ -256,7 +257,6 @@ Testy z prawdziwym ASR wymagają zmiennych `ANON_AUDIO_TEST_PL` i `ANON_AUDIO_TE
 
 ```powershell
 python scripts/make_speech_samples.py        # syntetyczne nagrania TTS + adnotacje (Windows, System.Speech)
-$env:ANON_AUDIO_MODEL_DIR = "models"
 $env:ANON_AUDIO_TEST_PL = "data\samples\speech_pl.wav"; $env:ANON_AUDIO_TEST_EN = "data\samples\speech_en.wav"
 cmd /c 'pytest -m "" tests/audio'
 python scripts/bench_audio.py data\samples\speech_pl.wav --profile dev --lang pl --repeat 3

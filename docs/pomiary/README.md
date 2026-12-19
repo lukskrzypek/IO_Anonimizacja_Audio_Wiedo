@@ -3,6 +3,10 @@
 Wyniki pomiarów zapisujemy tutaj jako `<RRRR-MM-DD>_<maszyna>_<nazwa>.json` (pola: data, maszyna
 `laptop-cpu` lub `rtx3060ti`, profil, commit, próbka, metryka, wynik, liczebność próby, uwagi),
 a nie do `STATUS.md` (konflikty przy merge). Tu dopisujemy po jednym wierszu na plik.
+Zapisuj wyłącznie UTF-8 bez BOM i z końcami linii LF: w Pythonie
+`Path.write_text(..., encoding="utf-8", newline="\n")`. W PowerShell 5.1 nie używaj
+`>`, `Out-File`, `Add-Content` ani `Set-Content` do plików projektu (domyślnie ANSI/cp1250
+albo UTF-16 z BOM).
 
 | Plik | Maszyna / profil | Próbka | Metryka | Skrót wyniku | Uwagi |
 |---|---|---|---|---|---|
