@@ -86,7 +86,11 @@ def main() -> int:
     }
     POMIARY.mkdir(parents=True, exist_ok=True)
     path = POMIARY / f"{record['data']}_{a.machine}_pipeline_demo.json"
-    path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     print(json.dumps(record["wynik"], ensure_ascii=False, indent=2))
     print(f"Zapisano {path}")
     return 0

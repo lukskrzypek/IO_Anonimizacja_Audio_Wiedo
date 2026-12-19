@@ -281,7 +281,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"- {LICENSES['plates']}")
     print("\nUstaw zmienne środowiskowe (w każdej nowej sesji PowerShell):")
     print(f"  $env:APP_PROFILE = '{a.profile}'")
-    print(f"  $env:ANON_AUDIO_MODEL_DIR = '{models_dir}'")
+    print(
+        "  ANON_AUDIO_MODEL_DIR jest opcjonalna: bez niej audio używa "
+        f"{models_dir} (gdy katalog istnieje)."
+    )
+    print(f"  $env:ANON_AUDIO_MODEL_DIR = '{models_dir}'   # tylko przy innej ścieżce")
     print(
         "Ścieżki modeli wideo (YuNet, tekst, tablice) są w config/profiles.yaml "
         "(względem katalogu repo), osobnych zmiennych nie wymagają."

@@ -111,7 +111,11 @@ def main() -> int:
         "uwagi": "Syntetyk, nie zbior testowy: nie dowodzi celu 95% (FR-05).",
     }
     path = POMIARY / f"{today}_{a.machine}_tekst_syntetyczny.json"
-    path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     print(f"Zapisano {path}")
     return 0
 

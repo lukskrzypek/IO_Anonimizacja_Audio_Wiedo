@@ -198,7 +198,11 @@ def main(argv: list[str] | None = None) -> int:
     record = run(args)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     out = args.output_dir / f"{record['data']}_{args.machine}_pp4av_wider_duplikaty.json"
-    out.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    out.write_text(
+        json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     wynik = record["wynik"]
     print(f"(a) PP4AV dev-test: {wynik['a_pp4av_dev_test']['pary']} par")
     print(f"(b) PP4AV - WIDER val: {wynik['b_pp4av_wider']['pary']} par")

@@ -97,7 +97,11 @@ def main() -> int:
     }
     POMIARY.mkdir(parents=True, exist_ok=True)
     out = POMIARY / f"{record['data']}_{a.machine}_tablice_czas.json"
-    out.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    out.write_text(
+        json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     print(f"Zapisano {out}")
     return 0
 

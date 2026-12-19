@@ -325,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
             print(table, end="")
         else:
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(table, encoding="utf-8")
+            args.output.write_text(table, encoding="utf-8", newline="\n")
     except ValidationError as exc:
         print(exc.message_pl, file=sys.stderr)
         return 1
@@ -923,7 +923,7 @@ def _main_sweep(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             print(f"Uwaga: pominięto {results.bad_lines} uszkodzonych wierszy JSONL.")
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(table, encoding="utf-8")
+            args.output.write_text(table, encoding="utf-8", newline="\n")
         complete = all(s.images == s.images_in_index for s in splits)
         if (index.get("limit") is not None or not complete) and not args.force_measurement:
             print(
@@ -943,9 +943,11 @@ def _main_sweep(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         args.measure_dir.mkdir(parents=True, exist_ok=True)
         base = args.measure_dir / f"{record['data']}_{args.machine}_{index['dataset']}_progi"
         base.with_suffix(".json").write_text(
-            json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
-        base.with_suffix(".md").write_text(table, encoding="utf-8")
+        base.with_suffix(".md").write_text(table, encoding="utf-8", newline="\n")
         print(f"Zapisano pomiar: {base.name}.json i .md w {args.measure_dir.name}/")
     except ValidationError as exc:
         print(exc.message_pl, file=sys.stderr)
@@ -969,7 +971,7 @@ def _main_dataset(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         print(table, end="")
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(table, encoding="utf-8")
+            args.output.write_text(table, encoding="utf-8", newline="\n")
         if index.get("limit") is not None and not args.force_measurement:
             print("Podzbiór debugowy: pomiaru nie zapisano (użyj --force-measurement).")
             return 0
@@ -983,9 +985,11 @@ def _main_dataset(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         args.measure_dir.mkdir(parents=True, exist_ok=True)
         base = args.measure_dir / f"{record['data']}_{args.machine}_{index['dataset']}_ewaluacja"
         base.with_suffix(".json").write_text(
-            json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
-        base.with_suffix(".md").write_text(table, encoding="utf-8")
+        base.with_suffix(".md").write_text(table, encoding="utf-8", newline="\n")
         print(f"Zapisano pomiar: {base.name}.json i .md w {args.measure_dir.name}/")
     except ValidationError as exc:
         print(exc.message_pl, file=sys.stderr)
@@ -1394,9 +1398,11 @@ def _main_protocol(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
             f"{record['data']}_{args.machine}_{index['dataset']}_protokol{tag}"
         )
         base.with_suffix(".json").write_text(
-            json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
         )
-        base.with_suffix(".md").write_text(table, encoding="utf-8")
+        base.with_suffix(".md").write_text(table, encoding="utf-8", newline="\n")
         print(f"\nZapisano pomiar: {base.name}.json i .md w {args.measure_dir.name}/")
     except ValidationError as exc:
         print(exc.message_pl, file=sys.stderr)

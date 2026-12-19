@@ -510,7 +510,9 @@ def cmd_bench(args: argparse.Namespace) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{date.today().isoformat()}_{args.machine}_detektor_koszt"
     (args.out_dir / f"{stem}.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     lines = [
         f"# Koszt detektorów twarzy ({args.machine}, profil {args.profile}, {args.device})",
@@ -523,7 +525,9 @@ def cmd_bench(args: argparse.Namespace) -> int:
             f"| {r['model']} | {r['variant']} | {r['resolution']} | {r['tiles']} | "
             f"{r['median_ms']} | {r['mean_ms']} | {r.get('vram_peak_delta_mib', 'n/d')} |"
         )
-    (args.out_dir / f"{stem}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (args.out_dir / f"{stem}.md").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+    )
     print(f"Zapisano {stem}.json/.md w {args.out_dir}")
     return 0
 
@@ -615,6 +619,7 @@ def cmd_summary(args: argparse.Namespace) -> int:
         json.dumps({"date": date.today().isoformat(), "rows": rows}, ensure_ascii=False, indent=2)
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     print(
         "| model | wariant | próg (dev, max F1) | recall ≥ 32 px WIDER | "

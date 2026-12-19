@@ -74,7 +74,10 @@ def test_encoding_detects_bad_files(tmp_path, monkeypatch) -> None:
     (tmp_path / "cp.md").write_bytes("mieście".encode("cp1250"))
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "x.md").write_bytes(b"\x9c")
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "x.js").write_bytes(b"\x9c")
     (c,) = doctor.check_encoding()
     assert c.status == doctor.BRAK
     assert "bom.py" in c.detail and "cp.md" in c.detail
     assert "ok.md" not in c.detail and "data" not in c.detail
+    assert "node_modules" not in c.detail

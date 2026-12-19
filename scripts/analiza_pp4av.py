@@ -442,7 +442,11 @@ def _write(name: str, payload: dict[str, Any]) -> Path:
     POMIARY.mkdir(parents=True, exist_ok=True)
     path = POMIARY / name
     record = {"data": date.today().isoformat(), **payload}
-    path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(record, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     return path
 
 

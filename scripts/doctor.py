@@ -244,7 +244,7 @@ def check_encoding() -> list[Check]:
             Check(
                 BRAK,
                 "kodowanie UTF-8 bez BOM",
-                "; ".join(sorted(bad)),
+                "\n".join(sorted(bad)),
                 "zapisz jako UTF-8 bez BOM (Python: encoding='utf-8', newline='\\n')",
             )
         ]
