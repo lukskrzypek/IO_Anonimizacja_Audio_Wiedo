@@ -27,11 +27,18 @@ Sprzęt: rozwój na laptopach (profil `dev`, CPU, małe modele), testy i demo na
 
 ## Tydzień 3 – Integracja
 > B i C pracują nad tygodniami 3 i 4 łącznie (jedna paczka na moduł: `packs/*_tydzien3-4.md`), dostarczają w czwartek tygodnia 4. W połowie tylko szybki test dymny ich gałęzi. Przegląd (P4) po obu tygodniach naraz.
+> Gałąź A: `a/tydzien-3`. Tag `tydzien-2-przed-naprawa` = `b254e66`; tag `tydzien-2-po-naprawie` = merge `8465733`.
 - **A:** OCR tekstu w kadrze, wpięcie modułu audio do pipeline (jeśli audio od B nie jest gotowe: atrapa, wpięcie w tyg. 4), pseudonimizacja (zaszyfrowane fragmenty przez `security`) wraz z mechaniką odtwarzania oryginału (`restore_original`, z atrapą autoryzacji).
 - **B:** dopracowanie ASR pod próg WER, zarządzanie kluczami (rotacja, kopia zapasowa), sprawdzenie `security` na danych z pipeline'u. (Magazyn mapowań powstał już w tyg. 1.)
 - **C:** podgląd z maską, lista wykrytych elementów, korekta (dodaj/usuń maskę), zatwierdzenie.
 - **Gotowe gdy:** pełny przebieg pliku do podglądu na maszynie z GPU.
 - **Fraza:** „Pełny pipeline pliku w wersji roboczej"
+
+### Odstępstwa tygodnia 3
+- Tablice: gotowe wagi YOLOv9 z `open-image-models` zamiast treningu YOLOX (A3.4). YOLOX zostaje rezerwą.
+- Protokół pomiaru: wynik główny zależy od rozmiaru obiektu (twarze: WIDER FACE val ≥ 32 px; tablice: PP4AV ≥ 24 px). Progi czekają na zatwierdzenie prowadzącego (`docs/zbior_testowy.md`).
+- Skuteczność poniżej celów (twarze 97%, tablice 95%, tekst 95%, WER ≤ 10%) świadomie odłożona po becie (`PLAN_TYDZIEN4.md`, `docs/analiza_pp4av.md`).
+- Pomiary na RTX z tygodnia 3 przesunięte; lista w `PLAN_TYDZIEN4.md`, sekcja „ZAPISANE NA PÓŹNIEJ”. Część bench (`bench_gpu`, próbne NVENC, VRAM YuNet + Whisper small) jest w `docs/pomiary/` z 2026-12-17.
 
 ## Tydzień 4 – BETA (do pokazania)
 - **A:** integracja end-to-end, podmiana mocka API od C na prawdziwe wywołania (po jednym endpoincie; GUI działa na mocku do chwili podmiany), skrypt demo, zamrożenie zakresu beta.

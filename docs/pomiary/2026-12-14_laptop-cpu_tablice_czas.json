@@ -1,0 +1,31 @@
+{
+  "data": "2026-12-14",
+  "maszyna": "laptop-cpu",
+  "profil": "dev",
+  "commit": "8be598c",
+  "model": "yolo-v9-t-640-license-plates-end2end.onnx",
+  "probka": "klatka video1.mp4 przeskalowana do 720p/1080p/4K (obecnosc tablic w kadrze nie byla sprawdzana)",
+  "metryka": "ms na klatke detekcji tablic (kafelki od plate_tiling_min_side)",
+  "wynik": [
+    {
+      "rozdzielczosc": "1280x720",
+      "ms_na_klatke_mediana": 127.3,
+      "ms_na_klatke_min": 122.4,
+      "wykrycia_informacyjnie": 1
+    },
+    {
+      "rozdzielczosc": "1920x1080",
+      "ms_na_klatke_mediana": 138.1,
+      "ms_na_klatke_min": 128.7,
+      "wykrycia_informacyjnie": 1
+    },
+    {
+      "rozdzielczosc": "3840x2160",
+      "ms_na_klatke_mediana": 1138.0,
+      "ms_na_klatke_min": 1038.7,
+      "wykrycia_informacyjnie": 15
+    }
+  ],
+  "liczebnosc_proby": "3 rozdzielczosci x 5 powtorzen",
+  "uwagi": "tylko czas; skutecznosc FR-04 niezmierzona (PP4AV na RTX)"
+}

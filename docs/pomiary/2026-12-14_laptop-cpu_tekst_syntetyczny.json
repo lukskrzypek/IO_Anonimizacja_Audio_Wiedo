@@ -1,0 +1,36 @@
+{
+  "data": "2026-12-14",
+  "maszyna": "laptop-cpu",
+  "profil": "dev",
+  "commit": "8be598c",
+  "probka": "syntetyczne klatki ffmpeg drawtext, 7 napisow PL/EN 12-110 px (720p), jednolite tlo",
+  "metryka": "ms na klatke (detekcja tekstu, kafelki dla >= text_tiling_min_side) i pokrycie napisow >= 0,9",
+  "wynik": [
+    {
+      "rozdzielczosc": "1280x720",
+      "ms_na_klatke_mediana": 181.2,
+      "ms_na_klatke_min": 169.7,
+      "napisy_zakryte": 7,
+      "napisy_razem": 7,
+      "bloki_wykryte": 7
+    },
+    {
+      "rozdzielczosc": "1920x1080",
+      "ms_na_klatke_mediana": 340.9,
+      "ms_na_klatke_min": 301.7,
+      "napisy_zakryte": 7,
+      "napisy_razem": 7,
+      "bloki_wykryte": 7
+    },
+    {
+      "rozdzielczosc": "3840x2160",
+      "ms_na_klatke_mediana": 2284.0,
+      "ms_na_klatke_min": 2225.7,
+      "napisy_zakryte": 7,
+      "napisy_razem": 7,
+      "bloki_wykryte": 23
+    }
+  ],
+  "liczebnosc_proby": "3 rozdzielczosci x 5 powtorzen; 7 napisow na klatke",
+  "uwagi": "Syntetyk, nie zbior testowy: nie dowodzi celu 95% (FR-05). Commit to HEAD przed zmianami A3.1 (praca niezatwierdzona w chwili pomiaru)."
+}

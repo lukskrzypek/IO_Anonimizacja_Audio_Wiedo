@@ -1,0 +1,29 @@
+{
+  "data": "2026-12-17",
+  "maszyna": "laptop-cpu",
+  "profil": "gpu",
+  "config": "kafelki640",
+  "wynik": {
+    "min_wysokosc_px": 24.0,
+    "wynik": {
+      "face": {
+        "n": 322,
+        "iou_ge_0.5": 238,
+        "iou_0.3_0.5": 73,
+        "iou_0.1_0.3": 8,
+        "iou_lt_0.1": 3,
+        "iou_ge_0.5_i_pewnosc_ge_0.5": 218,
+        "iou_ge_0.5_i_pewnosc_lt_0.5": 20
+      },
+      "plate": {
+        "n": 90,
+        "iou_ge_0.5": 90,
+        "iou_0.3_0.5": 0,
+        "iou_0.1_0.3": 0,
+        "iou_lt_0.1": 0,
+        "iou_ge_0.5_i_pewnosc_ge_0.5": 88,
+        "iou_ge_0.5_i_pewnosc_lt_0.5": 2
+      }
+    }
+  }
+}

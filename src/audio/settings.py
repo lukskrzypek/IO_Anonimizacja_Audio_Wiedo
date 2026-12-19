@@ -29,6 +29,15 @@ ALLOWED_MODELS = {
 }  # fmt: skip
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def default_model_dir() -> str | None:
+    """`<korzeń repo>/models`, jeśli istnieje (gdy ANON_AUDIO_MODEL_DIR nie jest ustawiona)."""
+    candidate = REPO_ROOT / "models"
+    return str(candidate) if candidate.is_dir() else None
+
+
 class AudioConfigError(Exception):
     """Błędna konfiguracja modułu audio (np. model spoza listy dopuszczonych)."""
 
@@ -57,7 +66,7 @@ class AudioSettings:
             model=env.get("ANON_AUDIO_MODEL") or None,
             device=env.get("ANON_AUDIO_DEVICE") or None,
             compute_type=env.get("ANON_AUDIO_COMPUTE_TYPE") or None,
-            model_dir=env.get("ANON_AUDIO_MODEL_DIR") or None,
+            model_dir=env.get("ANON_AUDIO_MODEL_DIR") or default_model_dir(),
             margin_ms=_env_int("ANON_AUDIO_MARGIN_MS", 150),
             fade_ms=_env_int("ANON_AUDIO_FADE_MS", 20),
         )

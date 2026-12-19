@@ -14,7 +14,9 @@ apply_detections("in.wav", "out.wav", dets_po_korekcie)  # ponowne wyciszenie po
 ## Konfiguracja (`AudioSettings` lub zmienne `ANON_AUDIO_*`)
 `PROFILE` (dev: base/CPU/int8, gpu: small/CUDA/fp16), `MODEL` (tiny|base|small|medium; inna nazwa tylko z `MODEL_DIR`),
 `DEVICE`, `COMPUTE_TYPE`, `MODEL_DIR`, `MARGIN_MS` (150), `FADE_MS` (20). CUDA zawsze z fallbackiem
-na CPU (brak sterownika, brak VRAM). Modele pobierz raz: `python scripts/download_models.py base small`.
+na CPU (brak sterownika, brak VRAM). Gdy `ANON_AUDIO_MODEL_DIR` nie jest ustawiona, używany jest
+`<korzeń repo>/models` (jeśli katalog istnieje); jawna zmienna ma pierwszeństwo.
+Modele pobierz raz: `python scripts/download_models.py --profile dev`.
 
 ## Założenia
 - `Detection.start_ms/end_ms` to zakres faktycznie wyciszony (słowa + margines), id `det_a0001`

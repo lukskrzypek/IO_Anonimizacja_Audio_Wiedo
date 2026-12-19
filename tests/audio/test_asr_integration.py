@@ -1,7 +1,8 @@
 """Test z prawdziwym modelem. Pomijany bez modelu/próbek.
 
-Ustaw: ANON_AUDIO_MODEL_DIR (pobrane modele), ANON_AUDIO_TEST_PL / ANON_AUDIO_TEST_EN
+Ustaw: ANON_AUDIO_TEST_PL / ANON_AUDIO_TEST_EN
 (ścieżki do krótkich WAV z mową zawierającą imię i numer telefonu).
+Katalog modeli: ANON_AUDIO_MODEL_DIR albo domyślnie <korzeń repo>/models.
 """
 
 import os
@@ -20,10 +21,9 @@ def test_real_asr(lang, env, tmp_path):
     if not sample or not os.path.exists(sample):
         pytest.skip(f"brak próbki ({env})")
     # model: ANON_AUDIO_MODEL albo domyślny dla profilu dev (base, patrz scripts/download_models.py)
-    settings = AudioSettings(
-        "dev",
+    settings = AudioSettings.from_env(
+        profile="dev",
         model=os.environ.get("ANON_AUDIO_MODEL") or None,
-        model_dir=os.environ.get("ANON_AUDIO_MODEL_DIR"),
     )
     try:
         dets = process_audio(

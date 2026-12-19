@@ -11,7 +11,7 @@ from typing import Any
 
 from core.config import JobConfig
 from core.errors import ValidationError
-from core.registry import register_audio
+from core.registry import register_audio, register_audio_originals
 from core.types import Detection
 
 from .asr import FasterWhisperTranscriber, Transcriber, Word
@@ -226,6 +226,7 @@ def register() -> None:
     Nie jest wołane przy imporcie. Przy starcie aplikacji zrobi to ``core.bootstrap`` (P5).
     """
     register_audio(process_audio)
+    register_audio_originals(extract_original_segments)
 
 
 # Re-eksport używany przez testy historyczne (`probe` przy sprawdzaniu MP3).

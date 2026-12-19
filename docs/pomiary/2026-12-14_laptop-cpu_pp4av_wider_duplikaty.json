@@ -1,0 +1,144 @@
+{
+  "data": "2026-12-14",
+  "maszyna": "laptop-cpu",
+  "profil": "dev",
+  "commit": "8be598c",
+  "probka": "PP4AV bez fisheye (3203 obrazow, dev 2324 / test 879) i WIDER FACE val (3226 obrazow)",
+  "metryka": "pary o odleglosci Hamminga dHash 8x8 <= 5",
+  "wynik": {
+    "a_pp4av_dev_test": {
+      "pary": 0,
+      "przyklady": []
+    },
+    "b_pp4av_wider": {
+      "pary": 9,
+      "przyklady": [
+        {
+          "pp4av": "netherlands_night/frame_037840.png",
+          "wider": "13--Interview/13_Interview_Interview_On_Location_13_513.jpg",
+          "d": 3
+        },
+        {
+          "pp4av": "netherlands_night/frame_013140.png",
+          "wider": "13--Interview/13_Interview_Interview_On_Location_13_513.jpg",
+          "d": 4
+        },
+        {
+          "pp4av": "netherlands_night/frame_036575.png",
+          "wider": "13--Interview/13_Interview_Interview_On_Location_13_513.jpg",
+          "d": 4
+        },
+        {
+          "pp4av": "netherlands_night/frame_037845.png",
+          "wider": "13--Interview/13_Interview_Interview_On_Location_13_513.jpg",
+          "d": 4
+        },
+        {
+          "pp4av": "netherlands_night/frame_013130.png",
+          "wider": "13--Interview/13_Interview_Interview_On_Location_13_513.jpg",
+          "d": 5
+        },
+        {
+          "pp4av": "switzerland/frame_000830.png",
+          "wider": "0--Parade/0_Parade_Parade_0_247.jpg",
+          "d": 5
+        },
+        {
+          "pp4av": "switzerland/frame_000831.png",
+          "wider": "0--Parade/0_Parade_Parade_0_247.jpg",
+          "d": 5
+        },
+        {
+          "pp4av": "switzerland/frame_000835.png",
+          "wider": "0--Parade/0_Parade_Parade_0_247.jpg",
+          "d": 5
+        },
+        {
+          "pp4av": "switzerland/frame_000838.png",
+          "wider": "0--Parade/0_Parade_Parade_0_247.jpg",
+          "d": 5
+        }
+      ]
+    },
+    "pp4av_miedzy_grupami": {
+      "netherlands_day | netherlands_night": 0,
+      "netherlands_day | paris": 0,
+      "netherlands_day | strasbourg": 0,
+      "netherlands_day | stuttgart": 0,
+      "netherlands_day | switzerland": 0,
+      "netherlands_day | zurich": 0,
+      "netherlands_night | paris": 0,
+      "netherlands_night | strasbourg": 0,
+      "netherlands_night | stuttgart": 0,
+      "netherlands_night | switzerland": 0,
+      "netherlands_night | zurich": 0,
+      "paris | strasbourg": 0,
+      "paris | stuttgart": 0,
+      "paris | switzerland": 0,
+      "paris | zurich": 0,
+      "strasbourg | stuttgart": 0,
+      "strasbourg | switzerland": 0,
+      "strasbourg | zurich": 0,
+      "stuttgart | switzerland": 0,
+      "stuttgart | zurich": 0,
+      "switzerland | zurich": 0
+    },
+    "pp4av_pary_w_obrebie_grup": 14587,
+    "grupy_pp4av": [
+      {
+        "grupa": "netherlands_day",
+        "split": "test",
+        "obrazy": 388,
+        "plate": 498,
+        "face": 751
+      },
+      {
+        "grupa": "netherlands_night",
+        "split": "dev",
+        "obrazy": 824,
+        "plate": 884
+      },
+      {
+        "grupa": "paris",
+        "split": "dev",
+        "obrazy": 1450,
+        "plate": 5571,
+        "face": 2301
+      },
+      {
+        "grupa": "strasbourg",
+        "split": "dev",
+        "obrazy": 50,
+        "plate": 82,
+        "face": 207
+      },
+      {
+        "grupa": "stuttgart",
+        "split": "test",
+        "obrazy": 69,
+        "plate": 185,
+        "face": 132
+      },
+      {
+        "grupa": "switzerland",
+        "split": "test",
+        "obrazy": 372,
+        "plate": 449,
+        "face": 52
+      },
+      {
+        "grupa": "zurich",
+        "split": "test",
+        "obrazy": 50,
+        "face": 154,
+        "plate": 118
+      }
+    ]
+  },
+  "liczebnosc_proby": {
+    "pp4av": 3203,
+    "wider_val": 3226
+  },
+  "uwagi": "dHash 8x8 wykrywa tylko prawie identyczne obrazy (ten sam kadr, inne kodowanie); ciemne lub jednolite kadry moga dawac falszywe pary; brak par nie dowodzi niezaleznosci tras (inne klatki tej samej trasy nie sa wykrywane)",
+  "czas_s": 127.2
+}

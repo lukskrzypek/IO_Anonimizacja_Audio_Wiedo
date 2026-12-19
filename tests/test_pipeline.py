@@ -17,6 +17,7 @@ from core.registry import (
     register_audio,
     register_video,
     set_plates_active,
+    set_text_active,
     stub_process_audio,
     stub_process_video,
 )
@@ -61,10 +62,12 @@ def _registry_defaults() -> Iterator[None]:
     register_audio(stub_process_audio)
     register_video(stub_process_video)
     set_plates_active(lambda: False)
+    set_text_active(lambda: False)
     yield
     register_audio(stub_process_audio)
     register_video(stub_process_video)
     set_plates_active(lambda: False)
+    set_text_active(lambda: False)
 
 
 @pytest.fixture(scope="module")
@@ -264,6 +267,7 @@ def test_warnings_cover_every_scope_and_stub(
     if audio_real:
         register_audio(_copy_media)
     set_plates_active(lambda: plates_real)
+    set_text_active(lambda: False)
     result = run_pipeline(clip["mp4"], JobConfig(scope=scope), _profile(tmp_path))
     expected = _expected_warnings(
         scope, video_real=video_real, plates_real=plates_real, audio_real=audio_real

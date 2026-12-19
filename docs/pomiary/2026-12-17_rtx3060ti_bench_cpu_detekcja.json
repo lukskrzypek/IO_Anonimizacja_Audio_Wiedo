@@ -1,0 +1,114 @@
+{
+  "date": "2026-12-17",
+  "profile": "dev",
+  "meta": {
+    "device": "cpu",
+    "cuda_provider": true,
+    "nvml": true,
+    "gpu": "NVIDIA GeForce RTX 3060 Ti",
+    "total_vram_mb": 8192,
+    "python": "3.13.17",
+    "plate_model": "models\\yolo-v9-s-608-license-plates-end2end.onnx",
+    "whisper_model": "small"
+  },
+  "results": [
+    {
+      "sample": "1080p",
+      "metric": "dekodowanie CPU",
+      "value": 268.94533077585885,
+      "unit": "kl./s",
+      "notes": "ffmpeg, H.264"
+    },
+    {
+      "sample": "1080p",
+      "metric": "transkodowanie CPU (dek.+libx264)",
+      "value": 117.57992303429438,
+      "unit": "kl./s",
+      "notes": "preset veryfast"
+    },
+    {
+      "sample": "1080p",
+      "metric": "≈ samo kodowanie libx264",
+      "value": 208.9154435275562,
+      "unit": "kl./s",
+      "notes": "różnica czasów, przybliżenie"
+    },
+    {
+      "sample": "1080p",
+      "metric": "FPS twarze (YuNet)",
+      "value": 11.537581130319513,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 86.7 ms/kl."
+    },
+    {
+      "sample": "1080p",
+      "metric": "VRAM twarze (YuNet) (szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1201 MB łącznie na karcie"
+    },
+    {
+      "sample": "1080p",
+      "metric": "FPS tablice (YOLOX-s)",
+      "value": 7.966465640751655,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 125.5 ms/kl."
+    },
+    {
+      "sample": "1080p",
+      "metric": "VRAM tablice (YOLOX-s) (szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1197 MB łącznie na karcie"
+    },
+    {
+      "sample": "4k",
+      "metric": "dekodowanie CPU",
+      "value": 181.9461323397085,
+      "unit": "kl./s",
+      "notes": "ffmpeg, H.264"
+    },
+    {
+      "sample": "4k",
+      "metric": "transkodowanie CPU (dek.+libx264)",
+      "value": 47.93673629463727,
+      "unit": "kl./s",
+      "notes": "preset veryfast"
+    },
+    {
+      "sample": "4k",
+      "metric": "≈ samo kodowanie libx264",
+      "value": 65.08427038104367,
+      "unit": "kl./s",
+      "notes": "różnica czasów, przybliżenie"
+    },
+    {
+      "sample": "4k",
+      "metric": "FPS twarze (YuNet)",
+      "value": 5.3264685809376076,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 187.7 ms/kl."
+    },
+    {
+      "sample": "4k",
+      "metric": "VRAM twarze (YuNet) (szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1191 MB łącznie na karcie"
+    },
+    {
+      "sample": "4k",
+      "metric": "FPS tablice (YOLOX-s)",
+      "value": 0.5065513566028884,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 1974.1 ms/kl."
+    },
+    {
+      "sample": "4k",
+      "metric": "VRAM tablice (YOLOX-s) (szczyt ponad start)",
+      "value": 4.125,
+      "unit": "MB",
+      "notes": "1191 MB łącznie na karcie"
+    }
+  ]
+}

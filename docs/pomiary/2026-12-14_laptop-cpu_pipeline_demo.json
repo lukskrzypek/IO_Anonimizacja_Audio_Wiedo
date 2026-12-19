@@ -1,0 +1,33 @@
+{
+  "data": "2026-12-14",
+  "maszyna": "laptop-cpu",
+  "profil": "dev",
+  "commit": "8be598c",
+  "probka": "data/samples/demo_clip_pl.mp4 (27,8 s, 720p, TTS pl + 2 napisy), zakres face,txt,audio",
+  "metryka": "sekundy na etap pipeline (perf), przebieg zimny (z ladowaniem modeli)",
+  "wynik": {
+    "etapy_s": {
+      "validate": 0.12,
+      "split": 0.54,
+      "video": 112.43,
+      "audio": 4.47,
+      "mux": 0.58
+    },
+    "razem_s": 118.15,
+    "wspolczynnik_do_czasu_rzeczywistego": 4.25,
+    "detekcje": {
+      "face": 21,
+      "text": 50,
+      "speech_pii": 4
+    },
+    "ostrzezenia": [
+      "plates_inactive"
+    ],
+    "moduly_prawdziwe": {
+      "video": true,
+      "audio": true
+    }
+  },
+  "liczebnosc_proby": "1 przebieg, 1 klip",
+  "uwagi": "Pojedynczy przebieg zimny, nie mediana. Wynik gpu nalezy zmierzyc na RTX 3060 Ti."
+}

@@ -240,11 +240,23 @@ def main() -> int:
                     headers=auth_headers,
                     json={"totp_code": good_code},
                 )
+                # Od A3.3: zadanie bez zapisanych mapowań -> 409 restore_no_mapping.
+                # TODO(A4.1): po integracji POST /jobs z run_pipeline ten krok ma
+                # zwracać 200 i trzeba go wtedy zaktualizować.
+                try:
+                    body = good.json()
+                except ValueError:
+                    body = {}
+                body_ok = (
+                    isinstance(body, dict)
+                    and body.get("code") == "restore_no_mapping"
+                    and bool(body.get("message_pl"))
+                )
                 _step(
                     results,
                     "restore z nowym kodem",
-                    good.status_code == 501,
-                    f"HTTP {good.status_code}",
+                    good.status_code == 409 and body_ok,
+                    f"HTTP {good.status_code}, ciało {'ok' if body_ok else 'złe'}",
                 )
 
             bogus = client.get(

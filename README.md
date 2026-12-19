@@ -6,6 +6,8 @@ fragmenty oryginału), a wynik przechodzi przegląd redaktora przed publikacją.
 
 Stan prac i znane problemy: `STATUS.md`. Kontrakty między modułami: `CONTRACTS.md`.
 
+Gałąź robocza A: `a/tydzien-3`. Tagi tygodnia 2: `tydzien-2-przed-naprawa` (`b254e66`) i `tydzien-2-po-naprawie` (merge `8465733`).
+
 > Komendy w tym pliku oznaczone „niesprawdzone” nie były uruchamiane w tym repozytorium.
 
 ## Wymagania
@@ -16,7 +18,76 @@ Stan prac i znane problemy: `STATUS.md`. Kontrakty między modułami: `CONTRACTS
 - Maszyna z GPU (profil `gpu`): karta NVIDIA (docelowo RTX 3060 Ti, 8 GB VRAM) ze sterownikiem CUDA
   zgodnym z zainstalowanym `onnxruntime-gpu` (niesprawdzone na GPU).
 
-## Instalacja
+## Szybki start
+
+Z czystego klonu, w PowerShell (5.1 lub 7), w katalogu repozytorium. Wybierz **jedną** ścieżkę:
+`cpu` (laptop, profil `dev`) albo `gpu` (komputer z RTX, profil `gpu`). Nigdy obu w jednym venv.
+Potrzebne: Python 3.11+ (launcher `py`), FFmpeg z `ffprobe` na `PATH` (`winget install Gyan.FFmpeg`), internet w kroku 3.
+
+**1. Środowisko wirtualne**
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+```
+
+**2. Instalacja** (jedna komenda)
+
+```powershell
+pip install -e ".[dev,vision,audio,plates,cpu]"    # laptop (profil dev)
+pip install -e ".[dev,vision,audio,plates,gpu]"    # komputer z RTX (profil gpu)
+```
+
+Tylko ścieżka RTX: `faster-whisper` dociąga CPU-owy `onnxruntime`, który psuje `onnxruntime-gpu`. Zaraz po instalacji:
+
+```powershell
+pip uninstall -y onnxruntime
+pip install --force-reinstall --no-deps onnxruntime-gpu==1.32.0
+```
+
+Na RTX potrzebny jest też sterownik NVIDIA z CUDA 12 i cuDNN 9 (niesprawdzone na GPU). Ścieżka `cpu` nie wymaga niczego więcej.
+
+**3. Modele** (jednorazowo, idempotentnie: ponowne uruchomienie niczego nie pobiera)
+
+```powershell
+python scripts/download_models.py --profile dev    # laptop
+python scripts/download_models.py --profile gpu    # RTX
+```
+
+Na końcu skrypt wypisuje podsumowanie i zmienne do ustawienia; wklej je do sesji, np.:
+
+```powershell
+$env:APP_PROFILE = "dev"                               # albo "gpu"
+```
+
+`ANON_AUDIO_MODEL_DIR` jest opcjonalna: bez niej moduł audio używa `<korzeń repo>/models`, jeśli ten katalog
+istnieje; jawna zmienna ma pierwszeństwo. `scripts/doctor.py` sprawdza też, że pliki `.md/.py/.yaml/.json/.js/.html/.css`
+są w UTF-8 bez BOM (lista błędnych plików w raporcie).
+
+**4. Preflight**
+
+```powershell
+python scripts/doctor.py
+```
+
+Każda pozycja to `OK`, `BRAK` (krytyczne, kod wyjścia 1) albo `UWAGA`; przy braku skrypt podaje dokładną komendę naprawy.
+Przed dalszymi krokami powinno być `0 BRAK`. Tego samego `doctor.py` woła `scripts\check.ps1`.
+
+**5. Konto i uruchomienie**
+
+```powershell
+$env:ANON_SECURITY_DIR = "storage"
+$env:ANON_MASTER_PASSPHRASE = "<własne hasło główne, min. 10 znaków>"
+python scripts/create_user.py --login redaktor1       # pyta o hasło, wypisuje sekret TOTP
+python scripts/make_samples.py                        # próbki do data/samples/
+python -m core.pipeline data/samples/sample_720p.mp4 data/output/sample_720p_anon.mp4 --scope face audio
+uvicorn api.main:app --app-dir src                    # GUI: http://127.0.0.1:8000/static/index.html
+```
+
+Szczegóły i opis extras niżej. Przy problemach: `python scripts/doctor.py` mówi, co naprawić.
+
+## Instalacja (szczegóły)
 
 Zawsze w osobnym środowisku wirtualnym (PowerShell). Na laptopie venv powstaje z extra `cpu`,
 na komputerze z RTX z extra `gpu` — nigdy z obu w tym samym środowisku:
@@ -32,7 +103,8 @@ Extras (`pyproject.toml`):
 | Extra | Zawartość |
 |---|---|
 | `vision` | `opencv-python-headless` (detekcja i maskowanie obrazu) |
-| `audio` | `faster-whisper`, `ctranslate2` (WAV przez bibliotekę standardową; MP3 przez FFmpeg na `PATH`) |
+| `audio` | `faster-whisper`, `ctranslate2`, `huggingface_hub` (WAV przez bibliotekę standardową; MP3 przez FFmpeg na `PATH`) |
+| `plates` | `open-image-models` (tablice) |
 | `cpu` | `onnxruntime` |
 | `gpu` | `onnxruntime-gpu` (wyklucza się z `cpu`; nie instaluj obu) |
 | `dev` | `pytest`, `ruff`, `mypy`, `httpx`, `types-PyYAML` |
@@ -40,13 +112,13 @@ Extras (`pyproject.toml`):
 Laptop (CPU):
 
 ```powershell
-pip install -e ".[dev,vision,audio,cpu]"
+pip install -e ".[dev,vision,audio,plates,cpu]"
 ```
 
 Maszyna z RTX (GPU):
 
 ```powershell
-pip install -e ".[dev,vision,audio,gpu]"
+pip install -e ".[dev,vision,audio,plates,gpu]"
 ```
 
 ### Procedura dla GPU (niesprawdzone na GPU)
@@ -64,9 +136,17 @@ python -c "import onnxruntime as o; print(o.get_available_providers())"   # ocze
 Na CPU (sprawdzone, patrz `STATUS.md`) wystarcza extra `cpu`: `import onnxruntime` i VAD z `faster_whisper.vad`
 na syntetycznym sygnale. Tej procedury GPU nie uruchamiano.
 
-Modele pobierz raz (potrzebny internet): `python scripts/download_models.py --profile dev` (YuNet + Whisper base)
-albo `--profile gpu` (YuNet + Whisper small) do `models/`; skróty SHA-256 są w `docs/decyzje.md`. Potem
-`$env:ANON_AUDIO_MODEL_DIR = "models"`. *Profil `dev` sprawdzony; `gpu` (Whisper small) niesprawdzony.*
+Modele pobierz raz (potrzebny internet): `python scripts/download_models.py --profile dev` (YuNet + detektor tekstu + tablice YOLOv9-t + Whisper base)
+albo `--profile gpu` (YuNet + detektor tekstu + tablice YOLOv9-s + Whisper small) do `models/`; skróty SHA-256 są w
+`docs/decyzje.md`. `ANON_AUDIO_MODEL_DIR` ustawiaj tylko przy innej ścieżce niż `<korzeń repo>/models`.
+*Profil `dev` sprawdzony; `gpu` (Whisper small) niesprawdzony.*
+
+Tablice (FR-04): `pip install -e ".[plates]"` (obok `cpu` albo `gpu`, nie obu naraz), potem pobranie modeli jak wyżej. Bez wag lub pakietu pipeline zgłasza `plates_inactive`. Pomiar czasu: `python scripts/measure_plates.py --machine laptop-cpu` (sprawdzone na CPU); skuteczność niezmierzona.
+
+Tekst w kadrze (zakres `txt`, FR-05): sam detektor bloków (PP-OCRv3 DB, ONNX Runtime), bez odczytu treści.
+Pomiar na klatkach syntetycznych: `python scripts/measure_text.py --machine laptop-cpu` (zapis do
+`docs/pomiary/`; sprawdzone na CPU, na RTX niesprawdzone). Parametry (`text_*`, `scene_change_*`) w
+`config/profiles.yaml`.
 
 ## Profile `dev` i `gpu`
 
@@ -137,6 +217,19 @@ same nazwy plików z katalogu `reporter_photos_dir` profilu. Przetwarzanie to na
 pole `warnings` w `GET /jobs/{id}`). *Sprawdzone testami `tests/api` (281 zaliczonych razem z `tests/test_config.py`);
 GUI jest jeszcze niezgodne z tym API (patrz `STATUS.md`).*
 
+Klip demo (wideo + mowa TTS + napisy, 27,8 s): `python scripts/make_demo_clip.py` tworzy
+`data/samples/demo_clip_pl.mp4` i adnotacje; pomiar etapów pipeline: `python scripts/measure_pipeline.py
+--machine laptop-cpu` (zapis do `docs/pomiary/`; wymaga modeli z `scripts/download_models.py`;
+ASR bierze `<korzeń repo>/models`, gdy `ANON_AUDIO_MODEL_DIR` nie jest ustawiona).
+*Sprawdzone 2026-12-14 w profilu `dev`.*
+
+Odzyskiwanie oryginału (A3.3): `run_pipeline(..., job_id="job_<12 hex>")` zapisuje zaszyfrowane fragmenty
+spod masek i wyciszeń (`core.save_originals`, `security.save_mapping`), a `core.restore_original(session,
+job_id, totp_code)` po `authorize_restore` składa `<nazwa>_restored.<ext>` obok pliku zanonimizowanego.
+`POST /jobs/{id}/restore` woła tylko tę funkcję. Pomiar: `python scripts/measure_restore.py --machine
+laptop-cpu` (czeka 31 s na nowy kod TOTP). *Sprawdzone testami `tests/test_restore.py` i pomiarem w
+profilu `dev` 2026-12-14.*
+
 Interfejs: `http://127.0.0.1:8000/static/index.html`. Inne skrypty: `scripts/make_samples.py` (próbki),
 `scripts/run_detectors.py`, `scripts/bench_gpu.py`, `scripts/bench_audio.py`, `scripts/eval_wer.py`.
 
@@ -166,7 +259,6 @@ Testy z prawdziwym ASR wymagają zmiennych `ANON_AUDIO_TEST_PL` i `ANON_AUDIO_TE
 
 ```powershell
 python scripts/make_speech_samples.py        # syntetyczne nagrania TTS + adnotacje (Windows, System.Speech)
-$env:ANON_AUDIO_MODEL_DIR = "models"
 $env:ANON_AUDIO_TEST_PL = "data\samples\speech_pl.wav"; $env:ANON_AUDIO_TEST_EN = "data\samples\speech_en.wav"
 cmd /c 'pytest -m "" tests/audio'
 python scripts/bench_audio.py data\samples\speech_pl.wav --profile dev --lang pl --repeat 3
@@ -195,7 +287,7 @@ docs/        decyzje.md, wcag_checklist.md, zbior_testowy.md
 ## Rozwiązywanie problemów
 
 - `pytest` zgłasza `No module named 'cryptography'` albo `faster_whisper`: zainstaluj extras
-  (`pip install -e ".[dev,vision,audio,cpu]"`) w aktywnym venv (`python -c "import sys; print(sys.prefix)"`).
+  (`pip install -e ".[dev,vision,audio,plates,cpu]"`) w aktywnym venv (`python -c "import sys; print(sys.prefix)"`).
 - `ffmpeg` / `ffprobe` nie znaleziony: dodaj katalog FFmpeg do `PATH` i otwórz nowe okno PowerShell (`where.exe ffmpeg`).
 - `onnxruntime` nie widzi CUDA: patrz procedura w sekcji Instalacja (usuń CPU-owy `onnxruntime`); niesprawdzone na GPU.
 - `pip check` zgłasza konflikt `onnxruntime` kontra `onnxruntime-gpu`: zainstalowano oba extras `cpu` i `gpu`; wybierz jeden.
