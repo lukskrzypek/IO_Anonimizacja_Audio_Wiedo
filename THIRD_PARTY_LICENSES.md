@@ -76,17 +76,22 @@ Uwaga: `av` 19.0.2 (tranzytywnie z `faster-whisper`) — koło zawiera GPL-owe `
 
 ## Modele i zbiory (wpisane ręcznie)
 
-| Nazwa | Wersja / rewizja | Licencja | Źródło | Do czego służy |
-|---|---|---|---|---|
-| YuNet `face_detection_yunet_2023mar.onnx` | opencv_zoo `48b10fa` | MIT (model trenowany na WIDER FACE) | github.com/opencv/opencv_zoo | detekcja twarzy |
-| WIDER FACE (zbiór treningowy YuNet) | — | CC-BY-NC-ND | shuoyang1213.me/WIDERFACE | pośrednio: dane treningowe YuNet |
-| Whisper (CTranslate2) `faster-whisper-base` | HF `ebe41f70…` | MIT (karta modelu) | huggingface.co/Systran/faster-whisper-base | ASR, profil `dev` |
-| Whisper (CTranslate2) `faster-whisper-small` | HF `536b0662…` | MIT (karta modelu) | huggingface.co/Systran/faster-whisper-small | ASR, profil `gpu` |
-| Wagi tablic YOLOv9 `yolo-v9-t-640` / `yolo-v9-s-608` (`*-license-plates-end2end.onnx`) | GitHub ankandrew/open-image-models, wydanie `assets` (SHA-256 w docs/decyzje.md) | niepotwierdzona; pochodne YOLOv9 (GPL-3.0); dane treningowe niepotwierdzone | github.com/ankandrew/open-image-models | detekcja tablic (A3.4); metryki autorów nie są naszym wynikiem |
-| Wagi tablic: YOLOX-s (planowane) | — | kod Apache-2.0; wagi COCO niepotwierdzone | github.com/Megvii-BaseDetection/YOLOX | detekcja tablic (jeszcze nie pobrane) |
-| COCO (zbiór wstępnego treningu YOLOX) | — | adnotacje CC-BY 4.0; obrazy wg licencji Flickr | cocodataset.org | pośrednio |
-| PP4AV (zbiór obrazów, część nie-fisheye) | HF `pp4av` | CC BY-NC-ND 4.0 (karta zbioru wg właściciela; **niepotwierdzone** w plikach); część obrazów wygląda na Cityscapes (**niepotwierdzony** status) | huggingface.co (PP4AV) | pomiar detekcji twarzy i tablic, tylko lokalnie |
-| WIDER FACE (część val) | — | CC BY-NC-ND 4.0 (karta zbioru wg właściciela; **niepotwierdzone** w plikach) | shuoyang1213.me/WIDERFACE | pomiar detekcji twarzy, tylko lokalnie |
-| TextOCR (część val) | 0.1 | CC BY 4.0 (karta zbioru wg właściciela; **niepotwierdzone** w plikach) | strona zbioru TextOCR | pomiar detekcji tekstu, tylko lokalnie |
-| FLEURS | — | CC-BY 4.0 | huggingface.co/datasets/google/fleurs | ewaluacja ASR (pl/en) |
-| FFmpeg (binarka systemowa) | zależnie od builda | LGPL lub GPL | ffmpeg.org | dekodowanie/kodowanie, wołany jako proces |
+Kolumna „Potwierdzenie”: potwierdzone = widziane w metadanych, pliku licencji albo SHA-256 po pobraniu; niepotwierdzone = tylko karta zbioru albo brak pliku licencji.
+
+| Nazwa | Wersja / rewizja | Licencja | Źródło | Potwierdzenie | Do czego służy |
+|---|---|---|---|---|---|
+| YuNet `face_detection_yunet_2023mar.onnx` | opencv_zoo `48b10fa` | MIT (model trenowany na WIDER FACE) | github.com/opencv/opencv_zoo | licencja Zoo potwierdzona; WIDER jako dane treningowe niepotwierdzone w plikach | detekcja twarzy |
+| Pakiet `open-image-models` | 0.6.0 | MIT | metadane pakietu; github.com/ankandrew/open-image-models | potwierdzone (metadane) | wrapper detektora tablic (A3.4) |
+| Wagi tablic YOLOv9 `yolo-v9-t-640` / `yolo-v9-s-608` (`*-license-plates-end2end.onnx`) | wydanie `assets` (SHA-256 w `docs/decyzje.md`) | niepotwierdzona; pochodne YOLOv9 (GPL-3.0); dane treningowe niepotwierdzone | github.com/ankandrew/open-image-models | SHA-256 potwierdzone; licencja wag niepotwierdzona | detekcja tablic; metryki autorów nie są naszym wynikiem |
+| PP-OCRv3 DB `text_detection_en_ppocrv3_2023may.onnx` | opencv_zoo `48b10fa` | Apache-2.0 | github.com/opencv/opencv_zoo | licencja katalogu potwierdzona; dane treningowe PP-OCR niepotwierdzone | detekcja tekstu w kadrze (A3.1) |
+| SCRFD-10G `det_10g.onnx` (`buffalo_l` v0.7) | SHA-256 w `docs/decyzje.md` | wagi tylko badania niekomercyjne; kod MIT | github.com/deepinsight/insightface | licencja z README potwierdzona; propozycja, czeka na zatwierdzenie; nie wdrożone | eksperyment detektora twarzy, poza `src/` |
+| Whisper (CTranslate2) `faster-whisper-base` | HF `ebe41f70…` | MIT (karta modelu) | huggingface.co/Systran/faster-whisper-base | karta modelu; nie sprawdzane ponownie 2026-12-19 | ASR, profil `dev` |
+| Whisper (CTranslate2) `faster-whisper-small` | HF `536b0662…` | MIT (karta modelu) | huggingface.co/Systran/faster-whisper-small | karta modelu; nie sprawdzane ponownie 2026-12-19 | ASR, profil `gpu` |
+| Wagi tablic: YOLOX-s (rezerwa) | — | kod Apache-2.0; wagi COCO niepotwierdzone | github.com/Megvii-BaseDetection/YOLOX | niepotwierdzone; w tygodniu 3 nieużywane | rezerwa detekcji tablic |
+| COCO (zbiór wstępnego treningu YOLOX) | — | adnotacje CC-BY 4.0; obrazy wg licencji Flickr | cocodataset.org | niepotwierdzone w tym repo | pośrednio |
+| PP4AV (część nie-fisheye) | HF `pp4av` | CC BY-NC-ND 4.0 (karta wg właściciela); Cityscapes niepotwierdzony | huggingface.co (PP4AV) | niepotwierdzone w pobranych plikach | pomiar twarzy i tablic, tylko lokalnie |
+| WIDER FACE (część val) | — | CC BY-NC-ND 4.0 (karta wg właściciela) | shuoyang1213.me/WIDERFACE | niepotwierdzone w pobranych plikach | pomiar twarzy, tylko lokalnie |
+| WIDER FACE (zbiór treningowy YuNet) | — | CC-BY-NC-ND | shuoyang1213.me/WIDERFACE | niepotwierdzone w plikach | pośrednio: dane treningowe YuNet |
+| TextOCR (część val) | 0.1 | CC BY 4.0 (karta wg właściciela) | strona zbioru TextOCR | niepotwierdzone w pobranych plikach | pomiar tekstu; w tygodniu 3 niezmierzony |
+| FLEURS | — | CC-BY 4.0 | huggingface.co/datasets/google/fleurs | karta zbioru; niepotwierdzone pobraniem w tym repo; niewykorzystany w pomiarach tygodnia 3 | planowana ewaluacja ASR (pl/en) |
+| FFmpeg (binarka systemowa) | zależnie od builda | LGPL lub GPL | ffmpeg.org | zależy od builda | dekodowanie/kodowanie, wołany jako proces |

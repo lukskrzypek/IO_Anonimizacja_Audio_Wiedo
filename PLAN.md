@@ -34,6 +34,12 @@ Sprzęt: rozwój na laptopach (profil `dev`, CPU, małe modele), testy i demo na
 - **Gotowe gdy:** pełny przebieg pliku do podglądu na maszynie z GPU.
 - **Fraza:** „Pełny pipeline pliku w wersji roboczej"
 
+### Odstępstwa tygodnia 3
+- Tablice: gotowe wagi YOLOv9 z `open-image-models` zamiast treningu YOLOX (A3.4). YOLOX zostaje rezerwą.
+- Protokół pomiaru: wynik główny zależy od rozmiaru obiektu (twarze: WIDER FACE val ≥ 32 px; tablice: PP4AV ≥ 24 px). Progi czekają na zatwierdzenie prowadzącego (`docs/zbior_testowy.md`).
+- Skuteczność poniżej celów (twarze 97%, tablice 95%, tekst 95%, WER ≤ 10%) świadomie odłożona po becie (`PLAN_TYDZIEN4.md`, `docs/analiza_pp4av.md`).
+- Pomiary na RTX z tygodnia 3 przesunięte; lista w `PLAN_TYDZIEN4.md`, sekcja „ZAPISANE NA PÓŹNIEJ”. Część bench (`bench_gpu`, próbne NVENC, VRAM YuNet + Whisper small) jest w `docs/pomiary/` z 2026-12-17.
+
 ## Tydzień 4 – BETA (do pokazania)
 - **A:** integracja end-to-end, podmiana mocka API od C na prawdziwe wywołania (po jednym endpoincie; GUI działa na mocku do chwili podmiany), skrypt demo, zamrożenie zakresu beta.
 - **B:** poprawki błędów audio i szyfrowania, testy bezpieczeństwa (2FA, magazyn), wsparcie A przy wpięciu audio. (Logowanie w GUI podpina C.)

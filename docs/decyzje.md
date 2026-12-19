@@ -10,6 +10,23 @@ Przy publikacji repozytorium lub dystrybucji produktu licencje trzeba ocenić od
 Wcześniejsze wpisy poniżej, które odrzucają coś „przez licencję komercyjną" (SCRFD, YOLO/Ultralytics, PyAV), są zapisem historycznym.
 Zob. też sekcje: „PyAV (`av`): zaakceptowane" i „Wagi YuNet i COCO".
 
+## 2026-12-19 · Zamknięcie tygodnia 3: wpisy uzupełnione
+
+Każdy wiersz: nazwa, wersja, licencja, źródło, potwierdzenie. Szczegóły i SHA-256 zostają w sekcjach A3.x poniżej.
+
+| Nazwa | Wersja | Licencja | Źródło | Potwierdzenie |
+|---|---|---|---|---|
+| Pakiet `open-image-models` | 0.6.0 (extra `plates`) | MIT | metadane pakietu (`License-Expression: MIT`); github.com/ankandrew/open-image-models | **potwierdzone** (metadane, czysty venv, A3.4) |
+| Wagi tablic YOLOv9 `yolo-v9-t-640` (`dev`) i `yolo-v9-s-608` (`gpu`), pliki `*-license-plates-end2end.onnx` | wydanie `assets` pakietu; SHA-256 w A3.4 | **niepotwierdzona**; pochodne YOLOv9 (GPL-3.0); dane treningowe niepotwierdzone | github.com/ankandrew/open-image-models, wydanie `assets` | licencja wag **niepotwierdzona**; SHA-256 plików **potwierdzone** po pobraniu |
+| PP-OCRv3 DB `text_detection_en_ppocrv3_2023may.onnx` | opencv_zoo commit `48b10fa`; SHA-256 w A3.1 | Apache-2.0 (katalog Zoo) | github.com/opencv/opencv_zoo, `models/text_detection_ppocr` | licencja katalogu **potwierdzona**; dane treningowe PP-OCR **niepotwierdzone** |
+| Kafelkowanie `face_tiles` / `plate_tiles` | parametry: 640×640, zakładka 0,25, `global_pass`, NMS IoU 0,5, limit 48, `full_every_n_frames` 5 | brak nowej zależności (kod własny) | `config/profiles.yaml`, `src/vision/tiling.py` | parametry **potwierdzone** w konfiguracji; **pomiar na RTX otwarty** (czas, VRAM, wartość N) |
+| PP4AV | HF `pp4av`, część nie-fisheye | CC BY-NC-ND 4.0 (karta wg właściciela) | huggingface.co (PP4AV) | **niepotwierdzone** w pobranych plikach; Cityscapes **niepotwierdzony** |
+| WIDER FACE val | część walidacyjna | CC BY-NC-ND 4.0 (karta wg właściciela) | shuoyang1213.me/WIDERFACE | **niepotwierdzone** w pobranych plikach |
+| TextOCR val | 0.1 | CC BY 4.0 (karta wg właściciela) | strona zbioru TextOCR | **niepotwierdzone** w pobranych plikach; pomiar FR-05 na TextOCR **niezmierzone** |
+| FLEURS | google/fleurs, pl_pl i en_us (plan) | CC-BY 4.0 | huggingface.co/datasets/google/fleurs | licencja z karty zbioru, **niepotwierdzona** pobraniem w tym repo; WER small/medium **niezmierzone** (zbiór nie był użyty w pomiarze tygodnia 3) |
+| Protokół pomiaru | `eval_detections.py --protocol` od 2026-12-18 | nie dotyczy (procedura) | `docs/zbior_testowy.md`, `docs/analiza_pp4av.md` | zapis **potwierdzony** w dokumentacji; progi 24/32 px **czekają na zatwierdzenie prowadzącego** |
+| SCRFD-10G `det_10g.onnx` (paczka `buffalo_l` v0.7) | SHA-256 `5838f7fe…b85b5b91` | kod insightface MIT; wagi **tylko badania niekomercyjne** | github.com/deepinsight/insightface, release v0.7 | licencja z README **potwierdzona**; **propozycja, czeka na zatwierdzenie**; nic nie wdrożono |
+
 ## PyAV (`av`): zaakceptowane (projekt akademicki)
 
 - `av` 19.0.2 to powiązania Pythona z bibliotekami FFmpeg (BSD-3-Clause).
@@ -395,6 +412,7 @@ Zbiory służą wyłącznie do lokalnego pomiaru skuteczności detekcji; nie są
 | PP4AV (Hugging Face) | CC BY-NC-ND 4.0 | **niepotwierdzone** (brak README i pliku licencji w `images.zip`, `annotations.zip`) | część obrazów wygląda na klatki z Cityscapes (nazwy plików); warunki Cityscapes **niepotwierdzone** |
 | WIDER FACE (część val) | CC BY-NC-ND 4.0 | **niepotwierdzone** (`readme.txt` opisuje tylko format) | spójne z wpisem o YuNet wyżej |
 | TextOCR (część val) | CC BY 4.0 | **niepotwierdzone** (pole `info` w JSON puste) | atrybucja przy publikacji wyników; warunki obrazów niepotwierdzone |
+| FLEURS (pl/en, WER) | CC-BY 4.0 | **niepotwierdzone** w tym repo (karta Hugging Face; zbioru nie pobierano do pomiaru tygodnia 3) | planowany pomiar WER small/medium; tydzień 3: **niezmierzone** |
 
 ND wyklucza publikowanie zmodyfikowanych wersji zbioru, więc zbiory, skonwertowane adnotacje (`data/samples/public/converted/`)
 i wyniki pośrednie zostają poza repozytorium. W repo są tylko skrypty i zbiorcze liczby pomiarów (`docs/pomiary/`).
@@ -411,8 +429,8 @@ ostrzeżenie `tiles_capped`, bez pomijania obszaru). Profil `gpu`: tablice zawsz
 12–24 px o kilkanaście punktów; poprzednio kafelki dla tablic nie włączały się nigdy w PP4AV (próg 2400 px), a dla twarzy
 od 1920 px. Zastąpiło to kluczy `face_tiling*`, `plate_tiling*` (usunięte). Bez nowych zależności i modeli.
 **Koszt:** 6–8 dodatkowych przebiegów sieci na klatkę 720p–1080p, ok. 40 dla 4K.
-**Status: OTWARTE.** Czas na obraz i VRAM na RTX 3060 Ti (720p, 1080p, 4K; bez kafelków i z kafelkami) nie zostały
-zmierzone (laptop bez CUDA). Decyzja o domyślnym włączeniu w profilu `gpu` i o wartości N jest warunkowa do pomiaru
+**Status: OTWARTE — pomiar na RTX otwarty.** Czas na obraz i VRAM na RTX 3060 Ti (720p, 1080p, 4K; bez kafelków i z kafelkami) nie zostały
+zmierzone. Decyzja o domyślnym włączeniu w profilu `gpu` i o wartości N jest warunkowa do pomiaru
 (`scripts/eksperyment_skala.py --config baseline|profil --per-group 1000 --face-first 1000`).
 
 ## Kandydaci na lepszy detektor twarzy niż YuNet 2023mar (2026-12-18, nic nie pobrano ani nie zainstalowano)
@@ -542,3 +560,5 @@ Wybrany model do jednorazowego PP4AV test: **SCRFD-10G, wariant a** (najwyższy 
 Wariant b ma wyraźnie wyższy recall PP4AV dev (62,5%), przy nieco niższym WIDER niż wariant a. Wybór wariantu do ewentualnego wdrożenia zostaje po pomiarze kosztu na RTX.
 
 Licencja SCRFD zamyka drogę do wdrożenia komercyjnego bez nowego licencjonowania wag.
+
+**Status na zamknięcie tygodnia 3 (2026-12-19): propozycja, czeka na zatwierdzenie.** Koszt na RTX niezmierzony. Detektor w `src/` bez zmian.
