@@ -121,7 +121,7 @@ Maszyna z RTX (GPU):
 pip install -e ".[dev,vision,audio,plates,gpu]"
 ```
 
-### Procedura dla GPU (niesprawdzone na GPU)
+### Procedura dla GPU (sprawdzona na RTX 3060 Ti, 2026-12-14)
 
 `faster-whisper` deklaruje zależność od CPU-owego `onnxruntime` (VAD Silero). `pip` może więc
 zainstalować go obok `onnxruntime-gpu`. Oba pakiety zapisują ten sam katalog `onnxruntime/` i wzajemnie się psują.
@@ -134,7 +134,21 @@ python -c "import onnxruntime as o; print(o.get_available_providers())"   # ocze
 ```
 
 Na CPU (sprawdzone, patrz `STATUS.md`) wystarcza extra `cpu`: `import onnxruntime` i VAD z `faster_whisper.vad`
-na syntetycznym sygnale. Tej procedury GPU nie uruchamiano.
+na syntetycznym sygnale.
+
+Sama obecność `CUDAExecutionProvider` na liście **nie wystarcza**: bez bibliotek CUDA ORT po cichu wraca na CPU, a
+`ctranslate2` zgłasza błąd dopiero przy pierwszej transkrypcji (`cublas64_12.dll`). Sprawdzone 2026-12-14
+(RTX 3060 Ti, sterownik 610.88, `onnxruntime-gpu` 1.32.0, `ctranslate2` 4.9.3) bez instalacji CUDA Toolkit, z kół pip:
+
+```powershell
+pip install nvidia-ml-py nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cublas nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand nvidia-cuda-nvrtc
+$sp = "$PWD\.venv\Lib\site-packages\nvidia"
+$env:PATH = "$sp\cu13\bin\x86_64;$sp\cublas\bin;$sp\cudnn\bin;$sp\cuda_nvrtc\bin;$env:PATH"
+```
+
+(CUDA 13 dla ORT, CUDA 12 dla `ctranslate2`.) Na tej maszynie `SSLKEYLOGFILE` wskazywał na potok AVG i blokował
+pobieranie (`PermissionError`): `Remove-Item Env:SSLKEYLOGFILE` w bieżącej sesji. FFmpeg z WinGet bywa poza
+`PATH` w nowej sesji powłoki.
 
 Modele pobierz raz (potrzebny internet): `python scripts/download_models.py --profile dev` (YuNet + detektor tekstu + tablice YOLOv9-t + Whisper base)
 albo `--profile gpu` (YuNet + detektor tekstu + tablice YOLOv9-s + Whisper small) do `models/`; skróty SHA-256 są w
