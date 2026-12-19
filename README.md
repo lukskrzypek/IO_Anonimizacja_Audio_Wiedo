@@ -6,6 +6,8 @@ fragmenty oryginału), a wynik przechodzi przegląd redaktora przed publikacją.
 
 Stan prac i znane problemy: `STATUS.md`. Kontrakty między modułami: `CONTRACTS.md`.
 
+Gałąź robocza A: `a/tydzien-3`. Tagi tygodnia 2: `tydzien-2-przed-naprawa` (`b254e66`) i `tydzien-2-po-naprawie` (merge `8465733`).
+
 > Komendy w tym pliku oznaczone „niesprawdzone” nie były uruchamiane w tym repozytorium.
 
 ## Wymagania
