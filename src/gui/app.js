@@ -172,6 +172,10 @@
     const video = $("preview-video");
     const audio = $("preview-audio");
     video.pause();
+    if (video.src?.startsWith("blob:")) {
+      URL.revokeObjectURL(video.src);
+      $("heading-preview").textContent = t("panel_preview_title");
+    }
     video.removeAttribute("src");
     video.load();
     video.hidden = true;
@@ -388,6 +392,7 @@
       if (data.status === "error") {
         showGlobalStatus(serverMessage(data, "status_msg_job_error"), true);
       } else if (L.jobView(data.status) === "review") {
+        if ($("preview-video").src?.startsWith("blob:")) resetMediaPlayers();
         const time = isRenderPoll ? state.currentTimeMs : 0;
         const [loaded] = await Promise.all([fetchDetections(), fetchReport()]);
         if (run !== state.pollRun) return;
@@ -1134,6 +1139,14 @@
     const file = e.target.files[0] || null;
     state.selectedFile = file;
     const isValid = validateFile(file, false);
+    resetMediaPlayers();
+    if (file && isValid && L.extensionOf(file.name) !== ".mp3") {
+      const video = $("preview-video");
+      video.src = URL.createObjectURL(file);
+      video.hidden = false;
+      $("preview-placeholder").hidden = true;
+      $("heading-preview").textContent = `${t("panel_preview_title")} – oryginał`;
+    }
 
     if (file) {
       $("current-file-label").textContent = `${file.name} (${formatBytes(file.size)})`;
@@ -1206,7 +1219,6 @@
       return;
     }
 
-    resetMediaPlayers();
     state.jobId = data.job_id;
     state.jobName = state.selectedFile.name;
     $("job-config-form").hidden = true;
