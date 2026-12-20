@@ -31,7 +31,7 @@ Invoke-Gate "ruff format --check" { python -m ruff format --check . }
 Invoke-Gate "mypy src" { python -m mypy src }
 
 if (Get-Command node -ErrorAction SilentlyContinue) {
-    Invoke-Gate "node --test" { node --test tests/gui/logic.test.js }
+    Invoke-Gate "node --test" { node --test }
 } else {
     Write-Host ""
     Write-Host "pominięto"

@@ -472,9 +472,15 @@ def format_dataset_report(
 def _commit() -> str:
     try:
         out = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, cwd=_ROOT, check=False
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            cwd=_ROOT,
+            check=False,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
-        return out.stdout.decode().strip() or "nieznany"
+        return out.stdout.strip() or "nieznany"
     except OSError:
         return "nieznany"
 

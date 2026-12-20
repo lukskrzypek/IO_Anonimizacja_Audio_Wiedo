@@ -216,9 +216,9 @@ def test_nvenc_requires_a_successful_probe(monkeypatch: pytest.MonkeyPatch) -> N
 
     def _run(command: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[bytes]:
         if "-encoders" in command:
-            listed = b" V....D h264_nvenc \n"
-            return subprocess.CompletedProcess(command, 0, stdout=listed, stderr=b"")
-        return subprocess.CompletedProcess(command, 1, stdout=b"", stderr=b"fail")
+            listed = " V....D h264_nvenc \n"
+            return subprocess.CompletedProcess(command, 0, stdout=listed, stderr="")
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr="fail")
 
     monkeypatch.setattr(video.subprocess, "run", _run)
     assert choose_encoder("ffmpeg", "h264_nvenc") == "libx264"
@@ -226,8 +226,8 @@ def test_nvenc_requires_a_successful_probe(monkeypatch: pytest.MonkeyPatch) -> N
 
     def _ok(command: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[bytes]:
         if "-encoders" in command:
-            return subprocess.CompletedProcess(command, 0, stdout=b" h264_nvenc ", stderr=b"")
-        return subprocess.CompletedProcess(command, 0, stdout=b"", stderr=b"")
+            return subprocess.CompletedProcess(command, 0, stdout=" h264_nvenc ", stderr="")
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
     monkeypatch.setattr(video.subprocess, "run", _ok)
     assert choose_encoder("ffmpeg", "h264_nvenc") == "h264_nvenc"

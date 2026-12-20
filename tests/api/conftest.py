@@ -3,23 +3,29 @@
 from __future__ import annotations
 
 import shutil
-from collections.abc import Iterator
+import threading
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 import pyotp
 import pytest
 from fastapi.testclient import TestClient
 
 import api.main as api_main
+import api.queue as api_queue
 import core.bootstrap as bootstrap
 import security
 from api import previews, store
+from core import jobstate
 from core.config import JobConfig
 from security import config as sec_config
 
 EDITOR = ("edytor_test", "haslo-edytora-1")
 AUTHORIZED = ("uprawniony_test", "haslo-uprawnionego-1")
 RESTORE_JOB = "job_0123456789ab"  # format v0.3: job_ + 12 znaków hex
+SAMPLE_PREVIEW = Path(__file__).resolve().parents[2] / "data" / "samples" / "sample_720p.mp4"
 
 
 @pytest.fixture(autouse=True)
@@ -36,6 +42,111 @@ def clock(monkeypatch) -> dict[str, float]:
     state = {"t": 1_800_000_000.0}
     monkeypatch.setattr(sec_config, "now", lambda: state["t"])
     return state
+
+
+@pytest.fixture(autouse=True)
+def data_dir(tmp_path, monkeypatch) -> Path:
+    """ANON_DATA_DIR testu: jedyny katalog danych zadań (osobny od katalogu security)."""
+    path = tmp_path / "apidata"
+    monkeypatch.setenv("ANON_DATA_DIR", str(path))
+    return path
+
+
+class FakeWorker:
+    """ATRAPA procesu roboczego: żadnego podprocesu ani modeli. Tryb ustawia test.
+
+    ``hold`` (domyślny): czeka, aż test zwolni albo kolejka się zatrzyma, zadanie zostaje
+    ``running``. ``done``: zapisuje detekcje i stan ``review``. ``error``: zapisuje błąd
+    po polsku. ``crash``: kończy się kodem 1 bez raportu. ``block_after_done`` to jedno zwolnienie.
+    """
+
+    def __init__(self) -> None:
+        self.mode = "hold"
+        self.calls: list[str] = []
+        self.release_event = threading.Event()
+        self.on_call: Callable[[Path], None] | None = None
+        self.gate: threading.Event | None = None  # gdy ustawiony, tryby done/error/crash czekają
+
+    def release(self) -> None:
+        self.release_event.set()
+
+    def __call__(
+        self,
+        job_dir: Path,
+        env: dict[str, str],
+        should_stop: Callable[[], bool],
+        extra_args: list[str] | None = None,
+    ) -> int:
+        self.calls.append(job_dir.name)
+        if self.on_call is not None:
+            self.on_call(job_dir)
+        if self.gate is not None and self.mode != "hold":
+            self.gate.wait(timeout=10)
+        if self.mode == "hold":
+            while not self.release_event.is_set() and not should_stop():
+                time.sleep(0.01)
+            if should_stop() and not self.release_event.is_set():
+                return 0
+            self.mode = "done"
+        render = bool(extra_args and "--render" in extra_args)
+        if self.mode == "done":
+            if not render:
+                jobstate.atomic_write_json(
+                    job_dir / jobstate.DETECTIONS_FILE,
+                    [
+                        {
+                            "id": "det_v0001",
+                            "type": "face",
+                            "start_ms": 0,
+                            "end_ms": 500,
+                            "bbox": [0.1, 0.1, 0.2, 0.2],
+                            "track_id": 1,
+                            "confidence": 0.9,
+                            "label": None,
+                            "status": "auto",
+                        }
+                    ],
+                )
+            target = 0
+            try:
+                meta = jobstate.read_json(job_dir / jobstate.JOB_FILE)
+                target = int(meta.get("render_target_version", meta.get("version", 0)))
+            except (OSError, ValueError, TypeError):
+                target = 0
+            output_name = None
+            for candidate in sorted(job_dir.glob("output.*")):
+                if candidate.is_file():
+                    output_name = candidate.name
+                    break
+            if output_name is None:
+                source = next((p for p in sorted(job_dir.glob("input.*")) if p.is_file()), None)
+                if source is not None:
+                    dest = job_dir / f"output{source.suffix.lower()}"
+                    dest.write_bytes(source.read_bytes())
+                    output_name = dest.name
+            jobstate.update_state(
+                job_dir,
+                status="review",
+                progress=100,
+                warnings=["video_stub"],
+                output=output_name,
+                rendered_version=target if render else 0,
+            )
+            return 0
+        if self.mode == "error":
+            jobstate.update_state(
+                job_dir, status="error", error_pl="Nie udało się przetworzyć obrazu."
+            )
+            return 1
+        return 1  # crash
+
+
+@pytest.fixture(autouse=True)
+def worker(monkeypatch) -> Iterator[FakeWorker]:
+    fake = FakeWorker()
+    monkeypatch.setattr(api_queue, "launch_worker", fake)
+    yield fake
+    fake.release()
 
 
 @pytest.fixture(autouse=True)
@@ -60,11 +171,12 @@ def job_clock(monkeypatch) -> dict[str, float]:
 
 
 @pytest.fixture(autouse=True)
-def _fresh_stores(job_clock) -> Iterator[None]:
+def _fresh_stores(job_clock, data_dir) -> Iterator[None]:
     store.JOBS.clear()
     store.STREAMS.clear()
     previews.PREVIEWS.clear()
-    add_job(job_clock, RESTORE_JOB, age=100.0)  # stan `review`
+    sample = SAMPLE_PREVIEW if SAMPLE_PREVIEW.is_file() else None
+    add_job(job_clock, RESTORE_JOB, age=100.0, output_path=sample)  # stan `review`
     yield
     store.JOBS.clear()
     store.STREAMS.clear()
@@ -78,8 +190,11 @@ def add_job(
     age: float = 100.0,
     name: str = "reportaz.mp4",
     scope: tuple[str, ...] = ("face",),
+    status: str = "review",
+    progress: int | None = None,
+    output_path: Path | None = None,
 ) -> str:
-    """Dodaje zadanie bez uploadu; ``age`` to sekundy od utworzenia (>= 8 s daje ``review``)."""
+    """Dodaje zadanie bez uploadu (ATRAPA rekordu); ``age`` to sekundy od utworzenia."""
     job_id = job_id or store.JOBS.reserve_id()
     store.JOBS.add(
         store.JobRecord(
@@ -89,8 +204,17 @@ def add_job(
             display_name=name,
             input_path=None,
             warnings=["video_stub"],
+            status=status,
+            progress=progress if progress is not None else (100 if status == "review" else 0),
+            output_path=output_path,
         )
     )
+    if output_path is not None and Path(output_path).is_file():
+        dest = store.JOBS.job_dir(job_id) / f"output{Path(output_path).suffix.lower() or '.mp4'}"
+        src = Path(output_path)
+        if src.resolve() != dest.resolve():
+            dest.write_bytes(src.read_bytes())
+        jobstate.update_state(store.JOBS.job_dir(job_id), output=dest.name)
     return job_id
 
 
@@ -186,6 +310,20 @@ def post_job(
     if raw_config is None:
         raw_config = json.dumps({"scope": ["face"]} if config is None else config)
     return client.post("/jobs", files=files, data={"config": raw_config}, headers=headers)
+
+
+def wait_for_status(
+    client: TestClient, headers: dict[str, str], job_id: str, want: str, timeout: float = 10.0
+) -> dict:
+    """Odpytuje GET /jobs/{id} do chwili, gdy status = ``want`` (kolejka działa w tle)."""
+    deadline = time.monotonic() + timeout
+    body: dict = {}
+    while time.monotonic() < deadline:
+        body = client.get(f"/jobs/{job_id}", headers=headers).json()
+        if body.get("status") == want:
+            return body
+        time.sleep(0.02)
+    raise AssertionError(f"status {want!r} nie pojawił się, ostatnio: {body}")
 
 
 def assert_error(resp, status: int, code: str | None = None) -> dict:

@@ -140,6 +140,7 @@ def test_gui_has_no_inline_script():
 
 # --- lifespan ----------------------------------------------------------------------------------
 def test_lifespan_registers_modules_and_loads_profile(_no_real_modules, monkeypatch):
+    """API tylko rejestruje moduły (restore); modele ładuje worker przy przetwarzaniu."""
     monkeypatch.setenv("APP_PROFILE", "dev")
     with TestClient(api_main.app) as c:
         assert len(_no_real_modules) == 1

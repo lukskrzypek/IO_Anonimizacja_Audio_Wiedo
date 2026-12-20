@@ -42,6 +42,7 @@ _MESSAGES_BY_FIELD = {
     "voice_mode": "Tryb głosu musi być mute albo modify.",
     "language": "Język musi być pl albo en.",
     "format": "Format raportu musi być json albo csv.",
+    "limit": "Limit zadań musi być liczbą całkowitą od 1 do 100.",
     "bbox": "Ramka musi mieć cztery liczby od 0 do 1, a szerokość i wysokość muszą być dodatnie.",
     "label": "Etykieta musi być jedną z: name, phone, email, pesel, address, plate.",
     "status": "Status musi być jednym z: auto, approved, rejected, manual.",
@@ -85,6 +86,9 @@ async def validation_exception_handler(request: Request, exc: Exception) -> JSON
     assert isinstance(exc, RequestValidationError)
     msg = _DEFAULTS[422][1]
     for err in exc.errors():  # tylko do wyboru komunikatu; nic z wejścia nie trafia do odpowiedzi
+        if err.get("loc") == ("query", "status"):
+            msg = "Dozwolone statusy zadań: queued, running, review, published, rejected, error."
+            continue
         loc = ".".join(str(x) for x in err.get("loc", ()))
         text = str(err.get("msg", ""))
         for marker, message in _MESSAGES_BY_MARKER.items():

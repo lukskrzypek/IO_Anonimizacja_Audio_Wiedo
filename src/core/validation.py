@@ -114,6 +114,9 @@ def _ffprobe(path: Path) -> dict[str, Any]:
         completed = subprocess.run(
             command,
             capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=30,
             creationflags=flags,

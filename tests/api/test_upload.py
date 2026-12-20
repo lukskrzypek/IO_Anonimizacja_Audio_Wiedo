@@ -21,6 +21,7 @@ from tests.api.conftest import (
     post_job,
     session_headers,
     set_profile,
+    wait_for_status,
 )
 
 JOB_RE = re.compile(r"^job_[0-9a-f]{12}$")
@@ -31,7 +32,12 @@ def _job_ids() -> set[str]:
 
 
 def _files(root: Path) -> list[Path]:
-    return [p for p in root.rglob("*") if p.is_file()]
+    """Pliki w katalogu danych poza zadaniem startowym RESTORE_JOB (tworzy je conftest)."""
+    return [
+        p
+        for p in root.rglob("*")
+        if p.is_file() and RESTORE_JOB not in p.parts and p.suffix != ".tmp"  # .tmp: zapis w toku
+    ]
 
 
 # --- limit ---------------------------------------------------------------------------
@@ -171,10 +177,11 @@ def test_traversal_name_stays_inside_job_dir(client, accounts, tmp_path, sample_
     job_id = resp.json()["job_id"]
     data = tmp_path / "apidata"
     outside_security = [p for p in _files(tmp_path) if p.relative_to(tmp_path).parts[0] != "data"]
-    assert [p.relative_to(tmp_path).as_posix() for p in outside_security] == [
-        f"apidata/jobs/{job_id}/input.mp4"
-    ]
-    assert _files(data) == [data / "jobs" / job_id / "input.mp4"]
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in outside_security) == sorted(
+        f"apidata/jobs/{job_id}/{name}"
+        for name in ("input.mp4", "job.json", "state.json", "detections.json")
+    )
+    assert all(data / "jobs" / job_id in p.parents for p in _files(data))
     report = client.get(f"/jobs/{job_id}/report", headers=headers).json()
     assert (
         report["file"].endswith("x.mp4")
@@ -186,15 +193,15 @@ def test_traversal_name_stays_inside_job_dir(client, accounts, tmp_path, sample_
 
 # --- prawdziwa próbka ----------------------------------------------------------------
 @needs_ffmpeg
-def test_real_sample_is_accepted_and_has_warnings(client, accounts, tmp_path, sample_mp4):
+def test_real_sample_is_accepted_and_has_warnings(client, accounts, tmp_path, sample_mp4, worker):
+    worker.mode = "done"  # ATRAPA workera: zapisuje review i ostrzeżenia atrap
     set_profile(client, max_upload_bytes=50 * 1024 * 1024)
     headers = session_headers(client, accounts, EDITOR)
     resp = post_job(client, headers, sample_mp4, filename="reportaz.mp4")
     assert resp.status_code == 200, resp.text
     job_id = resp.json()["job_id"]
     assert JOB_RE.match(job_id)
-    status = client.get(f"/jobs/{job_id}", headers=headers).json()
-    assert status["status"] == "queued" and status["progress"] == 10
+    status = wait_for_status(client, headers, job_id, "review")
     assert status["warnings"], "atrapy muszą dawać warnings (AGENTS: tryb stabilizacji)"
     assert "video_stub" in status["warnings"] or "plates_inactive" in status["warnings"]
     assert (tmp_path / "apidata" / "jobs" / job_id / "input.mp4").is_file()

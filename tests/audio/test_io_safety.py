@@ -1,6 +1,9 @@
 """Typy z core, WAV/MP3 bez PyAV, ten sam plik, sprzątanie i voice_mode."""
 
 import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -47,13 +50,22 @@ def test_types_match_core():
 
 
 def test_register_does_not_run_on_import():
+    # Pytest zaimportował audio już podczas zbierania testów. Sprawdź pierwszy import.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from core import registry\n"
+            "import audio\n"
+            "assert registry.get_audio() is registry.stub_process_audio\n",
+        ],
+        cwd=Path(__file__).resolve().parents[2] / "src",
+        check=True,
+        timeout=30,
+    )
     assert registry.get_audio() is registry.stub_process_audio
-    try:
-        register()
-        assert registry.get_audio() is process_audio
-    finally:
-        registry.register_audio(registry.stub_process_audio)
-    assert registry.get_audio() is registry.stub_process_audio
+    register()
+    assert registry.get_audio() is process_audio
 
 
 @pytest.mark.parametrize("channels", [1, 2])

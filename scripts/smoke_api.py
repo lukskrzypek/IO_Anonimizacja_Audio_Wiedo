@@ -1,7 +1,11 @@
 """Dymny przebieg API na żywym uvicornie (katalog tymczasowy na konta i próbkę).
 
-Zakłada redaktora i osobę uprawnioną, wgrywa próbkę 720p, zatwierdza zadanie
-i sprawdza restore, zły token, zły plik, nagłówki oraz CSV.
+Startuje serwer przez ``scripts/run_server.py`` (hasło główne z ``ANON_MASTER_PASSPHRASE``),
+zakłada redaktora i osobę uprawnioną, wgrywa 5-sekundowy klip, czeka aż prawdziwy worker
+doprowadzi zadanie do ``review``, sprawdza listę, koryguje detekcje, sprawdza blokadę publikacji
+przed renderem, renderuje, sprawdza podgląd, zatwierdza
+i robi restore (200) z prawdziwymi mapowaniami, a także zły token, zły plik, nagłówki oraz CSV.
+Serwer bez hasła ma się nie uruchomić.
 Wypisuje PASS albo FAIL dla każdego kroku. Kod wyjścia 1, gdy cokolwiek nie przejdzie.
 
 Uruchomienie z katalogu repozytorium (po ``pip install -e ".[dev,vision,audio,cpu]"``):
@@ -74,7 +78,40 @@ def _create_users(work: Path) -> tuple[str, str]:
     return editor, authorized
 
 
+CLIP_SOURCE = REPO / "data" / "samples" / "video1.mp4"
+
+
 def _sample(work: Path) -> Path:
+    """Pierwsze 5 s prawdziwego nagrania (są twarze); bez niego syntetyczna próbka 720p."""
+    if CLIP_SOURCE.is_file():
+        clip = work / "klip5s.mp4"
+        subprocess.run(  # noqa: S603, S607
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(CLIP_SOURCE),
+                "-t",
+                "5",
+                "-vf",
+                "scale=-2:720",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-c:a",
+                "aac",
+                str(clip),
+            ],
+            check=True,
+            timeout=120,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        return clip
     sys.path.insert(0, str(REPO / "scripts"))
     from make_samples import make_samples
 
@@ -113,8 +150,6 @@ def _login(client: httpx.Client, login: str, secret: str) -> tuple[int, str, str
 def main() -> int:
     results: list[tuple[str, bool]] = []
     work = Path(tempfile.mkdtemp(prefix="anon-smoke-"))
-    jobs_root = REPO / "data" / "jobs"
-    before = set(jobs_root.glob("job_*")) if jobs_root.is_dir() else set()
     proc: subprocess.Popen[str] | None = None
     try:
         editor_secret, auth_secret = _create_users(work)
@@ -125,22 +160,38 @@ def main() -> int:
         port = _free_port()
         base = f"http://127.0.0.1:{port}"
         env = os.environ.copy()
+        env["ANON_DATA_DIR"] = str(work / "runtime")  # dane zadań poza repozytorium
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        nopass = {k: v for k, v in env.items() if k != "ANON_MASTER_PASSPHRASE"}
+        refused = subprocess.run(  # serwer bez hasła nie wstaje
+            [sys.executable, str(REPO / "scripts" / "run_server.py"), "--no-prompt"],
+            cwd=REPO,
+            env=nopass,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
+        )
+        _step(
+            results,
+            "serwer bez hasła nie startuje",
+            refused.returncode == 2 and "hasła" in refused.stderr,
+            f"kod {refused.returncode}",
+        )
         proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "api.main:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                str(port),
-            ],
+            [sys.executable, str(REPO / "scripts" / "run_server.py"), "--port", str(port)],
             cwd=REPO,
             env=env,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         ready = _wait_ready(base, proc)
         _step(results, "start API", ready, base if ready else "serwer nie wstał")
@@ -168,24 +219,142 @@ def main() -> int:
             )
 
             seen = ""
-            deadline = time.time() + 25
+            deadline = time.time() + 600
             while time.time() < deadline and job_id:
                 polled = client.get(f"/jobs/{job_id}", headers=auth)
                 if polled.status_code == 200:
                     seen = str(polled.json().get("status", ""))
-                    if seen == "review":
+                    if seen in {"review", "error"}:
                         break
                 time.sleep(1)
             _step(results, "status zadania review", seen == "review", seen or "brak")
 
-            detections = client.get(f"/jobs/{job_id}/detections", headers=auth) if job_id else None
-            det_ok = detections is not None and detections.status_code == 200
-            det_ok = det_ok and isinstance(detections.json(), list) if detections else False
+            listed = client.get("/jobs", headers=auth)
+            jobs = listed.json() if listed.status_code == 200 else []
             _step(
                 results,
-                "pobranie detekcji",
-                bool(det_ok),
-                f"HTTP {detections.status_code}" if detections else "brak zadania",
+                "GET /jobs zawiera zadanie w review",
+                isinstance(jobs, list)
+                and any(j.get("job_id") == job_id and j.get("status") == "review" for j in jobs),
+                f"HTTP {listed.status_code}",
+            )
+
+            detections = client.get(f"/jobs/{job_id}/detections", headers=auth) if job_id else None
+            found = (
+                detections.json()
+                if detections is not None and detections.status_code == 200
+                else []
+            )
+            det_ok = isinstance(found, list) and len(found) > 0
+            _step(
+                results,
+                "prawdziwe detekcje (niepusta lista)",
+                det_ok,
+                f"{len(found)} detekcji" if isinstance(found, list) else "zła odpowiedź",
+            )
+
+            report = client.get(f"/jobs/{job_id}/report", headers=auth) if job_id else None
+            report_body = report.json() if report is not None and report.status_code == 200 else {}
+            _step(
+                results,
+                "raport z detekcji",
+                report is not None
+                and report.status_code == 200
+                and {"faces", "plates", "text", "speech", "anonymized_total"} <= set(report_body),
+                f"HTTP {report.status_code}" if report else "brak zadania",
+            )
+
+            if job_id and isinstance(found, list) and found:
+                patched = client.patch(
+                    f"/jobs/{job_id}/detections/{found[0]['id']}",
+                    json={"status": "rejected"},
+                    headers=auth,
+                )
+                _step(
+                    results,
+                    "odrzucenie detekcji",
+                    patched.status_code == 200,
+                    f"HTTP {patched.status_code}",
+                )
+            else:
+                _step(results, "odrzucenie detekcji", False, "brak detekcji")
+
+            manual = (
+                client.post(
+                    f"/jobs/{job_id}/detections",
+                    json={
+                        "type": "face",
+                        "start_ms": 0,
+                        "end_ms": 400,
+                        "bbox": [0.05, 0.05, 0.15, 0.15],
+                    },
+                    headers=auth,
+                )
+                if job_id
+                else None
+            )
+            _step(
+                results,
+                "maska ręczna",
+                manual is not None and manual.status_code == 200,
+                f"HTTP {manual.status_code}" if manual else "brak zadania",
+            )
+            stale = client.get(f"/jobs/{job_id}", headers=auth).json() if job_id else {}
+            _step(results, "preview_stale po korekcie", stale.get("preview_stale") is True)
+
+            blocked = client.post(f"/jobs/{job_id}/approve", headers=auth) if job_id else None
+            _step(
+                results,
+                "approve przed renderem: 409 preview_stale",
+                blocked is not None
+                and blocked.status_code == 409
+                and blocked.json().get("code") == "preview_stale",
+                f"HTTP {blocked.status_code}" if blocked is not None else "brak zadania",
+            )
+
+            rendered = client.post(f"/jobs/{job_id}/render", headers=auth) if job_id else None
+            _step(
+                results,
+                "render 202",
+                rendered is not None and rendered.status_code == 202,
+                f"HTTP {rendered.status_code}" if rendered else "brak zadania",
+            )
+            seen_render = ""
+            deadline = time.time() + 600
+            while time.time() < deadline and job_id:
+                polled = client.get(f"/jobs/{job_id}", headers=auth)
+                if polled.status_code == 200:
+                    seen_render = str(polled.json().get("status", ""))
+                    if seen_render in {"review", "error"}:
+                        break
+                time.sleep(1)
+            after_render = client.get(f"/jobs/{job_id}", headers=auth).json() if job_id else {}
+            _step(
+                results,
+                "render wraca do review",
+                seen_render == "review" and after_render.get("preview_stale") is False,
+                seen_render or "brak",
+            )
+
+            link_resp = (
+                client.post(f"/jobs/{job_id}/preview-link", headers=auth) if job_id else None
+            )
+            preview_url = (
+                str(link_resp.json().get("url", ""))
+                if link_resp is not None and link_resp.status_code == 200
+                else ""
+            )
+            preview = client.get(preview_url) if preview_url else None
+            ranged = (
+                client.get(preview_url, headers={"Range": "bytes=0-31"}) if preview_url else None
+            )
+            preview_code = preview.status_code if preview is not None else 0
+            range_code = ranged.status_code if ranged is not None else 0
+            _step(
+                results,
+                "podgląd wyniku i Range 206",
+                preview_code == 200 and range_code == 206,
+                f"HTTP {preview_code}/{range_code}",
             )
 
             approved = client.post(f"/jobs/{job_id}/approve", headers=auth) if job_id else None
@@ -194,6 +363,12 @@ def main() -> int:
                 "zatwierdzenie",
                 approved is not None and approved.status_code == 200,
                 f"HTTP {approved.status_code}" if approved else "brak zadania",
+            )
+            published = work / "runtime" / "published" / str(job_id)
+            _step(
+                results,
+                "kopia w published/",
+                bool(job_id) and published.is_dir() and (published / "report.json").is_file(),
             )
 
             editor_restore = (
@@ -240,23 +415,16 @@ def main() -> int:
                     headers=auth_headers,
                     json={"totp_code": good_code},
                 )
-                # Od A3.3: zadanie bez zapisanych mapowań -> 409 restore_no_mapping.
-                # TODO(A4.1): po integracji POST /jobs z run_pipeline ten krok ma
-                # zwracać 200 i trzeba go wtedy zaktualizować.
                 try:
                     body = good.json()
                 except ValueError:
                     body = {}
-                body_ok = (
-                    isinstance(body, dict)
-                    and body.get("code") == "restore_no_mapping"
-                    and bool(body.get("message_pl"))
-                )
+                restored = isinstance(body, dict) and body.get("restored") is True
                 _step(
                     results,
-                    "restore z nowym kodem",
-                    good.status_code == 409 and body_ok,
-                    f"HTTP {good.status_code}, ciało {'ok' if body_ok else 'złe'}",
+                    "restore z nowym kodem (200)",
+                    good.status_code == 200 and restored,
+                    f"HTTP {good.status_code}",
                 )
 
             bogus = client.get(
@@ -311,12 +479,6 @@ def main() -> int:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 proc.kill()
-        if jobs_root.is_dir():
-            for path in jobs_root.glob("job_*"):
-                if path not in before:
-                    import shutil
-
-                    shutil.rmtree(path, ignore_errors=True)
 
     failed = sum(1 for _name, ok in results if not ok)
     print(f"wynik: {len(results) - failed} PASS, {failed} FAIL")

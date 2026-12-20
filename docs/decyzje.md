@@ -10,6 +10,23 @@ Przy publikacji repozytorium lub dystrybucji produktu licencje trzeba ocenić od
 Wcześniejsze wpisy poniżej, które odrzucają coś „przez licencję komercyjną" (SCRFD, YOLO/Ultralytics, PyAV), są zapisem historycznym.
 Zob. też sekcje: „PyAV (`av`): zaakceptowane" i „Wagi YuNet i COCO".
 
+## 2026-12-19 · A4.1a: zadania z API w procesie roboczym (bez nowych zależności)
+
+- **Proces roboczy zamiast wątku:** `python -m src.core.worker <job_dir>` jako podproces `subprocess.Popen`
+  (biblioteka standardowa). Powód: modele ML (Whisper, YuNet, tablice) ładują się tylko tam, więc API
+  zostaje responsywne, a 8 GB VRAM nie jest dzielone z procesem serwera. Kolejka to jeden wątek w serwerze
+  (jedno zadanie naraz), stan zadań jest w plikach JSON, więc przeżywa restart. Odrzucone: Celery/RQ
+  (broker = nowa zależność i usługa), `multiprocessing` (fork/spawn ładowałby importy API do workera).
+- **Hasło główne:** `getpass` (biblioteka standardowa) w `scripts/run_server.py`; do workera tylko w zmiennej
+  środowiskowej podprocesu (argumenty linii poleceń są widoczne dla innych procesów). Worker usuwa zmienną ze
+  swojego środowiska po `security.configure()`, żeby nie dziedziczył jej FFmpeg. Ryzyko resztkowe: proces tego
+  samego konta systemowego może odczytać środowisko procesu; akceptowalne w modelu lokalnym.
+- **Zapis atomowy:** plik tymczasowy w tym samym katalogu, `fsync`, `os.replace`, z ponowieniem przy
+  `PermissionError` (Windows odmawia zamiany pliku, który ktoś właśnie czyta).
+- **Katalogi:** `ANON_DATA_DIR` (dane zadań) jest rozdzielony od `ANON_SECURITY_DIR`; serwer nie startuje, gdy
+  jeden leży w drugim. `data_dir` z profilu to tylko pliki tymczasowe pipeline.
+- Licencje: nic nowego (biblioteka standardowa Pythona, PSF).
+
 ## 2026-12-19 · Zamknięcie tygodnia 3: wpisy uzupełnione
 
 Każdy wiersz: nazwa, wersja, licencja, źródło, potwierdzenie. Szczegóły i SHA-256 zostają w sekcjach A3.x poniżej.
