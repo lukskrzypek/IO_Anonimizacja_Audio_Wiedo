@@ -192,6 +192,20 @@ input[type="file"] {
   border-color: var(--warning-border);
 }
 
+[hidden] {
+  display: none !important;
+}
+
+#jobs-screen {
+  margin: 1rem;
+  overflow-x: auto;
+}
+
+#jobs-table tbody th {
+  width: auto;
+  overflow-wrap: anywhere;
+}
+
 .app-shell {
   display: flex;
   flex-direction: column;
@@ -216,6 +230,7 @@ input[type="file"] {
 
 .user-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
 }

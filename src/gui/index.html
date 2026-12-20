@@ -7,9 +7,9 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <a href="#main-workspace" class="skip-link" data-i18n="skip_to_main">Przejdź do głównej treści</a>
+  <a id="skip-link" href="#login-screen" class="skip-link" data-i18n="skip_to_main">Przejdź do głównej treści</a>
 
-  <section id="login-screen" class="login-container" aria-labelledby="login-title">
+  <section id="login-screen" tabindex="-1" class="login-container" aria-labelledby="login-title">
     <div class="login-card">
       <h1 id="login-title" data-i18n="login_heading">Logowanie do systemu</h1>
       <p class="hint-text" data-i18n="login_hint"></p>
@@ -42,13 +42,35 @@
       <h1 class="app-brand" data-i18n="app_title">System Anonimizacji</h1>
       <div class="user-controls">
         <span id="user-info" aria-live="polite"></span>
+        <button type="button" id="btn-jobs" class="btn btn-secondary" data-i18n="jobs_title" hidden>Zadania</button>
+        <button type="button" id="btn-new" class="btn btn-primary" data-i18n="jobs_new">Nowe zadanie</button>
         <button type="button" id="btn-logout" class="btn btn-secondary" data-i18n="btn_logout">Wyloguj</button>
       </div>
     </header>
 
     <div id="global-status" class="status-banner" role="status" aria-live="polite" hidden></div>
 
-    <main id="main-workspace" class="workspace-grid">
+    <main id="jobs-screen" tabindex="-1" class="panel" aria-labelledby="jobs-title">
+      <div class="panel-header-inline">
+        <h2 id="jobs-title" data-i18n="jobs_title">Zadania</h2>
+        <button type="button" id="btn-refresh" class="btn btn-secondary" data-i18n="jobs_refresh">Odśwież</button>
+      </div>
+      <div id="jobs-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+      <p id="jobs-empty" role="status" data-i18n="jobs_empty" hidden>Brak zadań</p>
+      <table id="jobs-table" class="report-table" aria-labelledby="jobs-title" hidden>
+        <thead><tr>
+          <th scope="col" data-i18n="jobs_file">Nazwa pliku</th>
+          <th scope="col" data-i18n="jobs_status">Status</th>
+          <th scope="col" data-i18n="jobs_progress">Postęp</th>
+          <th scope="col" data-i18n="jobs_created">Data utworzenia</th>
+          <th scope="col" data-i18n="jobs_warnings">Ostrzeżenia</th>
+          <th scope="col" data-i18n="jobs_action">Akcja</th>
+        </tr></thead>
+        <tbody id="jobs-body"></tbody>
+      </table>
+    </main>
+
+    <main id="main-workspace" tabindex="-1" class="workspace-grid" hidden>
       <aside class="panel panel-left" aria-labelledby="heading-settings">
         <h2 id="heading-settings" data-i18n="panel_settings_title">Ustawienia zadania</h2>
 
@@ -129,6 +151,15 @@
         <div class="panel-header-inline">
           <h2 id="heading-preview" data-i18n="panel_preview_title">Podgląd i oś czasu</h2>
           <div class="preview-header-actions">
+            <div class="form-group">
+              <label for="mask-type" data-i18n="label_mask_type">Typ maski</label>
+              <select id="mask-type" name="type" form="manual-mask-form">
+                <option value="face" data-i18n="type_face" selected>Twarz</option>
+                <option value="plate" data-i18n="type_plate">Tablica rej.</option>
+                <option value="text" data-i18n="type_text">Tekst</option>
+              </select>
+              <div id="mask-type-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
+            </div>
             <button type="button" id="btn-toggle-draw" class="btn btn-secondary" aria-pressed="false" data-i18n="btn_draw_on_video">Rysuj maskę na obrazie</button>
             <button type="button" id="btn-toggle-mask-form" class="btn btn-secondary" aria-expanded="false" aria-controls="manual-mask-drawer" data-i18n="btn_add_manual">+ Dodaj maskę (formularz)</button>
           </div>
@@ -146,12 +177,12 @@
             <span id="preview-file-caption" data-i18n="preview_caption_none">PODGLĄD: brak wybranego materiału</span>
           </div>
 
-          <video id="preview-video" class="media-player" preload="metadata" playsinline hidden></video>
+          <video id="preview-video" data-i18n-aria="preview_region_label" class="media-player" preload="metadata" playsinline hidden></video>
           <canvas id="bbox-canvas" class="bbox-canvas" aria-describedby="detections-list-desc" hidden></canvas>
         </div>
 
         <div id="audio-viewport" class="audio-viewport" hidden>
-          <audio id="preview-audio" class="audio-player" controls preload="metadata"></audio>
+          <audio id="preview-audio" data-i18n-aria="preview_audio_label" class="audio-player" controls preload="metadata"></audio>
         </div>
 
         <div class="timeline-controls">
@@ -171,15 +202,6 @@
           <h3 id="heading-manual-mask" data-i18n="manual_mask_heading">Dodaj ręczną maskę (klawiatura)</h3>
           <form id="manual-mask-form" novalidate>
             <div class="mask-form-grid">
-              <div class="form-group">
-                <label for="mask-type" data-i18n="label_mask_type">Typ maski</label>
-                <select id="mask-type" name="type">
-                  <option value="face" data-i18n="type_face">Twarz</option>
-                  <option value="plate" data-i18n="type_plate">Tablica rej.</option>
-                  <option value="text" data-i18n="type_text">Tekst</option>
-                </select>
-                <div id="mask-type-error" class="field-error" role="alert" aria-live="assertive" hidden></div>
-              </div>
               <div class="form-group">
                 <label for="mask-x" data-i18n="label_mask_x">Pozycja X (%)</label>
                 <input type="number" id="mask-x" step="0.1" min="0" max="99.9" value="25" required>
@@ -278,7 +300,7 @@
       </aside>
     </main>
 
-    <footer class="bottom-actions">
+    <footer id="job-actions" class="bottom-actions" hidden>
       <div class="bottom-left">
         <button type="button" id="btn-restore" class="btn btn-warning" data-i18n="btn_restore">Odzyskaj oryginał (tylko uprawnieni)</button>
       </div>

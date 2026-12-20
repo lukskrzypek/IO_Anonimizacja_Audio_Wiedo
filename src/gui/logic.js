@@ -73,6 +73,41 @@
     return POLL_STOP_STATUSES.includes(status);
   }
 
+  function jobView(status) {
+    if (status === "queued" || status === "running") return "progress";
+    if (status === "review" || status === "published") return "review";
+    return "details";
+  }
+
+  function jobStatusKey(status) {
+    return isPollingDone(status) || jobView(status) === "progress"
+      ? `job_status_${status}` : "job_status_unknown";
+  }
+
+  function jobsRefreshDelay(jobs) {
+    return jobs.some((job) => jobView(job.status) === "progress") ? 5000 : null;
+  }
+
+  function changedJobs(previous, jobs) {
+    const statuses = new Map(previous.map((job) => [job.job_id, job.status]));
+    return jobs.filter((job) => statuses.has(job.job_id) && statuses.get(job.job_id) !== job.status);
+  }
+
+  function messagePl(data, fallback) {
+    return typeof data?.message_pl === "string" && data.message_pl.trim() ? data.message_pl : fallback;
+  }
+
+  function drawnMask(type, bbox, startMs, durationMs) {
+    const endMs = Math.min(startMs + 4000, durationMs);
+    return {
+      type: VIDEO_DET_TYPES.includes(type) ? type : "face",
+      start_ms: startMs,
+      end_ms: endMs > startMs ? endMs : startMs + 500,
+      bbox,
+      label: null,
+    };
+  }
+
   function clampPercent(progress) {
     const n = Number(progress);
     if (!Number.isFinite(n)) return 0;
@@ -285,9 +320,8 @@
 
   function validateManualMaskInput(raw, maxDurationMs) {
     const errors = {};
-    const allowedTypes = ["face", "plate", "text"];
     const type = String((raw && raw.type) || "").trim();
-    if (!allowedTypes.includes(type)) {
+    if (!VIDEO_DET_TYPES.includes(type)) {
       errors.type = "err_mask_type";
     }
 
@@ -411,6 +445,12 @@
     validateScopeList,
     validateLanguage,
     isPollingDone,
+    jobView,
+    jobStatusKey,
+    jobsRefreshDelay,
+    changedJobs,
+    messagePl,
+    drawnMask,
     clampPercent,
     warningEntries,
     classifyLoginError,

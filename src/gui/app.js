@@ -5,7 +5,6 @@
   const NET_RETRY_MS = 2000;
   const NET_RETRY_MAX = 5;
   const PREVIEW_REFRESH_MAX = 2;
-  const JOB_STATUSES = ["queued", "running", "review", "published", "rejected", "error"];
   const DET_STATUSES = ["auto", "manual", "approved", "rejected"];
 
   const TYPE_STYLES = {
@@ -20,6 +19,8 @@
     rafId: null,
     pollTimeout: null,
     pollRun: 0,
+    jobs: [],
+    jobName: "",
   };
 
   const $ = (id) => document.getElementById(id);
@@ -43,6 +44,9 @@
     document.querySelectorAll("[data-i18n]").forEach((node) => {
       const key = node.getAttribute("data-i18n");
       if (state.i18n[key]) node.textContent = state.i18n[key];
+    });
+    document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+      node.setAttribute("aria-label", t(node.dataset.i18nAria));
     });
   }
 
@@ -118,12 +122,13 @@
 
   // ---- warstwa HTTP: Bearer w każdym żądaniu, 401 => logowanie --------------------------------
   async function api(path, options = {}) {
+    const session = state.session;
     const headers = Object.assign({}, options.headers || {});
     if (state.session && state.session.token) {
       headers.Authorization = `Bearer ${state.session.token}`;
     }
     const res = await fetch(path, Object.assign({}, options, { headers }));
-    if (res.status === 401 && state.session) {
+    if (res.status === 401 && session && session === state.session) {
       const info = L.buildSessionExpiredInfo({ lastAction: state.lastAction });
       resetToLogin(t(info.key, info.params));
     }
@@ -139,8 +144,7 @@
   }
 
   function serverMessage(data, fallbackKey) {
-    if (data && typeof data.message_pl === "string" && data.message_pl) return data.message_pl;
-    return t(fallbackKey);
+    return L.messagePl(data, t(fallbackKey));
   }
 
   function stopOverlayLoop() {
@@ -191,6 +195,9 @@
 
   function resetToLogin(message) {
     stopPolling();
+    clearJobs();
+    state.jobName = "";
+    $("skip-link").hash = "login-screen";
     resetMediaPlayers();
     clearCanvasOverlay();
     revokeAllObjectUrls();
@@ -244,14 +251,17 @@
   // ---- status zadania i publikacji ------------------------------------------------------------
   function updateJobProgressUI(status, progress) {
     state.jobStatus = status || null;
+    displayProgress(status, progress);
+    updateReviewStateUI();
+  }
+
+  function displayProgress(status, progress) {
     const pct = L.clampPercent(progress);
-    const key = JOB_STATUSES.includes(status) ? `job_status_${status}` : "job_status_unknown";
-    $("job-status-text").textContent = t(key, { pct });
+    $("job-status-text").textContent = t("job_status_progress", { status: t(L.jobStatusKey(status)), pct });
     $("job-progress-percent").textContent = `${pct}%`;
     const bar = $("job-progress-bar");
     bar.value = pct;
     bar.textContent = `${pct}%`;
-    updateReviewStateUI();
   }
 
   function updateReviewStateUI() {
@@ -259,6 +269,7 @@
     $("stale-preview-banner").hidden = !(state.previewStale && state.jobStatus === "review");
     $("btn-apply-render").disabled = !canEdit;
     $("btn-toggle-draw").disabled = !canEdit || state.isAudioMode;
+    $("mask-type").disabled = !canEdit || state.isAudioMode;
     $("btn-toggle-mask-form").disabled = !canEdit || state.isAudioMode;
     $("btn-reject-job").disabled = !canEdit;
 
@@ -280,6 +291,8 @@
   }
 
   function resetJobUI() {
+    $("heading-settings").textContent = t("panel_settings_title");
+    $("btn-new").hidden = false;
     state.jobStatus = null;
     state.previewStale = false;
     state.isRendering = false;
@@ -373,18 +386,16 @@
       updateReviewStateUI();
 
       if (data.status === "error") {
-        showGlobalStatus(t("status_msg_job_error"), true);
-      } else if (data.status === "review") {
-        if (isRenderPoll) {
-          await loadPreviewMedia(state.currentTimeMs);
-          showGlobalStatus(t("status_msg_render_done"));
-        } else {
-          await Promise.all([fetchDetections(), fetchReport()]);
-          await loadPreviewMedia(0);
-          showGlobalStatus(t("status_msg_anonymized"));
-        }
-      } else if (data.status === "published") {
-        showGlobalStatus(t("status_msg_published"));
+        showGlobalStatus(serverMessage(data, "status_msg_job_error"), true);
+      } else if (L.jobView(data.status) === "review") {
+        const time = isRenderPoll ? state.currentTimeMs : 0;
+        const [loaded] = await Promise.all([fetchDetections(), fetchReport()]);
+        if (run !== state.pollRun) return;
+        const preview = await loadPreviewMedia(time);
+        if (run !== state.pollRun || !loaded || !preview) return;
+        const key = data.status === "published" ? "status_msg_published"
+          : isRenderPoll ? "status_msg_render_done" : "status_msg_anonymized";
+        showGlobalStatus(t(key));
       } else {
         showGlobalStatus(t("status_msg_rejected"));
       }
@@ -403,6 +414,7 @@
   }
 
   function detectAudioMode() {
+    if (state.jobName) return L.extensionOf(state.jobName) === ".mp3";
     if (state.selectedFile && L.extensionOf(state.selectedFile.name) === ".mp3") {
       return true;
     }
@@ -414,22 +426,23 @@
 
   async function loadPreviewMedia(restoreTimeMs, isRefresh = false) {
     if (!state.jobId) return;
+    const run = state.pollRun;
     state.lastAction = "pobieranie linku do podglądu";
     let res;
     try {
       res = await api(`/jobs/${encodeURIComponent(state.jobId)}/preview-link`, { method: "POST" });
     } catch (err) {
-      showGlobalStatus(t("err_network"), true);
+      if (run === state.pollRun) showGlobalStatus(t("err_network"), true);
       return;
     }
+    const data = await readJson(res);
+    if (run !== state.pollRun) return;
     if (!res.ok) {
       if (res.status !== 401) {
-        const data = await readJson(res);
         showGlobalStatus(serverMessage(data, "err_preview_link"), true);
       }
       return;
     }
-    const data = await readJson(res);
     if (!data || typeof data.url !== "string") {
       showGlobalStatus(t("err_preview_link"), true);
       return;
@@ -472,6 +485,7 @@
       startOverlayLoop();
     }
     updateReviewStateUI();
+    return true;
   }
 
   async function handleMediaError(mediaEl) {
@@ -675,15 +689,7 @@
       return;
     }
 
-    const startMs = state.currentTimeMs;
-    const endMs = Math.min(startMs + 4000, state.durationMs);
-    await createManualDetection({
-      type: "face",
-      start_ms: startMs,
-      end_ms: endMs > startMs ? endMs : startMs + 500,
-      bbox,
-      label: null,
-    });
+    await createManualDetection(L.drawnMask($("mask-type").value, bbox, state.currentTimeMs, state.durationMs));
   });
 
   // ---- formularz klawiaturowy ręcznej maski -------------------------------------------------
@@ -699,7 +705,7 @@
     $("mask-end").value = String(endSec > startSec ? endSec : startSec + 1);
     $("manual-mask-drawer").hidden = false;
     $("btn-toggle-mask-form").setAttribute("aria-expanded", "true");
-    $("mask-type").focus();
+    $("mask-x").focus();
   }
 
   function closeManualMaskForm() {
@@ -779,6 +785,8 @@
   });
 
   async function createManualDetection(payload) {
+    if (state.jobStatus !== "review" || state.isRendering || state.isAudioMode) return false;
+    const run = state.pollRun;
     state.lastAction = "dodawanie ręcznej maski";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections`, {
@@ -787,6 +795,7 @@
         body: JSON.stringify(payload),
       });
       const data = await readJson(res);
+      if (run !== state.pollRun) return false;
       if (!res.ok) {
         if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
         return false;
@@ -808,12 +817,14 @@
   $("btn-apply-render").addEventListener("click", async () => {
     if (!state.jobId || state.jobStatus !== "review" || state.isRendering) return;
     state.lastAction = "aktualizacja podglądu";
+    const run = state.pollRun;
     state.isRendering = true;
     updateReviewStateUI();
 
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/render`, { method: "POST" });
       const data = await readJson(res);
+      if (run !== state.pollRun) return;
       if (!res.ok) {
         state.isRendering = false;
         updateReviewStateUI();
@@ -824,6 +835,7 @@
       showGlobalStatus(t("status_msg_render_started"));
       startJobPolling(state.jobId, { isRender: true });
     } catch (err) {
+      if (run !== state.pollRun) return;
       state.isRendering = false;
       updateReviewStateUI();
       showGlobalStatus(t("err_network"), true);
@@ -865,17 +877,130 @@
     enterWorkspace();
   });
 
-  async function enterWorkspace() {
+  function enterWorkspace() {
     $("login-screen").hidden = true;
     $("app-screen").hidden = false;
     $("user-info").textContent = `${t("user_badge_prefix")} ${state.session.user} (${state.session.role})`;
     $("btn-restore").disabled = state.session.role !== "authorized";
+    showJobs();
+  }
+
+  function clearJobs() {
+    state.jobs = [];
+    clear($("jobs-body"));
+    $("jobs-live").textContent = "";
+    $("jobs-empty").hidden = true;
+    $("jobs-table").hidden = true;
+  }
+
+  function switchView(list) {
+    stopPolling();
+    clearJobs();
     resetMediaPlayers();
+    setDrawingMode(false);
+    closeManualMaskForm();
+    const session = state.session;
+    Object.assign(state, L.createInitialUiState(DEFAULT_DURATION_MS), { session, jobName: "" });
+    $("filter-det-type").value = state.filterType;
+    $("filter-det-status").value = state.filterStatus;
+    $("job-config-form").reset();
+    $("manual-mask-form").reset();
     resetJobUI();
     renderAll();
     renderReport(null);
-    $("input-file").focus();
+    $("global-status").hidden = true;
+    $("jobs-screen").hidden = !list;
+    $("btn-jobs").hidden = list;
+    $("main-workspace").hidden = list;
+    $("job-actions").hidden = list;
+    $("skip-link").hash = list ? "jobs-screen" : "main-workspace";
   }
+
+  function showJobs() {
+    switchView(true);
+    $("jobs-screen").focus();
+    refreshJobs();
+  }
+
+  function openJob(job) {
+    switchView(false);
+    $("job-config-form").hidden = Boolean(job);
+    $("btn-new").hidden = !job;
+    if (!job) {
+      $("input-file").focus();
+      return;
+    }
+    state.jobId = job.job_id;
+    state.jobName = job.display_name;
+    $("heading-settings").textContent = job.display_name;
+    $("preview-file-caption").textContent = job.display_name;
+    // Podsumowanie z listy może być nieaktualne. Edycję odblokuje dopiero GET /jobs/{id}.
+    displayProgress(job.status, job.progress);
+    renderWarnings(job.warnings);
+    $("main-workspace").focus();
+    startJobPolling(job.job_id);
+  }
+
+  function renderJobs(jobs) {
+    const body = $("jobs-body");
+    const focused = body.contains(document.activeElement) ? document.activeElement.dataset.jobId : null;
+    const changes = L.changedJobs(state.jobs, jobs);
+    state.jobs = jobs;
+    clear(body);
+    let restoreFocus;
+    for (const job of jobs) {
+      const button = el("button", {
+        className: "btn btn-secondary", text: t("jobs_open"),
+        attrs: { type: "button", "data-job-id": job.job_id },
+      });
+      if (job.job_id === focused) restoreFocus = button;
+      button.addEventListener("click", () => openJob(job));
+      body.appendChild(el("tr", {}, [
+        el("th", { text: job.display_name, attrs: { scope: "row" } }),
+        el("td", { text: t(L.jobStatusKey(job.status)) }),
+        el("td", { text: `${L.clampPercent(job.progress)}%` }),
+        el("td", { text: new Date(job.created_at * 1000).toLocaleString("pl-PL") }),
+        el("td", { text: job.warnings.length }),
+        el("td", {}, [button]),
+      ]));
+    }
+    $("jobs-empty").hidden = jobs.length !== 0;
+    $("jobs-table").hidden = jobs.length === 0;
+    if (restoreFocus) restoreFocus.focus({ preventScroll: true });
+    if (changes.length) {
+      $("jobs-live").textContent = changes.map((job) =>
+        `${job.display_name}: ${t(L.jobStatusKey(job.status))}`).join(". ");
+    }
+  }
+
+  async function refreshJobs() {
+    stopPolling();
+    const run = state.pollRun;
+    state.lastAction = "pobieranie listy zadań";
+    let res;
+    try {
+      res = await api("/jobs");
+    } catch (err) {
+      if (run !== state.pollRun) return;
+      showGlobalStatus(t("err_network"), true);
+    }
+    if (res) {
+      const jobs = await readJson(res);
+      if (run !== state.pollRun) return;
+      if (res.ok && Array.isArray(jobs)) {
+        $("global-status").hidden = true;
+        renderJobs(jobs);
+      } else {
+        showGlobalStatus(serverMessage(jobs, "jobs_failed"), true);
+      }
+    }
+    const delay = L.jobsRefreshDelay(state.jobs);
+    if (delay !== null) state.pollTimeout = setTimeout(refreshJobs, delay);
+  }
+
+  $("btn-jobs").addEventListener("click", showJobs);
+  $("btn-new").addEventListener("click", () => openJob(null));
+  $("btn-refresh").addEventListener("click", refreshJobs);
 
   $("btn-logout").addEventListener("click", async () => {
     try {
@@ -892,18 +1017,22 @@
   // ---- dane zadania -------------------------------------------------------------------------------
   async function fetchDetections() {
     if (!state.jobId) return;
+    const run = state.pollRun;
     state.lastAction = "pobieranie wykryć";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections`);
-      if (!res.ok) {
+      const data = await readJson(res);
+      if (run !== state.pollRun) return;
+      if (!res.ok || !Array.isArray(data)) {
         if (res.status !== 401) showGlobalStatus(t("err_action_failed"), true);
         return;
       }
-      const data = await readJson(res);
-      state.detections = Array.isArray(data) ? data : [];
+      state.detections = data;
+      if (!data.some((det) => det.id === state.selectedDetId)) state.selectedDetId = null;
       renderAll();
+      return true;
     } catch (err) {
-      showGlobalStatus(t("err_network"), true);
+      if (run === state.pollRun) showGlobalStatus(t("err_network"), true);
     }
   }
 
@@ -953,26 +1082,27 @@
 
   async function fetchReport() {
     if (!state.jobId) return;
+    const run = state.pollRun;
     state.lastAction = "pobieranie raportu";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/report`);
-      if (res.status === 401) return;
+      const data = await readJson(res);
+      if (run !== state.pollRun || res.status === 401) return;
       if (!res.ok) {
         const msg =
           res.status === 404
             ? t("err_report_not_found")
-            : serverMessage(await readJson(res), "err_report_failed");
+            : serverMessage(data, "err_report_failed");
         showReportError(msg);
         return;
       }
-      const data = await readJson(res);
       if (!data) {
         showReportError(t("err_report_failed"));
         return;
       }
       renderReport(data);
     } catch (err) {
-      showReportError(t("err_report_network"));
+      if (run === state.pollRun) showReportError(t("err_report_network"));
     }
   }
 
@@ -1050,12 +1180,14 @@
     formData.append("file", state.selectedFile);
 
     state.lastAction = "wysyłanie zadania";
+    const run = state.pollRun;
     const submitBtn = $("btn-anonymize");
     submitBtn.disabled = true;
     let res;
     try {
       res = await api("/jobs", { method: "POST", body: formData });
     } catch (err) {
+      if (run !== state.pollRun) return;
       submitBtn.disabled = false;
       summaryBox.textContent = t("err_network");
       summaryBox.hidden = false;
@@ -1063,6 +1195,7 @@
       return;
     }
     const data = await readJson(res);
+    if (run !== state.pollRun) return;
     if (!res.ok || !data || typeof data.job_id !== "string") {
       submitBtn.disabled = false;
       if (res.status === 401) return;
@@ -1075,6 +1208,10 @@
 
     resetMediaPlayers();
     state.jobId = data.job_id;
+    state.jobName = state.selectedFile.name;
+    $("job-config-form").hidden = true;
+    $("heading-settings").textContent = state.jobName;
+    $("btn-new").hidden = false;
     state.detections = [];
     state.reportData = null;
     state.selectedDetId = null;
@@ -1126,7 +1263,8 @@
   });
 
   async function updateDetectionStatus(detId, newStatus) {
-    if (!state.jobId) return;
+    if (!state.jobId || state.isRendering || state.jobStatus !== "review") return;
+    const run = state.pollRun;
     state.lastAction = "zmiana statusu wykrycia";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections/${encodeURIComponent(detId)}`, {
@@ -1135,6 +1273,7 @@
         body: JSON.stringify({ status: newStatus }),
       });
       const data = await readJson(res);
+      if (run !== state.pollRun) return;
       if (!res.ok) {
         if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
         return;
@@ -1146,12 +1285,13 @@
       renderAll();
       showGlobalStatus(t("status_msg_det_updated"));
     } catch (err) {
-      showGlobalStatus(t("err_network"), true);
+      if (run === state.pollRun) showGlobalStatus(t("err_network"), true);
     }
   }
 
   // ---- zatwierdzenie / odrzucenie zadania (własny modal zamiast okna confirm) ----------------------------
   async function finishJob(action, successKey) {
+    const run = state.pollRun;
     if (!state.jobId) {
       showGlobalStatus(t("err_no_job"), true);
       return;
@@ -1160,6 +1300,7 @@
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/${action}`, { method: "POST" });
       const data = await readJson(res);
+      if (run !== state.pollRun) return;
       if (!res.ok) {
         if (res.status !== 401) showGlobalStatus(serverMessage(data, "err_action_failed"), true);
         return;
@@ -1167,7 +1308,7 @@
       updateJobProgressUI(data && data.status ? data.status : action === "approve" ? "published" : "rejected", 100);
       showGlobalStatus(t(successKey));
     } catch (err) {
-      showGlobalStatus(t("err_network"), true);
+      if (run === state.pollRun) showGlobalStatus(t("err_network"), true);
     }
   }
 
