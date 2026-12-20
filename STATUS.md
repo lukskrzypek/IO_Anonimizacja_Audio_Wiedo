@@ -4,15 +4,15 @@
 
 ## Stan bieżący (nadpisuj)
 
-- **Data:** 2026-12-20. **Tydzień:** 4. **Kontrakty:** v0.7. **Branch:** `a/tydzien-4`. Profil `dev`, Windows, `.venv` repo, Python 3.13.2.
+- **Data:** 2026-12-20. **Tydzień:** 4. **Kontrakty:** v0.7. **Branch:** `tmp/test-c-gui`. Profil `dev`, Windows, `.venv` repo, Python 3.13.2.
 - **Nagrania prowadzącego:** `video1.mp4` i `video2.mp4` przechodzą `validate_media` (MP4, H.264, 1080p). Pipeline `face,txt,audio`, język `en`, profil `dev`: video1 1709 s (face 29, plate 4, text 76, speech_pii 0), video2 4621 s (face 197, plate 18, text 362, speech_pii 2), warnings brak. Opis bez danych osobowych: `docs/nagrania_prowadzacego.md`.
 - **A4.1b:** render, korekta detekcji, podgląd, approve i restore działają na prawdziwych plikach (bez `render_stub` i bez próbki z `data/samples`). Worker `--render` nakłada maski na oryginał wg aktualnych detekcji. Approve kopiuje wynik do `<ANON_DATA_DIR>/published/<job_id>/` i zapisuje `report.json`. Restore woła wyłącznie `core.restore_original`.
 - **A4.2b (demo):** `scripts/prepare_demo.py`, `precompute_demo.py`, `demo_check.py`, `docs/demo.md`. Korzenie pokazu/próby: `data/demo-runtime/` (domyślny) i `data/demo-test/` (w `.gitignore`); w korzeniu rodzeństwem `jobs/` (ANON_DATA_DIR), `security/` (ANON_SECURITY_DIR, `demo_credentials.json`), `logs/`, `live/`, `set_env.ps1`. Konta `editor` i `authorized` założone; hasła tylko w lokalnym `demo_credentials.json` i `set_env.ps1` (poza repo, nie w konsoli). Klip na żywo 10 s z video2. Zadań zapasowych jeszcze nie ma — `precompute_demo.py` nie był uruchamiany (CPU: video1 ok. 28 min, video2 ok. 77 min).
-- **Ta sesja:** przegląd R-gui gałęzi `c/gui-t3-4` (`5f0e9fc`) względem `main`. Merge: **po poprawkach**. Na gałęzi: `scripts\check.ps1` kod 0 (pytest 176/2 pominięte, ruff, mypy, node 32/32); `node --test` 36/36. GUI woła `preview-link`, render i approve, ale nie woła `GET /jobs` i przy `status=error` nie pokazuje `message_pl`.
+- **Ta sesja:** poprawki R-gui na `tmp/test-c-gui`: lista zadań po logowaniu, powód błędu, odświeżenie po renderze, wspólny typ maski, skip-link i etykiety odtwarzaczy. `scripts\check.ps1` kod 0, Node 47/47. Bez merge i bez testu w przeglądarce.
 - **Dym API** (profil `dev`, klip 5 s z `video1.mp4`): `GET /jobs` 200, 7 detekcji, odrzucenie, maska ręczna, approve 409 `preview_stale`, render 202 → `review` z `preview_stale=false`, podgląd 200 i Range 206, approve 200 i pliki w `published/`, restore editor 403, zły kod 403, nowy kod 200.
-- **Ocena:** API tygodnia 4 na kontrakcie v0.7 dla plików. GUI nie jest jeszcze dopasowane do `message_pl`. Na nagraniach prowadzącego wagi tablic i tekstu były aktywne (brak `plates_inactive` / `txt_inactive`); skuteczność bez GT niezmierzona. RTSP niezaczął się. `security.delete_mappings` nie istnieje.
+- **Ocena:** API tygodnia 4 i GUI na kontrakcie v0.7 dla plików. Na nagraniach prowadzącego wagi tablic i tekstu były aktywne (brak `plates_inactive` / `txt_inactive`); skuteczność bez GT niezmierzona. RTSP niezaczął się. `security.delete_mappings` nie istnieje.
 - **Ryzyko:** `display_name` jest widoczne dla wszystkich zalogowanych; nazwy plików muszą być bez danych osobowych. Odrzucone detekcje zostawiają zaszyfrowane fragmenty w magazynie do retencji FR-13; manifest po renderze ich nie wskazuje, więc restore ich nie używa.
-- **Fraza do raportu tygodniowego:** Gałąź GUI ma ekran przeglądu i testy node na zielono, ale przed merge musi wczytywać listę zadań, pokazywać powód błędu i poprawić dowody WCAG.
+- **Fraza do raportu tygodniowego:** Redaktor może otwierać zadania zespołu, sprawdzić przyczynę błędu i zobaczyć aktualne wykrycia oraz raport po zastosowaniu masek.
 - **GPU (2026-12-14, RTX 3060 Ti 8 GB, profil `gpu`):** pomiary w tabeli „Pomiary”. Tablice: brak wag, n/d.
 - **Fraza do raportu (A4.2b):** Jest skrypt przygotowania pokazu, pre-flight i scenariusz w `docs/demo.md`; pełne nagrania na CPU zostają na wynik zapasowy z nocy, a na żywo idzie 10 s samego audio.
 - **Fraza do raportu (demo, sekrety i próba):** Precompute przyjmuje `--input` i `--data-dir`, dry-run nie wysyła plików, a hasło główne i sekrety 2FA nie trafiają do konsoli.
@@ -29,7 +29,7 @@
 | stream | A | nie rozpoczęto | — |  |
 | audio | B | działa na próbce | j.w.; 2 pominięte bez próbek env | Whisper base, CPU; `modify` to błąd do tyg. 5 |
 | security | B | działa na próbce | w zestawie slow; 1 pominięty (0600) | sesje, `authorize_restore`, potem `load_mapping`; retencja otwarta |
-| api \+ gui | C | w toku | E2E slow, dym API 27/27, node 14/14 na `main`; gałąź C: node 36/36 | API v0.7. Gałąź `c/gui-t3-4` przejrzana: merge po poprawkach (lista zadań, `message_pl`, WCAG). Czytnik niesprawdzony |
+| api \+ gui | C | w toku | E2E slow, dym API 27/27, node 14/14 na `main`; `tmp/test-c-gui`: node 47/47 | API v0.7. Poprawki po przeglądzie lokalnie; czytnik niesprawdzony |
 
 ## Wymagania: stan realizacji
 
@@ -156,13 +156,21 @@ Uwagi: VRAM YuNet w 4K w przebiegu głównym (50 MB) jest niewiarygodny jako kos
 ## Następne kroki
 
 1. Na noc: `python scripts/precompute_demo.py` (zadania zapasowe video1 i video2 do `review`). Przed pokazem zwolnić port 8000 i `python scripts/demo_check.py`.
-2. C: poprawki z przeglądu R-gui (`GET /jobs` + `textContent` dla `display_name`, `message_pl` przy błędzie, odświeżenie raportu po renderze, typ maski przy rysowaniu, prawdziwy pomiar kontrastu i uczciwa checklista WCAG). Merge `c/gui-t3-4` dopiero po tych poprawkach. Plan B (A4.5) zostaje zapasem, jeśli C nie zdąży.
+2. C: przed merge sprawdzić poprawki z `tmp/test-c-gui` w przeglądarce na zadaniu zapasowym, zweryfikować klawiaturę i czytnik, wykonać rzeczywisty pomiar kontrastu i uzupełnić checklistę WCAG.
 3. Prowadzący: odpowiedzi na pytania w `docs/nagrania_prowadzacego.md` (GT, zakres anonimizacji, próg odbioru, czy video1 jest ucięty).
 4. B: dodać `security.delete_mappings` (kasowanie kluczy detekcji) i podpiąć w `PATCH` rejected; retencja FR-13.
 5. A: A4.3 przegląd gotowości bety; nagranie ekranu jako zapas. Pomiar skuteczności po GT; śledzenie (tyg. 5); RTSP.
 6. Zespół: używać nazw plików bez danych osobowych. Czas CPU 13×/33×: kafelki w `dev` są już wyłączone; na pokaz krótki fragment, bez zmiany configu bez zgody.
 
 ## Dziennik (najnowsze na górze)
+
+### 2026-12-20 · Poprawki R-gui (v0.7)
+
+- **[ODSTĘPSTWO]** Za zgodą użytkownika praca na `tmp/test-c-gui` zamiast `fix/stabilizacja`, na bieżącym kontrakcie v0.7. Bez zmian API.
+- `GET /jobs` po logowaniu, odświeżanie co 5 s przy aktywnych zadaniach, bezpieczne nazwy, statusy i otwieranie szczegółów. `message_pl` z zapasem, po renderze ponowne pobranie detekcji, raportu i podglądu. Typ maski wspólny dla myszy i klawiatury, skip-link i etykiety mediów.
+- Pliki: `src/gui/{app.js,logic.js,index.html,styles.css,i18n_pl.json}`, `tests/gui/jobs.test.js`, `scripts/check.ps1`, `STATUS.md`.
+- `scripts\check.ps1` kod 0: doctor 25 sprawdzeń (0 braków, 1 uwaga: nie ustawiono `ANON_SECURITY_DIR`), pytest 343 zaliczone, 1 pominięty, 555 poza wyborem; Ruff OK (format 179 plików), mypy OK (50 plików). Node 24.16.0 w bramce i osobno `node --test`: 47/47 z 3 plików (logic 32, jobs 11, wcag 4).
+- Dowody Node: „Logowanie → Zadania: textContent dla <img onerror>, zmiana statusu i koniec odświeżania”, „Otwórz i render: ponowne pobranie wykryć, raportu i podglądu”. DOM i HTTP symulowane; problemy demonstracji na `main` pozostają otwarte do integracji i próby na nagraniach.
 
 ### 2026-12-20 · R-gui: przegląd `c/gui-t3-4` względem `main`
 
