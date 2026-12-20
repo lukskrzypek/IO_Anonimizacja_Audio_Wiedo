@@ -72,13 +72,21 @@
   "btn_save_manual_mask": "Dodaj maskę",
 
   "report_summary_title": "Podsumowanie raportu pliku",
+  "report_table_caption": "Podsumowanie elementów wykrytych i zanonimizowanych w pliku",
+  "report_col_metric": "Pozycja",
+  "report_col_value": "Wartość",
   "report_file": "Plik",
   "report_faces": "Twarze",
   "report_plates": "Tablice",
   "report_text": "Tekst",
   "report_speech": "Mowa",
-  "report_total": "Łącznie",
+  "report_total": "Razem zanonimizowane elementy",
   "report_empty": "Raport pojawi się po przetworzeniu zadania.",
+  "btn_download_report": "Pobierz raport (JSON)",
+  "btn_retry_report": "Ponów pobieranie raportu",
+  "err_report_not_found": "Raport dla tego zadania nie jest jeszcze dostępny (404).",
+  "err_report_failed": "Nie udało się pobrać raportu pliku.",
+  "err_report_network": "Brak połączenia z serwerem podczas pobierania raportu.",
 
   "panel_detections_title": "Wykryte elementy",
   "filter_type_label": "Filtruj wg typu",
@@ -142,8 +150,12 @@
   "status_msg_net_retry": "Brak połączenia z serwerem. Ponawiam próbę ({n} z {max})...",
 
   "err_login_generic": "Nie udało się zalogować.",
+  "err_login_invalid": "Nieprawidłowe dane logowania lub kod 2FA. Sprawdź wprowadzone informacje i spróbuj ponownie.",
+  "err_login_locked": "Konto zostało czasowo zablokowane z powodu zbyt wielu nieudanych prób. Poczekaj chwilę i spróbuj ponownie.",
+  "err_login_rate_limit": "Zbyt wiele prób logowania w krótkim czasie. Poczekaj chwilę i spróbuj ponownie.",
   "err_login_network": "Brak połączenia z serwerem. Spróbuj ponownie.",
   "err_session_expired": "Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie.",
+  "err_session_expired_ctx": "Sesja wygasła podczas: {action}. Zaloguj się ponownie, aby kontynuować.",
   "err_network": "Brak połączenia z serwerem. Sprawdź sieć i spróbuj ponownie.",
   "err_poll_failed": "Nie udało się pobrać statusu zadania.",
   "err_poll_network": "Nie udało się połączyć z serwerem podczas sprawdzania postępu.",
@@ -177,4 +189,4 @@
   "err_restore_generic": "Nie udało się odzyskać oryginału. Oryginał nie został odzyskany.",
   "err_restore_unconfirmed": "Serwer nie potwierdził odzyskania oryginału. Oryginał nie został odzyskany.",
   "err_restore_network": "Brak połączenia z serwerem. Oryginał nie został odzyskany."
-}  
+}

@@ -218,11 +218,27 @@
           </form>
         </section>
 
-        <div class="report-box" aria-labelledby="heading-report">
-          <h3 id="heading-report" data-i18n="report_summary_title">Podsumowanie raportu pliku</h3>
-          <p id="report-empty" class="hint-text" data-i18n="report_empty"></p>
-          <dl id="report-stats" class="report-grid"></dl>
-        </div>
+        <section class="report-box" aria-labelledby="heading-report">
+          <div class="report-header">
+            <h3 id="heading-report" data-i18n="report_summary_title">Podsumowanie raportu pliku</h3>
+            <button type="button" id="btn-download-report" class="btn btn-secondary" data-i18n="btn_download_report" hidden>Pobierz raport (JSON)</button>
+          </div>
+          <p id="report-empty" class="hint-text" data-i18n="report_empty">Raport pojawi się po przetworzeniu zadania.</p>
+          <div id="report-error" class="alert-error" role="alert" aria-live="assertive" hidden>
+            <p id="report-error-text"></p>
+            <button type="button" id="btn-retry-report" class="btn btn-secondary" data-i18n="btn_retry_report">Ponów pobieranie raportu</button>
+          </div>
+          <table id="report-table" class="report-table" hidden>
+            <caption data-i18n="report_table_caption">Podsumowanie elementów wykrytych i zanonimizowanych w pliku</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="report_col_metric">Pozycja</th>
+                <th scope="col" data-i18n="report_col_value">Wartość</th>
+              </tr>
+            </thead>
+            <tbody id="report-tbody"></tbody>
+          </table>
+        </section>
       </section>
 
       <aside class="panel panel-right" aria-labelledby="heading-detections">

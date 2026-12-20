@@ -1,4 +1,4 @@
-/* Czyste funkcje logiki GUI (bez DOM). Testowane przez `node --test tests/gui`.
+/* Czyste funkcje logiki GUI (bez DOM). Testowane przez `node --test tests/gui/logic.test.js`.
    W przeglądarce dostępne jako window.GuiLogic; w Node jako module.exports. */
 (function (root, factory) {
   const api = factory();
@@ -18,6 +18,15 @@
   const KNOWN_WARNINGS = ["plates_inactive", "audio_stub", "video_stub", "txt_inactive"];
   const VIDEO_DET_TYPES = ["face", "plate", "text"];
   const AUDIO_DET_TYPES = ["speech_pii", "voice"];
+
+  const REPORT_FIELDS = [
+    { field: "file", key: "report_file", isNumber: false },
+    { field: "faces", key: "report_faces", isNumber: true },
+    { field: "plates", key: "report_plates", isNumber: true },
+    { field: "text", key: "report_text", isNumber: true },
+    { field: "speech", key: "report_speech", isNumber: true },
+    { field: "anonymized_total", key: "report_total", isNumber: true },
+  ];
 
   function extensionOf(name) {
     const idx = String(name).lastIndexOf(".");
@@ -80,17 +89,67 @@
     );
   }
 
+  /** Klucz komunikatu dla błędów logowania (/auth/login). Nie zdradza, które pole jest błędne. */
+  function classifyLoginError(status, code) {
+    if (code === "account_locked") return "err_login_locked";
+    if (code === "totp_wait_next_code") return "err_totp_wait_next_code";
+    if (status === 429) return "err_login_rate_limit";
+    if (status === 401 || status === 403 || code === "invalid_credentials" || code === "totp_invalid") {
+      return "err_login_invalid";
+    }
+    return "err_login_generic";
+  }
+
   /** Klucz komunikatu dla odpowiedzi restore, która nie jest sukcesem. */
   function classifyRestoreError(status, code) {
     if (status === 401) return "err_session_expired";
     if (status === 501) return "err_restore_unavailable";
+    if (code === "totp_wait_next_code") return "err_totp_wait_next_code";
     if (status === 403) {
-      if (code === "totp_wait_next_code") return "err_totp_wait_next_code";
       if (code === "role_denied") return "err_restore_role";
       if (code === "account_locked") return "err_account_locked";
       return "err_restore_totp";
     }
     return "err_restore_generic";
+  }
+
+  /**
+   * Zwraca klucz i18n oraz parametry opisujące, co robił użytkownik w chwili wygaśnięcia sesji.
+   */
+  function buildSessionExpiredInfo(context) {
+    if (!context || !context.lastAction) {
+      return { key: "err_session_expired", params: null };
+    }
+    return {
+      key: "err_session_expired_ctx",
+      params: { action: String(context.lastAction) },
+    };
+  }
+
+  /** Stan początkowy danych sesji/zadania używany przy starcie i czyszczeniu po wylogowaniu. */
+  function createInitialUiState(defaultDurationMs) {
+    return {
+      session: null,
+      jobId: null,
+      jobStatus: null,
+      previewStale: false,
+      isRendering: false,
+      selectedFile: null,
+      detections: [],
+      reportData: null,
+      filterType: "all",
+      filterStatus: "all",
+      currentTimeMs: 0,
+      durationMs: Number(defaultDurationMs) || 60000,
+      selectedDetId: null,
+      isAudioMode: false,
+      previewUrl: null,
+      previewRefreshCount: 0,
+      isDrawingMode: false,
+      dragStart: null,
+      dragCurrent: null,
+      lastAction: null,
+    };
   }
 
   /** Sukces odzyskania tylko z potwierdzeniem API. */
@@ -121,10 +180,6 @@
     return AUDIO_DET_TYPES.includes(type);
   }
 
-  /**
-   * Oblicza prostokąt faktycznie wyświetlanego wideo wewnątrz kontenera (object-fit: contain).
-   * Zwraca { offsetX, offsetY, width, height } w pikselach.
-   */
   function computeVideoContentRect(containerW, containerH, videoW, videoH) {
     const cw = Number(containerW) || 0;
     const ch = Number(containerH) || 0;
@@ -152,9 +207,6 @@
     return { offsetX, offsetY, width, height };
   }
 
-  /**
-   * Przelicza znormalizowany bbox [x, y, w, h] (0..1) na piksele względem kontenera canvas.
-   */
   function bboxToCanvasRect(bbox, contentRect) {
     if (!Array.isArray(bbox) || bbox.length !== 4 || !contentRect) return null;
     const [bx, by, bw, bh] = bbox.map(Number);
@@ -168,10 +220,6 @@
     };
   }
 
-  /**
-   * Przelicza prostokąt narysowany myszą w pikselach na znormalizowany bbox [x, y, w, h] (0..1).
-   * Zwraca null, jeśli obszar jest zbyt mały (< 4 px).
-   */
   function canvasDragToBbox(startX, startY, endX, endY, contentRect) {
     if (!contentRect || contentRect.width <= 0 || contentRect.height <= 0) return null;
     const minX = contentRect.offsetX;
@@ -195,9 +243,6 @@
     return [x, y, Math.min(1 - x, w), Math.min(1 - y, h)];
   }
 
-  /**
-   * Wybiera aktywne detekcje wideo dla danego czasu (ms). Odrzucone (rejected) oraz audio są pomijane.
-   */
   function getActiveVideoDetections(detections, timeMs) {
     if (!Array.isArray(detections)) return [];
     const t = Number(timeMs);
@@ -214,10 +259,6 @@
     );
   }
 
-  /**
-   * Filtruje wykrycia według typu ('all' lub konkretny typ) i statusu ('all', 'active', 'auto', 'approved', 'manual', 'rejected')
-   * oraz sortuje rosnąco po start_ms (a następnie po id).
-   */
   function filterAndSortDetections(detections, filters) {
     if (!Array.isArray(detections)) return [];
     const typeFilter = (filters && filters.type) || "all";
@@ -242,10 +283,6 @@
       });
   }
 
-  /**
-   * Waliduje pola formularza ręcznej maski (współrzędne w %, czas w sekundach).
-   * Zwraca { ok: true, payload } lub { ok: false, errors: { field: i18nKey } }.
-   */
   function validateManualMaskInput(raw, maxDurationMs) {
     const errors = {};
     const allowedTypes = ["face", "plate", "text"];
@@ -317,9 +354,6 @@
     };
   }
 
-  /**
-   * Określa, czy przycisk "Zatwierdź i opublikuj" powinien być zablokowany oraz zwraca klucz przyczyny.
-   */
   function getPublishBlockReason(stateInfo) {
     if (!stateInfo || !stateInfo.jobId) return "publish_disabled_no_job";
     if (stateInfo.isRendering || stateInfo.jobStatus === "running" || stateInfo.jobStatus === "queued") {
@@ -334,11 +368,42 @@
     return null;
   }
 
+  // ---- Logika raportu pliku (Zadanie 2) --------------------------------------------------
+
+  function formatReportNumber(value) {
+    if (value === undefined || value === null || value === "") return "–";
+    const num = Number(value);
+    if (!Number.isFinite(num)) return "–";
+    return new Intl.NumberFormat("pl-PL").format(num);
+  }
+
+  function buildReportRows(report) {
+    if (!report || typeof report !== "object" || Array.isArray(report)) return [];
+    const hasAnyKnownField = REPORT_FIELDS.some(
+      (def) => Object.prototype.hasOwnProperty.call(report, def.field) && report[def.field] !== undefined && report[def.field] !== null
+    );
+    if (!hasAnyKnownField) return [];
+    return REPORT_FIELDS.map((def) => {
+      const raw = report[def.field];
+      if (!def.isNumber) {
+        const text = typeof raw === "string" ? raw.trim() : "";
+        return { key: def.key, value: text || "–" };
+      }
+      return { key: def.key, value: formatReportNumber(raw) };
+    });
+  }
+
+  function buildReportFilename(jobId) {
+    const safeId = String(jobId || "zadanie").replace(/[^a-zA-Z0-9_-]/g, "_");
+    return `raport_${safeId || "zadanie"}.json`;
+  }
+
   return {
     ALLOWED_EXTENSIONS,
     LANGUAGES,
     VIDEO_DET_TYPES,
     AUDIO_DET_TYPES,
+    REPORT_FIELDS,
     extensionOf,
     validateFileInfo,
     validateFileRequired,
@@ -348,7 +413,10 @@
     isPollingDone,
     clampPercent,
     warningEntries,
+    classifyLoginError,
     classifyRestoreError,
+    buildSessionExpiredInfo,
+    createInitialUiState,
     isRestoreConfirmed,
     nextTabIndex,
     format,
@@ -360,5 +428,8 @@
     filterAndSortDetections,
     validateManualMaskInput,
     getPublishBlockReason,
+    formatReportNumber,
+    buildReportRows,
+    buildReportFilename,
   };
 });

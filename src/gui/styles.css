@@ -261,6 +261,10 @@ input[type="file"] {
   font-weight: 600;
 }
 
+.alert-error p {
+  margin: 0 0 0.5rem 0;
+}
+
 .workspace-grid {
   flex: 1;
   display: grid;
@@ -454,40 +458,67 @@ input[type="file"] {
   margin-top: 0.5rem;
 }
 
+/* Raport pliku (Zadanie 2) */
 .report-box {
   margin-top: 1rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--border-color);
 }
 
+.report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
 .report-box h3 {
   font-size: 0.95rem;
-  margin: 0 0 0.5rem 0;
-}
-
-.report-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 0.5rem;
   margin: 0;
 }
 
-.report-card {
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
   background: #f9fafb;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  padding: 0.4rem 0.6rem;
+  border: 1px solid #9ca3af;
 }
 
-.report-card dt {
-  font-size: 0.75rem;
+.report-table[hidden] {
+  display: none;
+}
+
+.report-table caption {
+  text-align: left;
+  font-size: 0.85rem;
   color: var(--text-muted);
+  margin-bottom: 0.35rem;
 }
 
-.report-card dd {
-  margin: 0;
-  font-size: 1.05rem;
+.report-table th,
+.report-table td {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #d1d5db;
+  text-align: left;
+}
+
+.report-table thead th {
+  background: #e5e7eb;
+  color: var(--text-main);
   font-weight: 700;
+}
+
+.report-table tbody th {
+  font-weight: 600;
+  color: var(--text-main);
+  width: 60%;
+}
+
+.report-table tbody td {
+  font-weight: 700;
+  color: var(--text-main);
 }
 
 .det-filters {

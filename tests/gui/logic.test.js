@@ -92,14 +92,12 @@ test("format i procent", () => {
 // ---- Testy Zadania 1 -------------------------------------------------------------------
 
 test("computeVideoContentRect: dopasowanie proporcji (pasy poziome i pionowe)", () => {
-  // Wideo pionowe 9:16 (1080x1920) w kontenerze 16:9 (1600x900) => pasy po bokach
   const vert = L.computeVideoContentRect(1600, 900, 1080, 1920);
   assert.equal(vert.height, 900);
   assert.equal(Math.round(vert.width), 506);
   assert.equal(Math.round(vert.offsetX), 547);
   assert.equal(vert.offsetY, 0);
 
-  // Wideo ultrawide 21:9 (2100x900) w kontenerze 1000x1000 => pasy góra/dół
   const wide = L.computeVideoContentRect(1000, 1000, 2000, 1000);
   assert.equal(wide.width, 1000);
   assert.equal(wide.height, 500);
@@ -112,40 +110,38 @@ test("bboxToCanvasRect i canvasDragToBbox: przeliczanie współrzędnych z uwzgl
   const px = L.bboxToCanvasRect([0.5, 0.25, 0.2, 0.5], rect);
   assert.deepEqual(px, { x: 500, y: 100, w: 120, h: 200 });
 
-  // Rysowanie myszą w obrębie aktywnego obrazu (z przycięciem do obszaru wideo)
   const bbox = L.canvasDragToBbox(150, 100, 500, 300, rect);
   assert.deepEqual(bbox, [0, 0.25, 0.5, 0.5]);
 
-  // Zbyt mały prostokąt (< 4 px)
   assert.equal(L.canvasDragToBbox(250, 100, 252, 102, rect), null);
 });
 
 test("getActiveVideoDetections: filtruje po czasie, odrzuca audio i status rejected", () => {
   const list = [
-    { id: "det_v1", type: "face", start_ms: 1000, end_ms: 3000, bbox: [0.1, 0.1, 0.2, 0.2], status: "auto" },
-    { id: "det_v2", type: "plate", start_ms: 1000, end_ms: 3000, bbox: [0.2, 0.2, 0.1, 0.1], status: "rejected" },
-    { id: "det_a1", type: "speech_pii", start_ms: 1000, end_ms: 3000, bbox: null, status: "auto" },
-    { id: "det_v3", type: "text", start_ms: 3500, end_ms: 5000, bbox: [0.3, 0.3, 0.1, 0.1], status: "manual" },
+    { id: "v1", type: "face", start_ms: 1000, end_ms: 3000, bbox: [0.1, 0.1, 0.2, 0.2], status: "auto" },
+    { id: "v2", type: "plate", start_ms: 1000, end_ms: 3000, bbox: [0.2, 0.2, 0.1, 0.1], status: "rejected" },
+    { id: "a1", type: "speech_pii", start_ms: 1000, end_ms: 3000, bbox: null, status: "auto" },
+    { id: "v3", type: "text", start_ms: 3500, end_ms: 5000, bbox: [0.3, 0.3, 0.1, 0.1], status: "manual" },
   ];
-  assert.deepEqual(L.getActiveVideoDetections(list, 2000).map((d) => d.id), ["det_v1"]);
-  assert.deepEqual(L.getActiveVideoDetections(list, 3500).map((d) => d.id), ["det_v3"]);
+  assert.deepEqual(L.getActiveVideoDetections(list, 2000).map((d) => d.id), ["v1"]);
+  assert.deepEqual(L.getActiveVideoDetections(list, 3500).map((d) => d.id), ["v3"]);
   assert.deepEqual(L.getActiveVideoDetections(list, 500), []);
 });
 
 test("filterAndSortDetections: filtrowanie po typie i statusie oraz sortowanie po czasie", () => {
   const list = [
-    { id: "det_v2", type: "plate", start_ms: 5000, end_ms: 6000, status: "rejected" },
-    { id: "det_a1", type: "speech_pii", start_ms: 1000, end_ms: 2000, status: "auto" },
-    { id: "det_v1", type: "face", start_ms: 3000, end_ms: 4000, status: "manual" },
+    { id: "v2", type: "plate", start_ms: 5000, end_ms: 6000, status: "rejected" },
+    { id: "a1", type: "speech_pii", start_ms: 1000, end_ms: 2000, status: "auto" },
+    { id: "v1", type: "face", start_ms: 3000, end_ms: 4000, status: "manual" },
   ];
   const sortedAll = L.filterAndSortDetections(list, { type: "all", status: "all" });
-  assert.deepEqual(sortedAll.map((d) => d.id), ["det_a1", "det_v1", "det_v2"]);
+  assert.deepEqual(sortedAll.map((d) => d.id), ["a1", "v1", "v2"]);
 
   const activeOnly = L.filterAndSortDetections(list, { type: "all", status: "active" });
-  assert.deepEqual(activeOnly.map((d) => d.id), ["det_a1", "det_v1"]);
+  assert.deepEqual(activeOnly.map((d) => d.id), ["a1", "v1"]);
 
   const onlyPlate = L.filterAndSortDetections(list, { type: "plate", status: "all" });
-  assert.deepEqual(onlyPlate.map((d) => d.id), ["det_v2"]);
+  assert.deepEqual(onlyPlate.map((d) => d.id), ["v2"]);
 });
 
 test("validateManualMaskInput: poprawne dane oraz błędy współrzędnych i czasu", () => {
@@ -162,7 +158,6 @@ test("validateManualMaskInput: poprawne dane oraz błędy współrzędnych i cza
     label: null,
   });
 
-  // Wyjście poza 100% szerokości
   const badW = L.validateManualMaskInput(
     { type: "plate", xPct: "80", yPct: "10", wPct: "25", hPct: "10", startSec: "0", endSec: "2" },
     10000
@@ -170,7 +165,6 @@ test("validateManualMaskInput: poprawne dane oraz błędy współrzędnych i cza
   assert.equal(badW.ok, false);
   assert.equal(badW.errors.wPct, "err_mask_dim_w");
 
-  // Czas końca <= czas początku
   const badTime = L.validateManualMaskInput(
     { type: "text", xPct: "10", yPct: "10", wPct: "10", hPct: "10", startSec: "5", endSec: "5" },
     10000
@@ -194,6 +188,165 @@ test("getPublishBlockReason: blokada przy nieaktualnym podglądzie i podczas ren
     null
   );
 });
+
+// ---- Testy Zadania 2 (raport pliku) ----------------------------------------------------
+
+test("formatReportNumber: formatowanie liczb oraz bezpieczny fallback dla braków", () => {
+  assert.equal(L.formatReportNumber(0), "0");
+  assert.equal(L.formatReportNumber(42), "42");
+  assert.equal(L.formatReportNumber(12345), "12\u00a0345");
+  assert.equal(L.formatReportNumber(undefined), "–");
+  assert.equal(L.formatReportNumber(null), "–");
+  assert.equal(L.formatReportNumber(""), "–");
+  assert.equal(L.formatReportNumber("abc"), "–");
+});
+
+test("buildReportRows: pełny raport, częściowy raport i puste wejścia", () => {
+  assert.deepEqual(L.buildReportRows(null), []);
+  assert.deepEqual(L.buildReportRows([]), []);
+  assert.deepEqual(L.buildReportRows({}), []);
+
+  const full = L.buildReportRows({
+    file: "wywiad.mp4",
+    faces: 3,
+    plates: 1,
+    text: 2,
+    speech: 4,
+    anonymized_total: 10,
+  });
+  assert.deepEqual(full, [
+    { key: "report_file", value: "wywiad.mp4" },
+    { key: "report_faces", value: "3" },
+    { key: "report_plates", value: "1" },
+    { key: "report_text", value: "2" },
+    { key: "report_speech", value: "4" },
+    { key: "report_total", value: "10" },
+  ]);
+
+  const partial = L.buildReportRows({ file: "audio.mp3", speech: 5 });
+  assert.deepEqual(partial, [
+    { key: "report_file", value: "audio.mp3" },
+    { key: "report_faces", value: "–" },
+    { key: "report_plates", value: "–" },
+    { key: "report_text", value: "–" },
+    { key: "report_speech", value: "5" },
+    { key: "report_total", value: "–" },
+  ]);
+});
+
+test("buildReportFilename: bezpieczna nazwa pliku JSON bez znaków ścieżki", () => {
+  assert.equal(L.buildReportFilename("job_123"), "raport_job_123.json");
+  assert.equal(L.buildReportFilename("../evil/id?"), "raport____evil_id_.json");
+  assert.equal(L.buildReportFilename(""), "raport_zadanie.json");
+  assert.equal(L.buildReportFilename(null), "raport_zadanie.json");
+});
+
+// ---- Testy Zadania 3 (logowanie i sesja) -----------------------------------------------
+
+test("classifyLoginError: mapowanie błędów bez zdradzania błędnego pola", () => {
+  assert.equal(L.classifyLoginError(401, "invalid_credentials"), "err_login_invalid");
+  assert.equal(L.classifyLoginError(401, "totp_invalid"), "err_login_invalid");
+  assert.equal(L.classifyLoginError(403, "account_locked"), "err_login_locked");
+  assert.equal(L.classifyLoginError(403, "totp_wait_next_code"), "err_totp_wait_next_code");
+  assert.equal(L.classifyLoginError(429, null), "err_login_rate_limit");
+  assert.equal(L.classifyLoginError(500, null), "err_login_generic");
+});
+
+test("buildSessionExpiredInfo: zachowanie kontekstu działania użytkownika", () => {
+  assert.deepEqual(L.buildSessionExpiredInfo(null), {
+    key: "err_session_expired",
+    params: null,
+  });
+  assert.deepEqual(L.buildSessionExpiredInfo({ lastAction: "pobieranie raportu" }), {
+    key: "err_session_expired_ctx",
+    params: { action: "pobieranie raportu" },
+  });
+});
+
+test("createInitialUiState: pełne wyczyszczenie stanu po wylogowaniu", () => {
+  const clean = L.createInitialUiState(60000);
+  assert.equal(clean.session, null);
+  assert.equal(clean.jobId, null);
+  assert.equal(clean.jobStatus, null);
+  assert.equal(clean.previewUrl, null);
+  assert.equal(clean.reportData, null);
+  assert.deepEqual(clean.detections, []);
+  assert.equal(clean.isDrawingMode, false);
+  assert.equal(clean.lastAction, null);
+  assert.equal(clean.durationMs, 60000);
+});
+
+test("logowanie: poprawne atrybuty autocomplete w index.html", () => {
+  const html = fs.readFileSync(path.join(GUI, "index.html"), "utf8");
+  assert.match(html, /id="input-login"[^>]*autocomplete="username"/);
+  assert.match(html, /id="input-password"[^>]*autocomplete="current-password"/);
+  assert.match(html, /id="input-totp"[^>]*autocomplete="one-time-code"/);
+});
+
+// ---- Testy graniczne Zadania 5 ---------------------------------------------------------
+
+test("graniczne: puste listy i wartości null/undefined", () => {
+  assert.deepEqual(L.getActiveVideoDetections([], 1000), []);
+  assert.deepEqual(L.getActiveVideoDetections(null, 1000), []);
+  assert.deepEqual(L.filterAndSortDetections([], { type: "all", status: "all" }), []);
+  assert.deepEqual(L.filterAndSortDetections(undefined, { type: "face", status: "active" }), []);
+  assert.deepEqual(L.buildReportRows(null), []);
+  assert.deepEqual(L.buildReportRows(undefined), []);
+  assert.deepEqual(L.warningEntries([]), []);
+});
+
+test("graniczne: bbox na brzegu kadru i przycinanie rysowania poza obszarem wideo", () => {
+  const rect = { offsetX: 100, offsetY: 50, width: 400, height: 200 };
+  assert.deepEqual(L.bboxToCanvasRect([0, 0, 1, 1], rect), { x: 100, y: 50, w: 400, h: 200 });
+  assert.deepEqual(L.bboxToCanvasRect([0.9, 0.9, 0.1, 0.1], rect), { x: 460, y: 230, w: 40, h: 20 });
+  assert.deepEqual(L.canvasDragToBbox(-50, -50, 900, 900, rect), [0, 0, 1, 1]);
+
+  const fullMask = L.validateManualMaskInput(
+    { type: "face", xPct: "0", yPct: "0", wPct: "100", hPct: "100", startSec: "0", endSec: "1" },
+    5000
+  );
+  assert.equal(fullMask.ok, true);
+  assert.deepEqual(fullMask.payload.bbox, [0, 0, 1, 1]);
+});
+
+test("graniczne: czasy równe (start_ms === end_ms, granice przedziału, sortowanie)", () => {
+  const list = [
+    { id: "item_b", type: "face", start_ms: 2000, end_ms: 2000, bbox: [0.1, 0.1, 0.2, 0.2], status: "auto" },
+    { id: "item_a", type: "plate", start_ms: 2000, end_ms: 4000, bbox: [0.2, 0.2, 0.2, 0.2], status: "auto" },
+  ];
+  assert.deepEqual(L.getActiveVideoDetections(list, 2000).map((d) => d.id), ["item_b", "item_a"]);
+  assert.deepEqual(L.getActiveVideoDetections(list, 4000).map((d) => d.id), ["item_a"]);
+  assert.deepEqual(L.getActiveVideoDetections(list, 1999), []);
+  assert.deepEqual(L.filterAndSortDetections(list, { type: "all", status: "all" }).map((d) => d.id), [
+    "item_a",
+    "item_b",
+  ]);
+
+  const eqTime = L.validateManualMaskInput(
+    { type: "text", xPct: "10", yPct: "10", wPct: "10", hPct: "10", startSec: "2", endSec: "2" },
+    10000
+  );
+  assert.equal(eqTime.ok, false);
+  assert.equal(eqTime.errors.endSec, "err_mask_time_order");
+});
+
+test("graniczne: filmy w pionie (9:16) oraz zerowe wymiary kontenera", () => {
+  const vert = L.computeVideoContentRect(800, 800, 1080, 1920);
+  assert.equal(vert.height, 800);
+  assert.equal(Math.round(vert.width), 450);
+  assert.equal(Math.round(vert.offsetX), 175);
+  assert.equal(vert.offsetY, 0);
+
+  assert.deepEqual(L.computeVideoContentRect(0, 500, 1920, 1080), { offsetX: 0, offsetY: 0, width: 0, height: 0 });
+  assert.deepEqual(L.computeVideoContentRect(800, 600, 0, 0), { offsetX: 0, offsetY: 0, width: 800, height: 600 });
+});
+
+test("GUI: brak alert(), confirm(), prompt()", () => {
+  const app = fs.readFileSync(path.join(GUI, "app.js"), "utf8");
+  assert.doesNotMatch(app, /\b(alert|confirm|prompt)\s*\(/);
+});
+
+// ---- Testy słownika, bezpieczeństwa i formatowania plików ------------------------------
 
 test("słownik: każdy klucz użyty w kodzie i HTML istnieje, brak angielskich nazw statusów", () => {
   const dict = JSON.parse(fs.readFileSync(path.join(GUI, "i18n_pl.json"), "utf8"));

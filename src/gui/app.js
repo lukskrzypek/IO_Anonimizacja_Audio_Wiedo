@@ -16,30 +16,25 @@
 
   const state = {
     i18n: {},
-    session: null, // token tylko w pamięci skryptu, nigdzie nie zapisywany
-    jobId: null,
-    jobStatus: null,
-    previewStale: false,
-    isRendering: false,
-    selectedFile: null,
-    detections: [],
-    filterType: "all",
-    filterStatus: "all",
-    currentTimeMs: 0,
-    durationMs: DEFAULT_DURATION_MS,
-    selectedDetId: null,
-    isAudioMode: false,
-    previewUrl: null,
-    previewRefreshCount: 0,
-    isDrawingMode: false,
-    dragStart: null,
-    dragCurrent: null,
+    ...L.createInitialUiState(DEFAULT_DURATION_MS),
     rafId: null,
     pollTimeout: null,
     pollRun: 0,
   };
 
   const $ = (id) => document.getElementById(id);
+  const activeObjectUrls = new Set();
+
+  function revokeAllObjectUrls() {
+    activeObjectUrls.forEach((url) => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        // ignoruj błędy zwalniania URL
+      }
+    });
+    activeObjectUrls.clear();
+  }
 
   // ---- teksty ------------------------------------------------------------------------------
   async function loadTranslations() {
@@ -129,7 +124,8 @@
     }
     const res = await fetch(path, Object.assign({}, options, { headers }));
     if (res.status === 401 && state.session) {
-      resetToLogin(t("err_session_expired"));
+      const info = L.buildSessionExpiredInfo({ lastAction: state.lastAction });
+      resetToLogin(t(info.key, info.params));
     }
     return res;
   }
@@ -160,6 +156,13 @@
     state.pollTimeout = null;
   }
 
+  function clearCanvasOverlay() {
+    const canvas = $("bbox-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
   function resetMediaPlayers() {
     stopOverlayLoop();
     const video = $("preview-video");
@@ -177,6 +180,7 @@
     $("video-viewport").hidden = false;
     $("preview-placeholder").hidden = false;
     $("bbox-canvas").hidden = true;
+    clearCanvasOverlay();
     state.previewUrl = null;
     state.previewRefreshCount = 0;
     state.durationMs = DEFAULT_DURATION_MS;
@@ -188,14 +192,9 @@
   function resetToLogin(message) {
     stopPolling();
     resetMediaPlayers();
-    state.session = null;
-    state.jobId = null;
-    state.jobStatus = null;
-    state.previewStale = false;
-    state.isRendering = false;
-    state.selectedFile = null;
-    state.detections = [];
-    state.selectedDetId = null;
+    clearCanvasOverlay();
+    revokeAllObjectUrls();
+    Object.assign(state, L.createInitialUiState(DEFAULT_DURATION_MS));
     setDrawingMode(false);
     closeManualMaskForm();
     $("input-password").value = "";
@@ -215,6 +214,9 @@
       box.hidden = false;
     } else {
       box.hidden = true;
+    }
+    if (window.history && typeof window.history.replaceState === "function") {
+      window.history.replaceState(null, "", window.location.pathname);
     }
     $("input-login").focus();
   }
@@ -307,6 +309,7 @@
 
   function startJobPolling(jobId, opts = {}) {
     stopPolling();
+    state.lastAction = "sprawdzanie statusu zadania";
     const isRenderPoll = Boolean(opts.isRender);
     const run = state.pollRun;
     const submitBtn = $("btn-anonymize");
@@ -411,6 +414,7 @@
 
   async function loadPreviewMedia(restoreTimeMs, isRefresh = false) {
     if (!state.jobId) return;
+    state.lastAction = "pobieranie linku do podglądu";
     let res;
     try {
       res = await api(`/jobs/${encodeURIComponent(state.jobId)}/preview-link`, { method: "POST" });
@@ -573,7 +577,6 @@
         ctx.strokeRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4);
       }
 
-      // Etykieta tekstowa: typ + skrót statusu (nie polegamy wyłącznie na kolorze)
       const tagText = `${detTypeLabel(det.type)} [${detStatusLabel(det.status)}]`;
       const textWidth = ctx.measureText(tagText).width;
       const labelH = 18;
@@ -587,7 +590,6 @@
       ctx.restore();
     });
 
-    // Podgląd prostokąta rysowanego aktualnie myszą
     if (state.isDrawingMode && state.dragStart && state.dragCurrent) {
       const rx = Math.min(state.dragStart.x, state.dragCurrent.x);
       const ry = Math.min(state.dragStart.y, state.dragCurrent.y);
@@ -777,6 +779,7 @@
   });
 
   async function createManualDetection(payload) {
+    state.lastAction = "dodawanie ręcznej maski";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections`, {
         method: "POST",
@@ -804,6 +807,7 @@
   // ---- ponowne renderowanie (Zastosuj zmiany) -----------------------------------------------
   $("btn-apply-render").addEventListener("click", async () => {
     if (!state.jobId || state.jobStatus !== "review" || state.isRendering) return;
+    state.lastAction = "aktualizacja podglądu";
     state.isRendering = true;
     updateReviewStateUI();
 
@@ -850,7 +854,7 @@
     }
     const data = await readJson(res);
     if (!res.ok || !data || !data.token) {
-      errBox.textContent = serverMessage(data, "err_login_generic");
+      errBox.textContent = t(L.classifyLoginError(res.status, data && data.code));
       errBox.hidden = false;
       return;
     }
@@ -888,10 +892,11 @@
   // ---- dane zadania -------------------------------------------------------------------------------
   async function fetchDetections() {
     if (!state.jobId) return;
+    state.lastAction = "pobieranie wykryć";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections`);
       if (!res.ok) {
-        showGlobalStatus(t("err_action_failed"), true);
+        if (res.status !== 401) showGlobalStatus(t("err_action_failed"), true);
         return;
       }
       const data = await readJson(res);
@@ -902,42 +907,97 @@
     }
   }
 
+  // ---- raport pliku (Zadanie 2) -------------------------------------------------------------------
+  function showReportError(message) {
+    state.reportData = null;
+    clear($("report-tbody"));
+    $("report-table").hidden = true;
+    $("report-empty").hidden = true;
+    $("btn-download-report").hidden = true;
+    $("report-error-text").textContent = message;
+    $("report-error").hidden = false;
+  }
+
   function renderReport(report) {
-    const container = $("report-stats");
-    clear(container);
-    $("report-empty").hidden = !!report;
-    if (!report) return;
-    const items = [
-      ["report_file", report.file],
-      ["report_faces", report.faces],
-      ["report_plates", report.plates],
-      ["report_text", report.text],
-      ["report_speech", report.speech],
-      ["report_total", report.anonymized_total],
-    ];
-    items.forEach(([key, val]) => {
-      container.appendChild(
-        el("div", { className: "report-card" }, [
-          el("dt", { text: t(key) }),
-          el("dd", { text: val === undefined || val === null ? "" : val }),
+    const tbody = $("report-tbody");
+    const table = $("report-table");
+    const emptyBox = $("report-empty");
+    const errBox = $("report-error");
+    const downloadBtn = $("btn-download-report");
+
+    clear(tbody);
+    errBox.hidden = true;
+
+    const rows = L.buildReportRows(report);
+    if (rows.length === 0) {
+      state.reportData = null;
+      table.hidden = true;
+      downloadBtn.hidden = true;
+      emptyBox.hidden = false;
+      return;
+    }
+
+    state.reportData = report;
+    rows.forEach((row) => {
+      tbody.appendChild(
+        el("tr", {}, [
+          el("th", { text: t(row.key), attrs: { scope: "row" } }),
+          el("td", { text: row.value }),
         ])
       );
     });
+    emptyBox.hidden = true;
+    table.hidden = false;
+    downloadBtn.hidden = false;
   }
 
   async function fetchReport() {
     if (!state.jobId) return;
+    state.lastAction = "pobieranie raportu";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/report`);
+      if (res.status === 401) return;
       if (!res.ok) {
-        showGlobalStatus(t("err_action_failed"), true);
+        const msg =
+          res.status === 404
+            ? t("err_report_not_found")
+            : serverMessage(await readJson(res), "err_report_failed");
+        showReportError(msg);
         return;
       }
-      renderReport(await readJson(res));
+      const data = await readJson(res);
+      if (!data) {
+        showReportError(t("err_report_failed"));
+        return;
+      }
+      renderReport(data);
     } catch (err) {
-      showGlobalStatus(t("err_network"), true);
+      showReportError(t("err_report_network"));
     }
   }
+
+  $("btn-retry-report").addEventListener("click", () => {
+    if (state.jobId) fetchReport();
+  });
+
+  $("btn-download-report").addEventListener("click", () => {
+    if (!state.reportData) return;
+    const json = JSON.stringify(state.reportData, null, 2);
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    activeObjectUrls.add(url);
+    const link = el("a", {
+      attrs: {
+        href: url,
+        download: L.buildReportFilename(state.jobId),
+      },
+    });
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    activeObjectUrls.delete(url);
+  });
 
   // ---- formularz zadania ----------------------------------------------------------------------------
   $("input-file").addEventListener("change", (e) => {
@@ -989,6 +1049,7 @@
     formData.append("config", JSON.stringify(config));
     formData.append("file", state.selectedFile);
 
+    state.lastAction = "wysyłanie zadania";
     const submitBtn = $("btn-anonymize");
     submitBtn.disabled = true;
     let res;
@@ -1015,6 +1076,7 @@
     resetMediaPlayers();
     state.jobId = data.job_id;
     state.detections = [];
+    state.reportData = null;
     state.selectedDetId = null;
     state.previewStale = false;
     state.isRendering = false;
@@ -1065,6 +1127,7 @@
 
   async function updateDetectionStatus(detId, newStatus) {
     if (!state.jobId) return;
+    state.lastAction = "zmiana statusu wykrycia";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/detections/${encodeURIComponent(detId)}`, {
         method: "PATCH",
@@ -1087,12 +1150,13 @@
     }
   }
 
-  // ---- zatwierdzenie / odrzucenie zadania (własny modal zamiast confirm()) ----------------------------
+  // ---- zatwierdzenie / odrzucenie zadania (własny modal zamiast okna confirm) ----------------------------
   async function finishJob(action, successKey) {
     if (!state.jobId) {
       showGlobalStatus(t("err_no_job"), true);
       return;
     }
+    state.lastAction = action === "approve" ? "publikacja materiału" : "odrzucanie materiału";
     try {
       const res = await api(`/jobs/${encodeURIComponent(state.jobId)}/${action}`, { method: "POST" });
       const data = await readJson(res);
@@ -1152,6 +1216,7 @@
       showErr(t("err_no_job"));
       return;
     }
+    state.lastAction = "odzyskiwanie oryginału";
     const totp_code = $("restore-totp").value.trim();
     let res;
     try {
@@ -1333,6 +1398,13 @@
   document.querySelectorAll("input, select").forEach((c) => {
     const base = c.getAttribute("aria-describedby");
     if (base) c.dataset.baseDescribedby = base;
+  });
+
+  // przycisk Wstecz (bfcache): nie pokazuj danych poprzedniej sesji po wylogowaniu
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && !state.session) {
+      resetToLogin("");
+    }
   });
 
   loadTranslations().then(() => {
