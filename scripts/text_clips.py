@@ -66,9 +66,11 @@ def _drawtext(item: TextItem, workdir: Path, index: int, x_expr: str | None = No
 
 
 def _run(command: list[str]) -> None:
-    completed = subprocess.run(command, capture_output=True, check=False)
+    completed = subprocess.run(
+        command, capture_output=True, check=False, text=True, encoding="utf-8", errors="replace"
+    )
     if completed.returncode != 0:
-        raise RuntimeError(completed.stderr.decode("utf-8", "replace")[-300:])
+        raise RuntimeError(completed.stderr[-300:])
 
 
 def render_frame(

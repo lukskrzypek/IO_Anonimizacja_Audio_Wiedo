@@ -2,7 +2,8 @@
 
 Startuje serwer przez ``scripts/run_server.py`` (hasło główne z ``ANON_MASTER_PASSPHRASE``),
 zakłada redaktora i osobę uprawnioną, wgrywa 5-sekundowy klip, czeka aż prawdziwy worker
-doprowadzi zadanie do ``review``, koryguje detekcje, renderuje, sprawdza podgląd, zatwierdza
+doprowadzi zadanie do ``review``, sprawdza listę, koryguje detekcje, sprawdza blokadę publikacji
+przed renderem, renderuje, sprawdza podgląd, zatwierdza
 i robi restore (200) z prawdziwymi mapowaniami, a także zły token, zły plik, nagłówki oraz CSV.
 Serwer bez hasła ma się nie uruchomić.
 Wypisuje PASS albo FAIL dla każdego kroku. Kod wyjścia 1, gdy cokolwiek nie przejdzie.
@@ -106,6 +107,9 @@ def _sample(work: Path) -> Path:
             ],
             check=True,
             timeout=120,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         return clip
     sys.path.insert(0, str(REPO / "scripts"))
@@ -158,6 +162,7 @@ def main() -> int:
         env = os.environ.copy()
         env["ANON_DATA_DIR"] = str(work / "runtime")  # dane zadań poza repozytorium
         env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
         nopass = {k: v for k, v in env.items() if k != "ANON_MASTER_PASSPHRASE"}
         refused = subprocess.run(  # serwer bez hasła nie wstaje
             [sys.executable, str(REPO / "scripts" / "run_server.py"), "--no-prompt"],
@@ -185,6 +190,8 @@ def main() -> int:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         ready = _wait_ready(base, proc)
         _step(results, "start API", ready, base if ready else "serwer nie wstał")
@@ -221,6 +228,16 @@ def main() -> int:
                         break
                 time.sleep(1)
             _step(results, "status zadania review", seen == "review", seen or "brak")
+
+            listed = client.get("/jobs", headers=auth)
+            jobs = listed.json() if listed.status_code == 200 else []
+            _step(
+                results,
+                "GET /jobs zawiera zadanie w review",
+                isinstance(jobs, list)
+                and any(j.get("job_id") == job_id and j.get("status") == "review" for j in jobs),
+                f"HTTP {listed.status_code}",
+            )
 
             detections = client.get(f"/jobs/{job_id}/detections", headers=auth) if job_id else None
             found = (
@@ -284,6 +301,16 @@ def main() -> int:
             )
             stale = client.get(f"/jobs/{job_id}", headers=auth).json() if job_id else {}
             _step(results, "preview_stale po korekcie", stale.get("preview_stale") is True)
+
+            blocked = client.post(f"/jobs/{job_id}/approve", headers=auth) if job_id else None
+            _step(
+                results,
+                "approve przed renderem: 409 preview_stale",
+                blocked is not None
+                and blocked.status_code == 409
+                and blocked.json().get("code") == "preview_stale",
+                f"HTTP {blocked.status_code}" if blocked is not None else "brak zadania",
+            )
 
             rendered = client.post(f"/jobs/{job_id}/render", headers=auth) if job_id else None
             _step(

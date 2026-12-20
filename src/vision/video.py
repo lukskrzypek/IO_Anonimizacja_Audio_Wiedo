@@ -287,6 +287,9 @@ def _probe_video(path: str) -> _VideoMeta:
         completed = subprocess.run(
             command,
             capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=30,
             creationflags=_NO_WINDOW if sys.platform == "win32" else 0,
@@ -418,12 +421,15 @@ def _encoder_available(executable: str, name: str) -> bool:
         completed = subprocess.run(
             [executable, "-hide_banner", "-encoders"],
             capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=30,
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return completed.returncode == 0 and name.encode() in completed.stdout
+    return completed.returncode == 0 and name in completed.stdout
 
 
 def _probe_encode(executable: str, name: str) -> bool:
@@ -437,6 +443,9 @@ def _probe_encode(executable: str, name: str) -> bool:
         completed = subprocess.run(
             command,
             capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=20,
             creationflags=_NO_WINDOW if sys.platform == "win32" else 0,

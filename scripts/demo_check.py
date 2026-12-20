@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pre-flight przed pokazem: modele, ffmpeg, miejsce, konta, nagrania, port, zegar 2FA.
 
-    python scripts/demo_check.py
+    python scripts/demo_check.py [--data-dir data/demo-test]
 
 Każda pozycja to OK albo BRAK (albo UWAGA). Przy BRAK/UWAGA wypisywana jest komenda naprawy.
 Kod wyjścia: 0 = nic krytycznego, 1 = jest co najmniej jeden BRAK.
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import email.utils
+import os
 import shutil
 import subprocess
 import sys
@@ -21,9 +22,6 @@ from dataclasses import dataclass
 from datetime import UTC
 
 from demo_common import (
-    CREDS_FILE,
-    DEMO_DATA_DIR,
-    DEMO_SECURITY_DIR,
     DEMO_USERS,
     HOST,
     MIN_FREE_BYTES_DEMO,
@@ -31,8 +29,11 @@ from demo_common import (
     PROFILE,
     ROOT,
     VIDEO_STEMS,
+    activate_layout,
     classify_clock_skew,
+    current_layout,
     find_demo_recordings,
+    layout_from_data_dir,
     list_disk_jobs,
     live_clip_path,
     load_credentials,
@@ -88,11 +89,27 @@ def check_ffmpeg() -> list[Check]:
     return out
 
 
+def _doctor_env() -> dict[str, str]:
+    layout = current_layout()
+    env = os.environ.copy()
+    env.update(
+        {
+            "APP_PROFILE": PROFILE,
+            "ANON_DATA_DIR": str(layout.data_dir),
+            "ANON_SECURITY_DIR": str(layout.security_dir),
+            "PYTHONUTF8": "1",
+            "PYTHONIOENCODING": "utf-8",
+        }
+    )
+    return env
+
+
 def check_models() -> list[Check]:
     """Modele przez doctor.py (te same ścieżki i komunikaty naprawy)."""
     result = subprocess.run(  # noqa: S603
         [sys.executable, str(ROOT / "scripts" / "doctor.py"), "--profile", PROFILE],
         cwd=ROOT,
+        env=_doctor_env(),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -137,7 +154,8 @@ def check_models() -> list[Check]:
 
 
 def check_disk() -> list[Check]:
-    probe = DEMO_DATA_DIR if DEMO_DATA_DIR.exists() else ROOT
+    root = current_layout().root
+    probe = root if root.exists() else ROOT
     free = shutil.disk_usage(probe).free
     free_gb = free / 1024**3
     if free < MIN_FREE_BYTES_DEMO:
@@ -154,30 +172,31 @@ def check_disk() -> list[Check]:
 
 def check_accounts() -> list[Check]:
     out: list[Check] = []
+    layout = current_layout()
     creds = load_credentials()
     if creds is None:
         out.append(
             Check(
                 BRAK,
                 "poświadczenia demo",
-                f"brak {CREDS_FILE}",
+                f"brak {layout.creds_file}",
                 "python scripts/prepare_demo.py",
             )
         )
     else:
-        out.append(Check(OK, "poświadczenia demo", str(CREDS_FILE)))
-    if not DEMO_SECURITY_DIR.is_dir():
+        out.append(Check(OK, "poświadczenia demo", str(layout.creds_file)))
+    if not layout.security_dir.is_dir():
         out.append(
             Check(
                 BRAK,
                 "magazyn kont demo",
-                f"brak {DEMO_SECURITY_DIR}",
+                f"brak {layout.security_dir}",
                 "python scripts/prepare_demo.py",
             )
         )
         return out
     for login, role in DEMO_USERS:
-        if user_exists(DEMO_SECURITY_DIR, login):
+        if user_exists(layout.security_dir, login):
             out.append(Check(OK, f"konto {login}", role))
         else:
             out.append(
@@ -279,7 +298,7 @@ def check_backup_jobs() -> list[Check]:
                 Check(
                     UWAGA,
                     f"zadanie zapasowe {stem}",
-                    "brak w data/demo-runtime",
+                    f"brak w {current_layout().root}",
                     "python scripts/precompute_demo.py   # na noc, ok. 1,5–2 h na CPU",
                 )
             )
@@ -316,12 +335,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
-    parser.parse_args(argv)
+    parser.add_argument(
+        "--data-dir",
+        default="data/demo-runtime",
+        help="korzeń pokazu/próby (jobs/, security/, logs/, live/)",
+    )
+    args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     print(f"demo_check: profil {PROFILE}, GUI http://{HOST}:{PORT}/\n")
-    return _print_checks(run_checks())
+    previous = activate_layout(layout_from_data_dir(args.data_dir))
+    try:
+        return _print_checks(run_checks())
+    finally:
+        activate_layout(previous)
 
 
 if __name__ == "__main__":

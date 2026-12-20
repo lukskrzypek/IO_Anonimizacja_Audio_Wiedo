@@ -74,8 +74,7 @@ data/runtime/
 data/job-*/
 # Katalogi pokazu (konta, zadania zapasowe, klip na żywo) — poza repo
 data/demo-runtime/
-data/demo-security/
-data/demo-live/
+data/demo-test/
 output/
 outputs/
 tmp/

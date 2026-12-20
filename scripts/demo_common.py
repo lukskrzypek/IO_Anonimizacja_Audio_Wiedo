@@ -12,18 +12,15 @@ import secrets
 import socket
 import sqlite3
 import string
+import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES_DIR = ROOT / "data" / "samples"
-DEMO_DATA_DIR = ROOT / "data" / "demo-runtime"
-DEMO_SECURITY_DIR = ROOT / "data" / "demo-security"
-DEMO_LIVE_DIR = ROOT / "data" / "demo-live"
-CREDS_FILE = DEMO_SECURITY_DIR / "demo_credentials.json"
-JOBS_INDEX = DEMO_DATA_DIR / "demo_jobs.json"
-PRECOMPUTE_LOG = DEMO_DATA_DIR / "logs" / "precompute.log"
+DEMO_ROOT = ROOT / "data" / "demo-runtime"
 LIVE_CLIP_NAME = "live_10s.mp4"
 
 HOST = "127.0.0.1"
@@ -42,13 +39,137 @@ MIN_FREE_BYTES_DEMO = 5 * 1024**3  # dwa nagrania + wyniki + zapas
 CLOCK_SKEW_BRAK_S = 20.0
 CLOCK_SKEW_UWAGA_S = 5.0
 
+WINDOWS_SECRET_PERM_NOTE = (
+    "Windows: chmod 0600 nie ogranicza ACL (liczy się tylko flaga tylko-do-odczytu). "
+    "Ochronę dają uprawnienia NTFS profilu użytkownika. Trzymaj katalog demo w profilu, "
+    "nie nadawaj dostępu innym kontom i nie wysyłaj plików z hasłem poza ten komputer."
+)
+
+
+@dataclass(frozen=True)
+class DemoLayout:
+    """Ścieżki jednego korzenia pokazu albo próby.
+
+    ``<korzeń>/jobs`` = ANON_DATA_DIR i ``<korzeń>/security`` = ANON_SECURITY_DIR (rodzeństwo,
+    nigdy jedno w drugim); obok ``logs``, ``live``, ``set_env.ps1``, ``demo_jobs.json``.
+    """
+
+    root: Path
+    data_dir: Path
+    security_dir: Path
+    live_dir: Path
+    creds_file: Path
+    jobs_index: Path
+    precompute_log: Path
+    set_env_ps1: Path
+    isolated: bool
+
+
+_ACTIVE_LAYOUT: DemoLayout | None = None
+
+
+def build_layout(root: Path) -> DemoLayout:
+    security_dir = root / "security"
+    return DemoLayout(
+        root=root,
+        data_dir=root / "jobs",
+        security_dir=security_dir,
+        live_dir=root / "live",
+        creds_file=security_dir / "demo_credentials.json",
+        jobs_index=root / "demo_jobs.json",
+        precompute_log=root / "logs" / "precompute.log",
+        set_env_ps1=root / "set_env.ps1",
+        isolated=root != DEMO_ROOT.resolve(),
+    )
+
+
+def default_demo_layout() -> DemoLayout:
+    return build_layout(DEMO_ROOT.resolve())
+
+
+def resolve_data_dir(value: str | Path | None) -> Path:
+    """Korzeń z ``--data-dir`` względem korzenia repo, gdy nie jest bezwzględny."""
+    if value is None or str(value).strip() == "":
+        return DEMO_ROOT.resolve()
+    path = Path(value)
+    if not path.is_absolute():
+        path = ROOT / path
+    return path.resolve()
+
+
+def layout_from_data_dir(value: str | Path | None) -> DemoLayout:
+    """Domyślny pokaz albo izolowana próba w podanym korzeniu."""
+    return build_layout(resolve_data_dir(value))
+
+
+def current_layout() -> DemoLayout:
+    return _ACTIVE_LAYOUT if _ACTIVE_LAYOUT is not None else default_demo_layout()
+
+
+def activate_layout(layout: DemoLayout) -> DemoLayout:
+    """Ustawia aktywny układ ścieżek. Zwraca poprzedni (do przywrócenia w testach)."""
+    global _ACTIVE_LAYOUT
+    previous = current_layout()
+    _ACTIVE_LAYOUT = layout
+    return previous
+
+
+def write_text_lf(path: Path, text: str) -> None:
+    """Zapis UTF-8 bez BOM, końce linii LF."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    path.write_bytes(normalized.encode("utf-8"))
+
+
+def restrict_secret_file(path: Path) -> None:
+    """Ogranicza odczyt pliku tam, gdzie system honoruje tryb POSIX."""
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
+def restrict_secret_dir(path: Path) -> None:
+    try:
+        path.chmod(0o700)
+    except OSError:
+        pass
+
+
+def secret_perm_note() -> str:
+    if os.name == "nt":
+        return WINDOWS_SECRET_PERM_NOTE
+    return "Plik z hasłem i sekretami ma uprawnienia 0600 (odczyt tylko dla właściciela)."
+
+
+def git_check_ignore(path: Path) -> bool | None:
+    """True = ignorowany, False = nieignorowany, None = git niedostępny albo błąd."""
+    try:
+        result = subprocess.run(  # noqa: S603
+            ["git", "check-ignore", "-q", "--", str(path)],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except OSError:
+        return None
+    if result.returncode == 0:
+        return True
+    if result.returncode == 1:
+        return False
+    return None
+
 
 def demo_env(creds: dict[str, Any] | None = None) -> dict[str, str]:
     """Zmienne sesji demo. Hasło główne tylko gdy podano poświadczenia."""
+    layout = current_layout()
     env = {
         "APP_PROFILE": PROFILE,
-        "ANON_DATA_DIR": str(DEMO_DATA_DIR),
-        "ANON_SECURITY_DIR": str(DEMO_SECURITY_DIR),
+        "ANON_DATA_DIR": str(layout.data_dir),
+        "ANON_SECURITY_DIR": str(layout.security_dir),
     }
     if creds is not None:
         env["ANON_MASTER_PASSPHRASE"] = str(creds["master_passphrase"])
@@ -60,15 +181,42 @@ def apply_demo_env(creds: dict[str, Any] | None = None) -> None:
         os.environ[key] = value
 
 
-def powershell_env_lines(creds: dict[str, Any] | None = None) -> list[str]:
-    lines = [
+def powershell_env_lines() -> list[str]:
+    """Linie PowerShell bez hasła głównego (hasło nie trafia do konsoli)."""
+    layout = current_layout()
+    return [
         f'$env:APP_PROFILE = "{PROFILE}"',
-        f'$env:ANON_DATA_DIR = "{DEMO_DATA_DIR}"',
-        f'$env:ANON_SECURITY_DIR = "{DEMO_SECURITY_DIR}"',
+        f'$env:ANON_DATA_DIR = "{layout.data_dir}"',
+        f'$env:ANON_SECURITY_DIR = "{layout.security_dir}"',
     ]
-    if creds is not None:
-        lines.append(f'$env:ANON_MASTER_PASSPHRASE = "{creds["master_passphrase"]}"')
-    return lines
+
+
+def passphrase_console_hint() -> str:
+    layout = current_layout()
+    return (
+        "Hasło główne nie jest wypisywane. Na prawdziwych danych uruchom "
+        "`python scripts/run_server.py` (bez --no-prompt) i wpisz hasło z pliku "
+        f"{layout.creds_file}."
+    )
+
+
+def write_set_env_ps1(creds: dict[str, Any], path: Path | None = None) -> Path:
+    """Zapisuje zmienne sesji, w tym hasło główne, do pliku poza repo."""
+    layout = current_layout()
+    target = path if path is not None else layout.set_env_ps1
+    passphrase = str(creds["master_passphrase"]).replace("'", "''")
+    lines = [
+        "# Lokalne zmienne pokazu. Nie commituj i nie wysyłaj poza ten komputer.",
+        f'$env:APP_PROFILE = "{PROFILE}"',
+        f'$env:ANON_DATA_DIR = "{layout.data_dir}"',
+        f'$env:ANON_SECURITY_DIR = "{layout.security_dir}"',
+        "# Hasło główne tylko do automatyzacji (--no-prompt). Na pokazie użyj getpass.",
+        f"$env:ANON_MASTER_PASSPHRASE = '{passphrase}'",
+        "",
+    ]
+    write_text_lf(target, "\n".join(lines))
+    restrict_secret_file(target)
+    return target
 
 
 def random_secret(length: int) -> str:
@@ -98,11 +246,11 @@ def find_demo_recordings(samples_dir: Path | None = None) -> dict[str, Path | No
 
 
 def live_clip_path() -> Path:
-    return DEMO_LIVE_DIR / LIVE_CLIP_NAME
+    return current_layout().live_dir / LIVE_CLIP_NAME
 
 
 def load_credentials(path: Path | None = None) -> dict[str, Any] | None:
-    target = path if path is not None else CREDS_FILE
+    target = path if path is not None else current_layout().creds_file
     if not target.is_file():
         return None
     try:
@@ -126,14 +274,11 @@ def load_credentials(path: Path | None = None) -> dict[str, Any] | None:
 
 
 def save_credentials(data: dict[str, Any], path: Path | None = None) -> Path:
-    target = path if path is not None else CREDS_FILE
-    target.parent.mkdir(parents=True, exist_ok=True)
+    target = path if path is not None else current_layout().creds_file
+    restrict_secret_dir(target.parent)
     payload = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-    target.write_text(payload, encoding="utf-8")
-    try:
-        target.chmod(0o600)
-    except OSError:
-        pass
+    write_text_lf(target, payload)
+    restrict_secret_file(target)
     return target
 
 
@@ -154,7 +299,7 @@ def user_exists(security_dir: Path, login: str) -> bool:
 
 def list_disk_jobs(data_dir: Path | None = None) -> list[dict[str, Any]]:
     """Zadania z dysku: id, status, display_name. Bez treści detekcji."""
-    root = (data_dir if data_dir is not None else DEMO_DATA_DIR) / "jobs"
+    root = (data_dir if data_dir is not None else current_layout().data_dir) / "jobs"
     if not root.is_dir():
         return []
     found: list[dict[str, Any]] = []
@@ -189,7 +334,7 @@ def list_disk_jobs(data_dir: Path | None = None) -> list[dict[str, Any]]:
 
 
 def load_jobs_index(path: Path | None = None) -> dict[str, Any]:
-    target = path if path is not None else JOBS_INDEX
+    target = path if path is not None else current_layout().jobs_index
     if not target.is_file():
         return {"jobs": {}}
     try:
@@ -205,9 +350,8 @@ def load_jobs_index(path: Path | None = None) -> dict[str, Any]:
 
 
 def save_jobs_index(data: dict[str, Any], path: Path | None = None) -> None:
-    target = path if path is not None else JOBS_INDEX
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    target = path if path is not None else current_layout().jobs_index
+    write_text_lf(target, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
 def resume_action(status: str | None) -> str:

@@ -236,12 +236,15 @@ def _probe(path: Path) -> dict[str, Any]:
     return data
 
 
-def _run(command: list[str]) -> subprocess.CompletedProcess[bytes]:
+def _run(command: list[str]) -> subprocess.CompletedProcess[str]:
     flags = _NO_WINDOW if sys.platform == "win32" else 0
     try:
         completed = subprocess.run(
             command,
             capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=120,
             creationflags=flags,

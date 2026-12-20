@@ -22,7 +22,7 @@ Gałąź robocza A: `a/tydzien-3`. Tagi tygodnia 2: `tydzien-2-przed-naprawa` (`
 
 Z czystego klonu, w PowerShell (5.1 lub 7), w katalogu repozytorium. Wybierz **jedną** ścieżkę:
 `cpu` (laptop, profil `dev`) albo `gpu` (komputer z RTX, profil `gpu`). Nigdy obu w jednym venv.
-Potrzebne: Python 3.11+ (launcher `py`), FFmpeg z `ffprobe` na `PATH` (`winget install Gyan.FFmpeg`), internet w kroku 3.
+Potrzebne: Python 3.11 lub nowszy (sprawdzone na 3.13), launcher `py`, FFmpeg z `ffprobe` na `PATH` (`winget install Gyan.FFmpeg`), internet w kroku 3.
 
 **1. Środowisko wirtualne**
 
@@ -90,22 +90,24 @@ Szczegóły i opis extras niżej. Przy problemach: `python scripts/doctor.py` m�
 ## Szybki start dla demo
 
 Pokaz na nagraniach prowadzącego (`data/samples/video1.*`, `video2.*`, poza repo). Pełny scenariusz: `docs/demo.md`.
-Katalogi pokazu (`data/demo-runtime/`, `data/demo-security/`, `data/demo-live/`) są w `.gitignore`.
+Katalogi pokazu (`data/demo-runtime/`, `data/demo-test/`; w środku `jobs/`, `security/`, `logs/`, `live/`) są w `.gitignore`.
 
 ```powershell
-python scripts/prepare_demo.py          # konta editor/authorized, doctor, komendy startu; hasła wypisane raz
+python scripts/prepare_demo.py          # konta editor/authorized, doctor, komendy startu; sekrety tylko w pliku lokalnym
 python scripts/precompute_demo.py       # na noc: oba nagrania przez API do stanu review (wznawianie po przerwaniu)
 python scripts/demo_check.py            # pre-flight: modele, ffmpeg, miejsce, konta, nagrania, port, zegar 2FA
 ```
 
 `prepare_demo.py` nie nadpisuje istniejących kont bez `--force`. `precompute_demo.py --fresh` wysyła nagrania od zera.
+`--input` i `--data-dir` (KORZEŃ próby, np. `data/demo-test/`) służą do próby; `--dry-run` nic nie wysyła.
 Na CPU pełne video1 trwa ok. 28 min, video2 ok. 77 min — na żywo podczas pokazu tylko klip ok. 10 s z zakresem audio
-(`data/demo-live/live_10s.mp4`). Start serwera demo: zmienne wypisane przez `prepare_demo.py`, potem
-`python scripts/run_server.py --no-prompt`, GUI `http://127.0.0.1:8000/`.
+(`data/demo-runtime/live/live_10s.mp4`). Start serwera na prawdziwych danych: katalogi z `prepare_demo.py`, potem
+`python scripts/run_server.py` (hasło przez `getpass`, bez `--no-prompt`), GUI `http://127.0.0.1:8000/`.
 
-*Sprawdzone 2026-12-19: `prepare_demo.py` (konta, doctor 0 BRAK, klip 10 s), ponowne uruchomienie bez nadpisania kont,
-`demo_check.py` (port 8000 był zajęty przez wcześniejszy serwer — zgodnie ze sprawdzeniem).
-`precompute_demo.py` na pełnych nagraniach w tej sesji nie był uruchamiany (ok. 1,5–2 h na CPU).*
+*Sprawdzone 2026-12-19: `prepare_demo.py` (konta pominięte przy ponownym uruchomieniu, doctor 0 BRAK, sekrety nie w konsoli),
+`precompute_demo.py --dry-run` (video1/video2, ścieżka pliku z hasłem, `git check-ignore`).
+`precompute_demo.py` na pełnych nagraniach w tej sesji nie był uruchamiany (ok. 1,5–2 h na CPU).
+Próba `--input` / `--data-dir data/demo-test` sprawdzona testem z atrapą klienta, nie na prawdziwym workerze.*
 
 ## Instalacja (szczegóły)
 

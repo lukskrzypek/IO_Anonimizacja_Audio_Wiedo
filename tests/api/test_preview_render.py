@@ -185,6 +185,22 @@ def test_preview_token_masked_in_access_log():
 
 
 # --- render -----------------------------------------------------------------------------
+def test_approve_blocks_stale_preview_and_active_render(client, headers, worker, data_dir):
+    url = f"/jobs/{RESTORE_JOB}"
+    _manual(client, headers)
+    blocked = client.post(f"{url}/approve", headers=headers)
+    assert assert_error(blocked, 409, "preview_stale")["message_pl"] == (
+        "Zmiany nie są jeszcze zastosowane w podglądzie. Najpierw wybierz „Zastosuj zmiany”."
+    )
+    worker.mode = "hold"
+    assert client.post(f"{url}/render", headers=headers).status_code == 202
+    assert_error(client.post(f"{url}/approve", headers=headers), 409, "render_in_progress")
+    assert not (data_dir / "published" / RESTORE_JOB).exists()
+    worker.release()
+    wait_for_status(client, headers, RESTORE_JOB, "review")
+    assert client.post(f"{url}/approve", headers=headers).status_code == 200
+
+
 def test_render_cycle_review_running_review(client, headers, worker):
     worker.mode = "hold"
     resp = client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers)

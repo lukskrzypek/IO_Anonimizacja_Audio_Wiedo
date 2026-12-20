@@ -9,9 +9,12 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi.testclient import TestClient
 
+import api.main as api_main
 from api import store
-from tests.api.conftest import EDITOR, add_job, assert_error, session_headers
+from core import jobstate
+from tests.api.conftest import EDITOR, RESTORE_JOB, add_job, assert_error, session_headers
 
 
 @pytest.fixture
@@ -26,6 +29,8 @@ def _status(client, headers, job_id):
 
 
 def test_get_is_pure_and_repeatable(client, headers, job_clock):
+    # Pomiędzy GET-ami kolejka mogłaby niezależnie zmienić queued na running.
+    client.app.state.queue.stop()
     job_id = add_job(job_clock, status="queued")
     before = store.JOBS.snapshot(job_id)
     answers = [_status(client, headers, job_id) for _ in range(10)]
@@ -36,8 +41,6 @@ def test_get_is_pure_and_repeatable(client, headers, job_clock):
 
 
 def test_progress_comes_from_state_file_not_from_time_or_reads(client, headers, job_clock):
-    from core import jobstate
-
     job_id = add_job(job_clock, status="running", progress=40)
     for _ in range(20):  # wiele odczytów i upływ czasu nie posuwają postępu
         job_clock["t"] += 100
@@ -93,10 +96,36 @@ def test_reject_then_everything_is_final(client, headers, job_clock):
     assert _status(client, headers, job_id)["status"] == "rejected"
 
 
+@pytest.mark.parametrize(("action", "status"), [("approve", "published"), ("reject", "rejected")])
+def test_decision_survives_restart(accounts, monkeypatch, worker, action, status):
+    directory = store.JOBS.job_dir(RESTORE_JOB)
+    with TestClient(api_main.app) as client:
+        headers = session_headers(client, accounts, EDITOR)
+        assert client.post(f"/jobs/{RESTORE_JOB}/{action}", headers=headers).status_code == 200
+    assert not store.JOBS.mark_running(RESTORE_JOB)  # spóźniona próba wznowienia przez kolejkę
+    assert jobstate.read_state(directory)["status"] == status
+    assert "final_state" not in jobstate.read_json(directory / jobstate.JOB_FILE)
+    monkeypatch.setattr(api_main, "JOBS", store.JobStore())
+    accounts.next_step()
+    with TestClient(api_main.app) as restarted:
+        headers = session_headers(restarted, accounts, EDITOR)
+        assert _status(restarted, headers, RESTORE_JOB)["status"] == status
+        assert restarted.get("/jobs", headers=headers).json()[0]["status"] == status
+    assert not worker.calls
+
+
+@pytest.mark.parametrize("status", ["published", "rejected"])
+def test_migrate_legacy_decision_on_restart(status):
+    directory = store.JOBS.job_dir(RESTORE_JOB)
+    path = directory / jobstate.JOB_FILE
+    jobstate.atomic_write_json(path, {**jobstate.read_json(path), "final_state": status})
+    store.JOBS.recover_after_restart()
+    assert jobstate.read_state(directory)["status"] == status
+    assert "final_state" not in jobstate.read_json(path)
+
+
 def test_early_approve_does_not_revert_later(client, headers, job_clock):
     """Regresja z przeglądu: approve przed review nie może zostać cofnięty ani nadpisany."""
-    from core import jobstate
-
     job_id = add_job(job_clock, status="running", progress=50)
     assert client.post(f"/jobs/{job_id}/approve", headers=headers).status_code == 409
     jobstate.update_state(store.JOBS.job_dir(job_id), status="review", progress=100)

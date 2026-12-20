@@ -3,10 +3,9 @@
 Układ katalogu ``<dane>/jobs/<job_id>/``:
 
 * ``input.<ext>``: wgrany plik (bez nazwy klienta).
-* ``job.json``: rekord zadania, zapisuje go **API** (konfiguracja, nazwa do wyświetlenia,
-  decyzje redaktora, wersje podglądu).
-* ``state.json``: stan przetwarzania, zapisuje go **worker** (i kolejka, gdy worker nie żyje).
-  Jeden zapisujący na plik, więc bez blokad międzyprocesowych.
+* ``job.json``: rekord zadania, zapisuje go **API** (konfiguracja, nazwa, wersje podglądu).
+* ``state.json``: wspólny stan zadania. Worker zapisuje postęp do przejścia w ``review``,
+  potem API zapisuje decyzję redaktora. Kolejka obsługuje przerwane zadania.
 * ``detections.json``: lista detekcji (worker po zakończeniu, potem API przy korekcie).
 * ``output.<ext>``: wynik pipeline.
 
@@ -34,7 +33,10 @@ STATUS_QUEUED = "queued"
 STATUS_RUNNING = "running"
 STATUS_REVIEW = "review"
 STATUS_ERROR = "error"
-WORKER_STATUSES = frozenset({STATUS_QUEUED, STATUS_RUNNING, STATUS_REVIEW, STATUS_ERROR})
+STATUS_PUBLISHED = "published"
+STATUS_REJECTED = "rejected"
+DECISIONS = frozenset({STATUS_PUBLISHED, STATUS_REJECTED})
+JOB_STATUSES = DECISIONS | {STATUS_QUEUED, STATUS_RUNNING, STATUS_REVIEW, STATUS_ERROR}
 
 MSG_INTERRUPTED = "Przerwano."
 MSG_WORKER_DIED = "Przetwarzanie zostało nieoczekiwanie przerwane."
@@ -100,7 +102,7 @@ def read_state(job_dir: Path) -> dict[str, Any]:
     """Stan z dysku; uszkodzony lub brakujący plik daje stan ``error`` (nigdy wyjątek)."""
     try:
         data = read_json(job_dir / STATE_FILE)
-        if not isinstance(data, dict) or data.get("status") not in WORKER_STATUSES:
+        if not isinstance(data, dict) or data.get("status") not in JOB_STATUSES:
             raise ValueError("state")
         progress = data.get("progress", 0)
         data["progress"] = max(0, min(100, int(progress))) if isinstance(progress, int) else 0

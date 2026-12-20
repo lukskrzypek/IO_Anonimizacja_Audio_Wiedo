@@ -1,4 +1,4 @@
-"""API (FastAPI) zgodne z CONTRACTS v0.6. Przetwarzanie i render w procesie roboczym."""
+"""API (FastAPI) zgodne z CONTRACTS v0.7. Przetwarzanie i render w procesie roboczym."""
 
 from __future__ import annotations
 
@@ -39,7 +39,9 @@ from .schemas import (
     DetectionCreate,
     DetectionUpdate,
     FileReport,
+    JobStatus,
     JobStatusResponse,
+    JobSummary,
     LoginRequest,
     PreviewLinkResponse,
     RestoreRequest,
@@ -115,7 +117,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         queue.stop()
 
 
-app = FastAPI(title="System Anonimizacji Wideo i Audio (API v0.3)", lifespan=lifespan)
+app = FastAPI(title="System Anonimizacji Wideo i Audio", version="0.7", lifespan=lifespan)
 register_error_handlers(app)
 add_security_headers(app)
 
@@ -242,6 +244,19 @@ async def create_job(request: Request) -> dict[str, str]:
     if queue is not None:
         queue.notify()
     return {"job_id": str(job_id)}
+
+
+@protected.get("/jobs")
+def list_jobs(
+    status: JobStatus | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 50
+) -> list[JobSummary]:
+    """Wszyscy zalogowani użytkownicy widzą zadania całego zespołu."""
+    started = time.perf_counter()
+    jobs = JOBS.list_jobs(status, limit)
+    perf_logger.info(
+        "perf stage=list_jobs count=%d seconds=%.6f", len(jobs), time.perf_counter() - started
+    )
+    return jobs
 
 
 @protected.get("/jobs/{job_id}", response_model=JobStatusResponse, response_model_exclude_none=True)

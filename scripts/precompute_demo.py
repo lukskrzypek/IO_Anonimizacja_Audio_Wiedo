@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Wynik zapasowy pokazu: oba nagrania przez prawdziwe API i worker, na noc.
+"""Wynik zapasowy pokazu: nagrania przez prawdziwe API i worker, na noc.
 
     python scripts/precompute_demo.py
     python scripts/precompute_demo.py --fresh
+    python scripts/precompute_demo.py --input clip.mp4 --data-dir data/demo-test --dry-run
 
-Wysyła ``video1`` i ``video2`` (język ``en``, zakres ``face,txt,audio``), czeka na status
-``review`` i zapisuje identyfikatory w ``data/demo-runtime/demo_jobs.json``. Log postępu:
-``data/demo-runtime/logs/precompute.log``. Po przerwaniu wznawia: zadanie w ``review``
+Bez ``--input`` wysyła ``video1`` i ``video2`` (język ``en``, zakres ``face,txt,audio``).
+``--input`` (powtarzalny) zastępuje tę listę; nazwa zadania pochodzi z nazwy pliku.
+Czeka na status ``review`` i zapisuje identyfikatory w ``<korzeń>/demo_jobs.json``.
+Log postępu: ``<korzeń>/logs/precompute.log``. Po przerwaniu wznawia: zadanie w ``review``
 pomija, ``queued``/``running`` doczekuje, ``error`` wysyła ponownie.
 
 ``--fresh`` ignoruje wcześniejsze zadania zapasowe i wysyła nagrania od zera.
+``--dry-run`` wypisuje plan (pliki, log, ścieżka pliku z hasłem, git check-ignore) i nic nie wysyła.
+``--data-dir`` wskazuje KORZEŃ (domyślnie ``data/demo-runtime/``): ``jobs/``, ``security/``,
+``logs/``, ``live/``. Inny korzeń izoluje też konta i plik haseł.
 
-Wymaga wcześniejszego ``python scripts/prepare_demo.py``. Jeśli serwer demo nie działa,
-skrypt startuje ``run_server.py`` i zatrzymuje go na końcu. Zadania zostają na dysku.
+Wymaga wcześniejszego ``python scripts/prepare_demo.py`` (z tym samym ``--data-dir``).
+Jeśli serwer demo nie działa, skrypt startuje ``run_server.py`` i zatrzymuje go na końcu.
+Zadania zostają na dysku. Hasło główne i sekrety 2FA nie są wypisywane.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -32,15 +39,15 @@ from demo_common import (
     BACKUP_LANGUAGE,
     BACKUP_RETENTION_DAYS,
     BACKUP_SCOPE,
-    DEMO_DATA_DIR,
     HOST,
-    JOBS_INDEX,
     PORT,
-    PRECOMPUTE_LOG,
     ROOT,
-    VIDEO_STEMS,
+    activate_layout,
     apply_demo_env,
+    current_layout,
     find_demo_recordings,
+    git_check_ignore,
+    layout_from_data_dir,
     list_disk_jobs,
     load_credentials,
     load_jobs_index,
@@ -55,10 +62,11 @@ SERVER_READY_S = 40.0
 
 
 def _log(message: str) -> None:
-    PRECOMPUTE_LOG.parent.mkdir(parents=True, exist_ok=True)
+    log_path = current_layout().precompute_log
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {message}"
     print(line, flush=True)
-    with PRECOMPUTE_LOG.open("a", encoding="utf-8") as handle:
+    with log_path.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(line + "\n")
 
 
@@ -85,6 +93,24 @@ def _wait_ready(proc: subprocess.Popen[str] | None) -> bool:
     return False
 
 
+STDERR_TAIL_CHARS = 400
+
+
+def _server_failure_message(proc: subprocess.Popen[str]) -> str:
+    """Czytelny komunikat z końcówką stderr (bez tracebacku kodeka)."""
+    err = ""
+    if proc.stderr is not None:
+        try:
+            err = proc.stderr.read()
+        except (OSError, ValueError, UnicodeError):
+            err = ""
+    err = err.strip()[-STDERR_TAIL_CHARS:].strip()
+    message = "Serwer demo nie wstał."
+    if err:
+        message += f" Ostatnie linie stderr:\n{err}"
+    return message
+
+
 def _start_server(creds: dict[str, Any]) -> subprocess.Popen[str] | None:
     if _server_up():
         _log("Serwer już działa — korzystam z niego.")
@@ -99,6 +125,7 @@ def _start_server(creds: dict[str, Any]) -> subprocess.Popen[str] | None:
     env.update({key: os.environ[key] for key in os.environ if key.startswith("ANON_")})
     env["APP_PROFILE"] = os.environ.get("APP_PROFILE", "dev")
     env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
     _log("Startuję serwer demo (run_server.py --no-prompt).")
     proc = subprocess.Popen(  # noqa: S603
         [
@@ -116,13 +143,12 @@ def _start_server(creds: dict[str, Any]) -> subprocess.Popen[str] | None:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if not _wait_ready(proc):
-        err = ""
-        if proc.stderr is not None:
-            err = proc.stderr.read()[-400:]
-        proc.kill()
-        raise RuntimeError(f"Serwer demo nie wstał. {err}".strip())
+        proc.kill()  # najpierw zabij: read() na żywym procesie blokowałby bez końca
+        raise RuntimeError(_server_failure_message(proc))
     _log("Serwer demo gotowy.")
     return proc
 
@@ -238,8 +264,58 @@ def _wait_review(client: httpx.Client, token: str, job_id: str, label: str) -> s
     return "timeout"
 
 
+def _resolve_input_path(raw: str) -> Path:
+    path = Path(raw)
+    if not path.is_absolute():
+        cwd_candidate = (Path.cwd() / path).resolve()
+        root_candidate = (ROOT / path).resolve()
+        if cwd_candidate.is_file():
+            return cwd_candidate
+        if root_candidate.is_file():
+            return root_candidate
+        return cwd_candidate
+    return path.resolve()
+
+
+def resolve_jobs(inputs: list[str] | None) -> tuple[list[tuple[str, Path]], str | None]:
+    """Lista (nazwa zadania, plik). Nazwa = stem pliku. Błąd jako drugi element."""
+    if not inputs:
+        recordings = find_demo_recordings()
+        missing = [stem for stem, path in recordings.items() if path is None]
+        if missing:
+            return [], "Brak nagrań: " + ", ".join(f"data/samples/{s}.*" for s in missing)
+        jobs: list[tuple[str, Path]] = []
+        for stem, path in recordings.items():
+            assert path is not None
+            jobs.append((stem, path))
+        return jobs, None
+
+    jobs = []
+    seen: set[str] = set()
+    for raw in inputs:
+        path = _resolve_input_path(raw)
+        if not path.is_file():
+            return [], f"Brak pliku wejściowego: {raw}"
+        if path.suffix.lower() not in {".mp4", ".mov", ".mp3"}:
+            return [], f"Nieobsługiwane rozszerzenie: {path.name}"
+        stem = path.stem
+        if not stem:
+            return [], f"Nie można ustalić nazwy zadania z pliku: {path.name}"
+        if stem in seen:
+            return [], f"Powtórzona nazwa zadania '{stem}' (dwa pliki o tym samym rdzeniu)."
+        seen.add(stem)
+        jobs.append((stem, path))
+    return jobs, None
+
+
 def _resolve_existing(
-    client: httpx.Client, token: str, stem: str, index: dict[str, Any], *, fresh: bool
+    client: httpx.Client,
+    token: str,
+    stem: str,
+    source: Path,
+    index: dict[str, Any],
+    *,
+    fresh: bool,
 ) -> tuple[str, str | None]:
     """Zwraca (akcja, job_id)."""
     if fresh:
@@ -248,8 +324,7 @@ def _resolve_existing(
     job_id = str(entry.get("job_id", "")) if isinstance(entry, dict) else ""
     if not job_id:
         # Szukaj na dysku po nazwie pliku (wznowienie bez indeksu).
-        source = find_demo_recordings()[stem]
-        wanted = source.name if source is not None else f"{stem}.mp4"
+        wanted = source.name
         for item in list_disk_jobs():
             if item["display_name"] == wanted and item["status"] in {
                 "review",
@@ -266,47 +341,120 @@ def _resolve_existing(
     return resume_action(status), job_id
 
 
-def main(argv: list[str] | None = None) -> int:
+def _print_dry_run(jobs: list[tuple[str, Path]]) -> None:
+    layout = current_layout()
+    print("dry-run: nic nie zostanie wysłane i serwer nie wystartuje.")
+    print("Do wysłania:")
+    for stem, path in jobs:
+        print(f"  zadanie '{stem}': {path}")
+    print(f"Log: {layout.precompute_log}")
+    print(f"Plik z hasłem głównym: {layout.creds_file}")
+    ignored = git_check_ignore(layout.creds_file)
+    if ignored is True:
+        print("git check-ignore: plik z hasłem jest ignorowany przez git.")
+    elif ignored is False:
+        print("git check-ignore: plik z hasłem NIE jest ignorowany przez git.")
+    else:
+        print("git check-ignore: nie udało się sprawdzić (git niedostępny albo błąd).")
+    print(f"Korzeń: {layout.root}")
+    print(f"Katalog danych: {layout.data_dir}")
+    print(f"Katalog kont: {layout.security_dir}")
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    client_factory: Callable[[], Any] | None = None,
+    start_server_fn: Callable[[dict[str, Any]], subprocess.Popen[str] | None] | None = None,
+) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
     parser.add_argument(
         "--fresh",
         action="store_true",
-        help="pomiń zadania zapasowe i wyślij oba nagrania od zera",
+        help="pomiń zadania zapasowe i wyślij nagrania od zera",
+    )
+    parser.add_argument(
+        "--input",
+        action="append",
+        default=None,
+        metavar="PLIK",
+        help="plik do wysłania (powtarzalny); bez tej opcji: video1 i video2",
+    )
+    parser.add_argument(
+        "--data-dir",
+        default="data/demo-runtime",
+        help="korzeń pokazu/próby (jobs/, security/, logs/, live/; domyślnie data/demo-runtime)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="wypisz plan bez wysyłania i bez startu serwera",
     )
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
 
+    previous = activate_layout(layout_from_data_dir(args.data_dir))
+    try:
+        return _main_with_layout(
+            args,
+            client_factory=client_factory,
+            start_server_fn=start_server_fn,
+        )
+    finally:
+        activate_layout(previous)
+
+
+def _main_with_layout(
+    args: argparse.Namespace,
+    *,
+    client_factory: Callable[[], Any] | None,
+    start_server_fn: Callable[[dict[str, Any]], subprocess.Popen[str] | None] | None,
+) -> int:
+    layout = current_layout()
+    jobs, error = resolve_jobs(args.input)
+    if error:
+        print(error, file=sys.stderr)
+        return 1
+
+    if args.dry_run:
+        _print_dry_run(jobs)
+        return 0
+
     creds = load_credentials()
     if creds is None:
-        print("Brak poświadczeń demo. Najpierw: python scripts/prepare_demo.py", file=sys.stderr)
-        return 1
-    recordings = find_demo_recordings()
-    missing = [stem for stem, path in recordings.items() if path is None]
-    if missing:
-        print("Brak nagrań: " + ", ".join(f"data/samples/{s}.*" for s in missing), file=sys.stderr)
+        hint = "python scripts/prepare_demo.py"
+        if layout.isolated:
+            hint += f" --data-dir {layout.root}"
+        print(f"Brak poświadczeń demo. Najpierw: {hint}", file=sys.stderr)
         return 1
 
     apply_demo_env(creds)
-    DEMO_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    layout.data_dir.mkdir(parents=True, exist_ok=True)
     _log("precompute_demo start" + (" --fresh" if args.fresh else ""))
 
     proc: subprocess.Popen[str] | None = None
     started_here = False
+    start_fn = start_server_fn if start_server_fn is not None else _start_server
     try:
-        proc = _start_server(creds)
+        proc = start_fn(creds)
         started_here = proc is not None
         index = {"jobs": {}} if args.fresh else load_jobs_index()
-        with httpx.Client(base_url=_base(), timeout=60.0) as client:
+        client_cm = (
+            client_factory()
+            if client_factory is not None
+            else httpx.Client(base_url=_base(), timeout=60.0)
+        )
+        with client_cm as client:
             token = _login(client, creds)
             _log("Zalogowano jako editor.")
-            for stem in VIDEO_STEMS:
-                source = recordings[stem]
-                assert source is not None
-                action, job_id = _resolve_existing(client, token, stem, index, fresh=args.fresh)
+            for stem, source in jobs:
+                action, job_id = _resolve_existing(
+                    client, token, stem, source, index, fresh=args.fresh
+                )
                 if action == "skip" and job_id:
                     _log(f"{stem}: zadanie {job_id} już w stanie review/published — pomijam.")
                     index.setdefault("jobs", {})[stem] = {
@@ -334,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
                     _log(f"{stem}: zakończone stanem {result}, nie review.")
                     return 1
                 _log(f"{stem}: gotowe do przeglądu ({job_id}).")
-        _log(f"Wszystkie zadania zapasowe są w review. Indeks: {JOBS_INDEX}")
+        _log(f"Wszystkie zadania zapasowe są w review. Indeks: {layout.jobs_index}")
         return 0
     except (RuntimeError, TimeoutError, httpx.HTTPError, OSError) as exc:
         _log(f"Błąd: {exc}")

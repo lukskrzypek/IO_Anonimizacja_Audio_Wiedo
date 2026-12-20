@@ -42,7 +42,7 @@ Kod powstaje na słabych laptopach bez GPU, testy i demo idą na RTX 3060 Ti (8 
 - Przy każdej nowej wolnej operacji dodaj pomiar czasu (log `perf`), żeby benchmarki w tyg. 6–7 nie były niespodzianką.
 
 ## Konwencje
-- Python 3.11, typy (`mypy` czysty), `ruff`, `pytest`. Każda funkcja publiczna ma test na próbce z `data/samples/`.
+- Python 3.11 lub nowszy (sprawdzone na 3.13), typy (`mypy` czysty), `ruff`, `pytest`. Każda funkcja publiczna ma test na próbce z `data/samples/`.
 - Modele ML ładuj leniwie i jednokrotnie. Ścieżki i progi bierz z konfiguracji, bez magicznych liczb w kodzie.
 - Żadnych danych osobowych ani surowych oryginałów w logach. Klucze i poświadczenia nie trafiają do repo.
 - Każdą zależność, model i zbiór wpisuj do `docs/decyzje.md` z licencją; GPL/AGPL/NC są dozwolone w projekcie akademickim.

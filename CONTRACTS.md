@@ -1,6 +1,7 @@
-# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.6)
+# CONTRACTS.md – kontrakty między modułami (wersja robocza v0.7)
 
 > **Changelog**
+> - **v0.7 (2026-12-20, beta):** dodano `GET /jobs` dla całego zalogowanego zespołu, błędy 409 `preview_stale` i `render_in_progress` przy publikacji oraz wspólny zapis decyzji w `state.json`. Dotyczy A (core, worker) i C (API, GUI); bez zmian interfejsów B. Szczegóły w sekcji 13.
 > - **v0.6 (2026-12-19, A4.1b):** rejestr `core.registry` dostaje maskery renderu: `register_video_masker` / `get_video_masker` (`(input, output, detections) -> int`) i `register_audio_masker` / `get_audio_masker` (`(input, output, detections) -> None`). `core.render_job` nakłada maski na ORYGINAŁ wg aktualnych detekcji (poza `rejected`) i woła `save_originals`. `save_detection_mappings` zapisuje mapowanie nowej maski ręcznej bez ruszania manifestu. API/worker nie importują wnętrzności `vision`/`audio`. Dotyka B (audio: `register()` podpina `apply_detections`) i C (API, worker). Szczegóły w sekcji 12.
 > - **v0.5 (2026-12-14, A3.3):** `vision.extract_original_patches` zwraca kawałki o kluczach `det_id.pNNNN` (blob = nagłówek `ANP1` + MKV); `run_pipeline(..., job_id=None)` zapisuje oryginały; nowe `core.save_originals` i `core.restore_original` jest realne (API woła tylko ją, 409 `restore_no_mapping`, 501 usunięte). Dotyka B (`security`: tylko użycie `save_mapping`/`load_mapping`/`audit`, bez zmian API) i C (API). Szczegóły w sekcji 11.
 > - **v0.4 (2026-12-12):** `core.restore_original(session, job_id, totp_code)` sam woła `authorize_restore`; podgląd z krótkotrwałym tokenem (`preview-link`, `/preview/{token}`); `POST /jobs/{id}/render`; pole `preview_stale`; uwaga o bbox bez śledzenia. Szczegóły w sekcji 10.
@@ -85,6 +86,7 @@ Podział odpowiedzialności przy odzyskiwaniu: **autoryzację** (`authorize_rest
 |---|---|---|
 | POST | `/auth/login` | login + hasło + kod 2FA, zwraca sesję |
 | POST | `/jobs` | plik lub adres RTSP + `JobConfig`, zwraca `job_id` |
+| GET | `/jobs` | (v0.7) lista zadań zespołu od najnowszych, opcjonalnie `?status=…&limit=…` |
 | GET | `/jobs/{id}` | status: `queued`, `running`, `review`, `published`, `rejected`, `error` + postęp 0–100 + `warnings` + `preview_stale` (v0.4) |
 | POST | `/jobs/{id}/preview-link` | (v0.4) link do podglądu: `{"url": "/preview/<token>", "expires_in": 300}` |
 | GET | `/preview/{token}` | (v0.4) anonimizowany wynik, bez nagłówka Authorization, z Range |
@@ -92,7 +94,8 @@ Podział odpowiedzialności przy odzyskiwaniu: **autoryzację** (`authorize_rest
 | GET | `/jobs/{id}/detections` | lista `Detection` |
 | PATCH | `/jobs/{id}/detections/{det_id}` | zmiana `status`/`bbox` (korekta redaktora) |
 | POST | `/jobs/{id}/detections` | dodanie maski ręcznej (`status: manual`) |
-| POST | `/jobs/{id}/approve` | zatwierdzenie i publikacja |
+| POST | `/jobs/{id}/approve` | zatwierdzenie i publikacja aktualnego podglądu; 409 podczas renderu lub po niezastosowanych zmianach |
+| POST | `/jobs/{id}/reject` | odrzucenie zadania w przeglądzie |
 | POST | `/jobs/{id}/restore` | odzyskanie oryginału: body `{"totp_code": "123456"}`, tylko rola `authorized` |
 | GET | `/jobs/{id}/report` | statystyki pliku (JSON) |
 | GET | `/reports/global` | statystyki globalne (`?format=csv` dla CSV) |
@@ -215,3 +218,15 @@ Obowiązują ponad wcześniejszymi sekcjami, tam gdzie się z nimi różnią.
 **c) `core.save_detection_mappings(job_id, input_path, detections) -> OriginalsSummary`.** Zapisuje wycinki/segmenty podanych detekcji (poza `rejected`) bez zmiany `_manifest`. Woła to API przy `POST /jobs/{id}/detections` (`status: manual`). Render i tak przebudowuje manifest przez `save_originals`.
 
 **d) Publikacja.** `POST /jobs/{id}/approve` kopiuje wynik do `<ANON_DATA_DIR>/published/<job_id>/` i zapisuje `report.json`. `POST /jobs/{id}/reject` zmienia tylko status (retencja w tygodniu 5). Podgląd serwuje plik wynikowy zadania (po publikacji kopię z `published/`), bez próbki z `data/samples`.
+
+## 13. Ustalenia v0.7 (beta: lista zadań i decyzje redaktora)
+
+**a) `GET /jobs`** wymaga sesji Bearer (bez niej 401). Każdy zalogowany użytkownik widzi wszystkie zadania małego zespołu, niezależnie od roli i autora. Odpowiedź 200 to tablica JSON. Opcjonalny `status` przyjmuje jeden ze statusów `GET /jobs/{id}`. Po filtracji wyniki są sortowane malejąco po `created_at` (przy remisie malejąco po `job_id`) i ograniczane przez `limit` (domyślnie 50, od 1 do 100). Nieprawidłowy filtr lub limit: 422.
+
+Każdy element zawiera wyłącznie `job_id`, `display_name`, `status`, `progress`, `created_at`, `updated_at`, `language`, `scope`, `warnings`, `preview_stale`. Czasy to sekundy Unix; `updated_at` uwzględnia ostatni zapis metadanych lub stanu. `language` i tablica `scope` pochodzą z `JobConfig`, `warnings` to kody. Bez ścieżek, danych kont, zdjęć reportera, detekcji i treści błędów.
+
+`display_name` to sama nazwa pliku, zwykły tekst, także gdy zawiera znaczniki HTML. GUI wyświetla ją przez `textContent`, nigdy `innerHTML`. **Zespół musi używać nazw bez danych osobowych**: API usuwa ścieżkę, ale nie anonimizuje treści nazwy.
+
+**b) `POST /jobs/{id}/approve`** publikuje tylko aktualny wynik w `review`. Podczas renderu zwraca 409 `{"code":"render_in_progress","message_pl":"Trwa nakładanie masek. Poczekaj na zakończenie renderowania."}` (pierwszeństwo przed `preview_stale`). Przy `preview_stale=true` w `review` zwraca 409 `{"code":"preview_stale","message_pl":"Zmiany nie są jeszcze zastosowane w podglądzie. Najpierw wybierz „Zastosuj zmiany”."}`. W obu przypadkach nie publikuje plików. Po renderze należy ponownie sprawdzić `preview_stale`, bo w trakcie mogły dojść kolejne zmiany.
+
+**c) Stan końcowy.** `state.json` jest jedynym źródłem statusu dla API i workera. Po publikacji (`published`) lub odrzuceniu (`rejected`) API atomowo zapisuje decyzję z postępem 100. Przy starcie API przenosi wcześniejsze decyzje z `job.json.final_state` dla zadań pozostawionych w `review` przez v0.6. Odczyt GET nie zmienia stanu.

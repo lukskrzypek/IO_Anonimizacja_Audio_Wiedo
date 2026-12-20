@@ -70,6 +70,8 @@ def child_pids(pid: int) -> list[int]:
         ["powershell", "-NoProfile", "-Command", script],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     ).stdout
     return [int(x) for x in out.split() if x.isdigit()]
@@ -107,6 +109,8 @@ def main() -> int:
         base = f"http://127.0.0.1:{port}"
         env = os.environ.copy()
         env["ANON_DATA_DIR"] = str(work / "runtime")
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
         proc = subprocess.Popen(  # noqa: S603
             [sys.executable, str(smoke.REPO / "scripts" / "run_server.py"), "--port", str(port)],
             cwd=smoke.REPO,
@@ -114,6 +118,9 @@ def main() -> int:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         if not smoke._wait_ready(base, proc):  # type: ignore[arg-type]
             print("FAIL  serwer nie wstał")

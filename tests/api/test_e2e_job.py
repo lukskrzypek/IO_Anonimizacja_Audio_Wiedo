@@ -7,7 +7,9 @@ moduły ``dev`` (CPU), a wynik czytamy przez API. Klip to pierwsze 5 s ``data/sa
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
+import numpy as np
 import pytest
 
 import api.queue as api_queue
@@ -16,6 +18,7 @@ from tests.api.conftest import (
     AUTHORIZED,
     EDITOR,
     HAS_FFPROBE,
+    assert_error,
     post_job,
     session_headers,
     set_profile,
@@ -25,6 +28,7 @@ from tests.api.conftest import (
 SOURCE = api_queue.datadir.REPO_ROOT / "data" / "samples" / "video1.mp4"
 MASTER = "haslo-glowne-testowe"  # to samo, które fixture ``sec`` ustawia w security
 CLIP_SECONDS = 5
+MANUAL_BOX = [0.05, 0.75, 0.2, 0.2]  # szczegółowy fragment pierwszej klatki video1
 
 pytestmark = [
     pytest.mark.slow,
@@ -77,6 +81,22 @@ def clip_bytes(tmp_path_factory) -> bytes:
     return out.read_bytes()
 
 
+def _detail_in_manual_box(path: Path) -> float:
+    """Średnia różnica sąsiednich pikseli: po maskowaniu znikają drobne szczegóły."""
+    import cv2
+
+    video = cv2.VideoCapture(str(path))
+    try:
+        ok, frame = video.read()
+        assert ok
+    finally:
+        video.release()
+    height, width = frame.shape[:2]
+    x, y, w, h = MANUAL_BOX
+    region = frame[int(y * height) : int((y + h) * height), int(x * width) : int((x + w) * width)]
+    return float(np.abs(np.diff(region.astype(float), axis=1)).mean())
+
+
 def test_upload_correct_render_approve_restore(real_worker, client, accounts, clip_bytes, data_dir):
     set_profile(client, max_upload_bytes=200 * 1024 * 1024)
     from core.registry import get_video_originals
@@ -100,6 +120,7 @@ def test_upload_correct_render_approve_restore(real_worker, client, accounts, cl
         assert 0 <= det["start_ms"] <= det["end_ms"]
     job_dir = data_dir / "jobs" / job_id
     assert (job_dir / "output.mp4").stat().st_size > 0
+    before = _detail_in_manual_box(job_dir / "output.mp4")
     assert not list((data_dir / "tmp").iterdir())
     assert not list(data_dir.glob("job-*"))
 
@@ -112,11 +133,15 @@ def test_upload_correct_render_approve_restore(real_worker, client, accounts, cl
         assert patched.status_code == 200
     manual = client.post(
         f"/jobs/{job_id}/detections",
-        json={"type": "face", "start_ms": 0, "end_ms": 400, "bbox": [0.05, 0.05, 0.2, 0.2]},
+        json={"type": "face", "start_ms": 0, "end_ms": 400, "bbox": MANUAL_BOX},
         headers=headers,
     )
     assert manual.status_code == 200, manual.text
     assert client.get(f"/jobs/{job_id}", headers=headers).json()["preview_stale"] is True
+    blocked = client.post(f"/jobs/{job_id}/approve", headers=headers)
+    assert_error(blocked, 409, "preview_stale")
+    published = data_dir / "published" / job_id
+    assert not published.exists()
 
     rendered = client.post(f"/jobs/{job_id}/render", headers=headers)
     assert rendered.status_code == 202, rendered.text
@@ -133,9 +158,10 @@ def test_upload_correct_render_approve_restore(real_worker, client, accounts, cl
 
     approved = client.post(f"/jobs/{job_id}/approve", headers=headers)
     assert approved.status_code == 200
-    published = data_dir / "published" / job_id
     assert (published / "report.json").is_file()
-    assert any(p.suffix.lower() == ".mp4" for p in published.iterdir())
+    media = published / "klip5s.mp4"
+    assert media.read_bytes() == preview.content
+    assert _detail_in_manual_box(media) < before * 0.5
 
     auth = session_headers(client, accounts, AUTHORIZED)
     accounts.next_step()

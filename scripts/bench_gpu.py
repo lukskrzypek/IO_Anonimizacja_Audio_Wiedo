@@ -235,11 +235,17 @@ def _ffmpeg_exe() -> str | None:
 def _ffmpeg_lists(executable: str, flag: str, needle: str) -> bool:
     try:
         done = subprocess.run(
-            [executable, "-hide_banner", flag], capture_output=True, check=False, timeout=30
+            [executable, "-hide_banner", flag],
+            capture_output=True,
+            check=False,
+            timeout=30,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return done.returncode == 0 and needle.encode() in done.stdout
+    return done.returncode == 0 and needle in done.stdout
 
 
 def make_sample(executable: str, name: str, duration: int, workdir: Path) -> Path:
@@ -251,7 +257,15 @@ def make_sample(executable: str, name: str, duration: int, workdir: Path) -> Pat
         "-i", f"testsrc2=size={width}x{height}:rate={SAMPLE_FPS}:duration={duration}",
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p", str(path),
     ]  # fmt: skip
-    done = subprocess.run(command, capture_output=True, check=False, timeout=_TIMEOUT_S)
+    done = subprocess.run(
+        command,
+        capture_output=True,
+        check=False,
+        timeout=_TIMEOUT_S,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     if done.returncode != 0:
         raise RuntimeError("Nie udało się wygenerować próbki ffmpeg.")
     return path
@@ -261,7 +275,15 @@ def time_ffmpeg(executable: str, args: list[str]) -> float | None:
     command = [executable, "-y", "-hide_banner", "-loglevel", "error", *args, "-f", "null", "-"]
     started = time.perf_counter()
     try:
-        done = subprocess.run(command, capture_output=True, check=False, timeout=_TIMEOUT_S)
+        done = subprocess.run(
+            command,
+            capture_output=True,
+            check=False,
+            timeout=_TIMEOUT_S,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None
     elapsed = time.perf_counter() - started
@@ -314,8 +336,9 @@ def _sample_frames(sample: Path, executable: str) -> int:
             [probe, "-v", "error", "-count_frames", "-select_streams", "v:0",
              "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(sample)],
             capture_output=True, check=False, timeout=120,
+            text=True, encoding="utf-8", errors="replace",
         )  # fmt: skip
-        return int(done.stdout.decode().strip())
+        return int(done.stdout.strip())
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return 0
 
@@ -483,7 +506,7 @@ class Worker:
         self.lines: queue.Queue[str] = queue.Queue()
         self.proc = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, cwd=_ROOT,
+            text=True, encoding="utf-8", errors="replace", cwd=_ROOT,
         )  # fmt: skip
         threading.Thread(target=self._read, daemon=True).start()
 

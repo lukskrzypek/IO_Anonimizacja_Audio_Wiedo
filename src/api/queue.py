@@ -55,6 +55,8 @@ def worker_env() -> dict[str, str]:
     existing = env.get("PYTHONPATH")
     env["PYTHONPATH"] = src if not existing else os.pathsep.join([src, existing])
     env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     return env
 
 
@@ -75,6 +77,9 @@ def launch_worker(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     while True:
         try:
@@ -138,7 +143,8 @@ class JobQueue:
 
     def _run_one(self, job_id: str) -> None:
         render = self.store.is_render(job_id)
-        self.store.mark_running(job_id)
+        if not self.store.mark_running(job_id):
+            return
         logger.info("worker start job_id=%s render=%s", job_id, render)
         extra = ["--render"] if render else None
         try:

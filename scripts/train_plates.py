@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     for command in commands:
         print(shlex.join(command))
         if not args.dry_run:
-            subprocess.run(command, check=True)  # noqa: S603
+            subprocess.run(command, check=True, text=True, encoding="utf-8", errors="replace")  # noqa: S603
     return 0
 
 

@@ -4,16 +4,18 @@
 
 ## Stan bieżący (nadpisuj)
 
-- **Data:** 2026-12-19. **Tydzień:** 4. **Kontrakty:** v0.6. **Branch:** `a/tydzien-4`. Profil `dev`, Windows, `.venv` repo.
+- **Data:** 2026-12-20. **Tydzień:** 4. **Kontrakty:** v0.7. **Branch:** `a/tydzien-4`. Profil `dev`, Windows, `.venv` repo, Python 3.13.2.
 - **Nagrania prowadzącego:** `video1.mp4` i `video2.mp4` przechodzą `validate_media` (MP4, H.264, 1080p). Pipeline `face,txt,audio`, język `en`, profil `dev`: video1 1709 s (face 29, plate 4, text 76, speech_pii 0), video2 4621 s (face 197, plate 18, text 362, speech_pii 2), warnings brak. Opis bez danych osobowych: `docs/nagrania_prowadzacego.md`.
 - **A4.1b:** render, korekta detekcji, podgląd, approve i restore działają na prawdziwych plikach (bez `render_stub` i bez próbki z `data/samples`). Worker `--render` nakłada maski na oryginał wg aktualnych detekcji. Approve kopiuje wynik do `<ANON_DATA_DIR>/published/<job_id>/` i zapisuje `report.json`. Restore woła wyłącznie `core.restore_original`.
-- **A4.2b (demo):** `scripts/prepare_demo.py`, `precompute_demo.py`, `demo_check.py`, `docs/demo.md`. Katalogi pokazu: `data/demo-runtime/`, `data/demo-security/`, `data/demo-live/` (w `.gitignore`). Konta `editor` i `authorized` założone; hasła tylko w lokalnym `demo_credentials.json` (poza repo). Klip na żywo 10 s z video2. Zadań zapasowych jeszcze nie ma — `precompute_demo.py` nie był uruchamiany (CPU: video1 ok. 28 min, video2 ok. 77 min).
-- **Ta sesja:** `tests/scripts/test_demo_scripts.py` 9 zaliczonych; `ruff` na skryptach demo czysty. `prepare_demo.py` i ponowne uruchomienie (konta pominięte) OK. `demo_check.py`: 1 BRAK (port 8000 zajęty), 2 UWAGA (brak zadań zapasowych).
-- **Dym API** (profil `dev`, klip 5 s z `video1.mp4`): 7 detekcji, odrzucenie, maska ręczna, render 202 → `review` z `preview_stale=false`, podgląd 200 i Range 206, approve i pliki w `published/`, restore editor 403, zły kod 403, nowy kod 200.
-- **Ocena:** API tygodnia 4 na kontrakcie v0.6 dla plików. GUI nie jest jeszcze dopasowane do `message_pl`. Na nagraniach prowadzącego wagi tablic i tekstu były aktywne (brak `plates_inactive` / `txt_inactive`); skuteczność bez GT niezmierzona. RTSP niezaczął się. `security.delete_mappings` nie istnieje.
-- **Ryzyko:** `POST /approve` przy `preview_stale=true` nie jest blokowane (kontrakt nie ma kodu 409 `preview_stale`). Odrzucone detekcje zostawiają zaszyfrowane fragmenty w magazynie do retencji FR-13; manifest po renderze ich nie wskazuje, więc restore ich nie używa.
+- **A4.2b (demo):** `scripts/prepare_demo.py`, `precompute_demo.py`, `demo_check.py`, `docs/demo.md`. Korzenie pokazu/próby: `data/demo-runtime/` (domyślny) i `data/demo-test/` (w `.gitignore`); w korzeniu rodzeństwem `jobs/` (ANON_DATA_DIR), `security/` (ANON_SECURITY_DIR, `demo_credentials.json`), `logs/`, `live/`, `set_env.ps1`. Konta `editor` i `authorized` założone; hasła tylko w lokalnym `demo_credentials.json` i `set_env.ps1` (poza repo, nie w konsoli). Klip na żywo 10 s z video2. Zadań zapasowych jeszcze nie ma — `precompute_demo.py` nie był uruchamiany (CPU: video1 ok. 28 min, video2 ok. 77 min).
+- **Ta sesja:** `scripts\check.ps1 -Full` kod 0: pełny pytest 895 zaliczonych, 4 pominięte; dym API 27/27. API i worker czytają decyzje z `state.json`; po restarcie `published` i `rejected` są zachowane.
+- **Dym API** (profil `dev`, klip 5 s z `video1.mp4`): `GET /jobs` 200, 7 detekcji, odrzucenie, maska ręczna, approve 409 `preview_stale`, render 202 → `review` z `preview_stale=false`, podgląd 200 i Range 206, approve 200 i pliki w `published/`, restore editor 403, zły kod 403, nowy kod 200.
+- **Ocena:** API tygodnia 4 na kontrakcie v0.7 dla plików. GUI nie jest jeszcze dopasowane do `message_pl`. Na nagraniach prowadzącego wagi tablic i tekstu były aktywne (brak `plates_inactive` / `txt_inactive`); skuteczność bez GT niezmierzona. RTSP niezaczął się. `security.delete_mappings` nie istnieje.
+- **Ryzyko:** `display_name` jest widoczne dla wszystkich zalogowanych; nazwy plików muszą być bez danych osobowych. Odrzucone detekcje zostawiają zaszyfrowane fragmenty w magazynie do retencji FR-13; manifest po renderze ich nie wskazuje, więc restore ich nie używa.
+- **Fraza do raportu tygodniowego:** API udostępnia zespołowi listę zadań, zachowuje decyzje po restarcie i blokuje publikację do zastosowania zmian w podglądzie.
 - **GPU (2026-12-14, RTX 3060 Ti 8 GB, profil `gpu`):** pomiary w tabeli „Pomiary”. Tablice: brak wag, n/d.
 - **Fraza do raportu (A4.2b):** Jest skrypt przygotowania pokazu, pre-flight i scenariusz w `docs/demo.md`; pełne nagrania na CPU zostają na wynik zapasowy z nocy, a na żywo idzie 10 s samego audio.
+- **Fraza do raportu (demo, sekrety i próba):** Precompute przyjmuje `--input` i `--data-dir`, dry-run nie wysyła plików, a hasło główne i sekrety 2FA nie trafiają do konsoli.
 - **Fraza do raportu (nagrania prowadzącego):** Oba nagrania EN przeszły walidację i pipeline na CPU; video1 ma ucięty obraz i błędy H.264, a bez GT nie da się podać skuteczności masek.
 - **Fraza do raportu (A4.1b):** Redaktor może poprawić detekcje, ponownie nałożyć maski na oryginał, obejrzeć prawdziwy wynik, zatwierdzić kopię do `published/` i odzyskać oryginał po 2FA; dym API 25/25, E2E na klipie 5 s przeszedł.
 - **Fraza do raportu (GPU):** Na RTX 3060 Ti YuNet daje 17,7 kl./s w 1080p i 7,7 kl./s w 4K (z kafelkowaniem), NVENC działa (4K: 58,6 kl./s wobec 40,5 kl./s libx264), a YuNet i Whisper small mieszczą się razem w 8 GB z dużym zapasem (szczyt 2,4 GB); tablice niezmierzone (brak wag).
@@ -27,7 +29,7 @@
 | stream | A | nie rozpoczęto | — |  |
 | audio | B | działa na próbce | j.w.; 2 pominięte bez próbek env | Whisper base, CPU; `modify` to błąd do tyg. 5 |
 | security | B | działa na próbce | w zestawie slow; 1 pominięty (0600) | sesje, `authorize_restore`, potem `load_mapping`; retencja otwarta |
-| api \+ gui | C | w toku | domyślne pytest 321 + E2E slow; GUI w tej sesji niesprawdzone | API A4.1b: prawdziwy render, podgląd, publikacja, restore; WCAG czytnikiem niesprawdzone |
+| api \+ gui | C | w toku | E2E slow, dym API 27/27, node 14/14 | API v0.7: lista, render, blokady approve, trwałe decyzje; integracja GUI i WCAG czytnikiem niesprawdzone |
 
 ## Wymagania: stan realizacji
 
@@ -44,13 +46,15 @@
 | FR-09 | Wyjątek reportera | nie rozpoczęto |  |
 | FR-10 | Odzyskanie oryginału | działa na próbce | `core.restore_original`; E2E i dym: restore 200 po approve |
 | FR-11 | Zakres Face/TXT/Audio | w toku | CLI `--scope`; sam `audio` nie woła wideo (test) |
-| FR-12 | Podgląd i publikacja | działa na próbce | podgląd z `output.<ext>`, approve kopiuje do `published/`; GUI wg v0.3 |
+| FR-12 | Podgląd i publikacja | działa na próbce | `test_upload_correct_render_approve_restore`: 409 przed renderem, 200 po, porównanie obszaru maski w `published/`; GUI wg v0.3 |
 | FR-13 | Retencja 5–30 dni | nie rozpoczęto | pole w konfiguracji jest; kasowania plików nie ma |
 | FR-14 | CSV | w toku | `GET /reports/global?format=csv` (testy i dym) |
 | NFR | WCAG, AES, 2FA, wydajność | częściowo | AES-GCM i TOTP w testach; audyt WCAG otwarty; GPU niezmierzone |
 
 ## Otwarte problemy
 
+- \[PROBLEM\] 2026-12-19 · beta/DoD pkt 1 · scenariusz z GUI nie przechodzi na `video1` i `video2` (cała długość): brak zadań zapasowych, GUI nie otwiera zadania po logowaniu, nie odtwarza wyniku i nie ma „Zastosuj zmiany”. Od 12-20 `GET /jobs` działa; integracja w `app.js`, `preview-link` i `/render` nadal do zrobienia. Pełne pipeline na obu nagraniach przeszło tylko przez CLI (pomiar z 12-19) · otwarty
+- \[PROBLEM\] 2026-12-19 · beta/DoD pkt 5 · brak nagrania ekranu udanego przebiegu (plan awaryjny z `docs/demo.md` na nim stoi) · otwarty
 - \[PROBLEM\] 2026-12-19 · gui/demo · GUI po zalogowaniu nie wczytuje wcześniejszego `job_id`, nie odtwarza wyniku przez `preview-link` i nie ma „Zastosuj zmiany” (`POST /render`). Zadania zapasowe są na dysku i w API, ale przegląd z samego GUI po restarcie nie przejdzie · obejście w `docs/demo.md` (API albo nagranie ekranu) · otwarty
 - \[PROBLEM\] 2026-12-19 · demo · zadania zapasowe video1/video2 nie są jeszcze policzone · `python scripts/precompute_demo.py` na noc · otwarty
 - \[PROBLEM\] 2026-12-19 · próbki · `video1.mp4`: obraz ok. 41 s przy dźwięku ok. 129 s oraz błędy dekodowania H.264 (`Invalid NAL unit size`); `validate_media` przepuszcza plik, bo patrzy na długość kontenera · pipeline na oryginale zakończył się kodem 0 · obejście: ponowny eksport albo kopia ffmpeg obok pliku (komenda w `docs/nagrania_prowadzacego.md`, niesprawdzona) · otwarty
@@ -101,6 +105,7 @@ Rozwiązane odstępstwa tygodnia 1 i zamknięte problemy są w `docs/archiwum_st
 | v0.4.1 (propozycja, nie uzgodniona) | 2026-12-19 | `GET /jobs/{id}` ma opcjonalne `message_pl` (komunikat po polsku, tylko przy `status=error`; w pozostałych stanach pola nie ma). Bez tego GUI nie pokaże powodu błędu. `CONTRACTS.md` bez zmian do uzgodnienia | C (GUI), A |
 | v0.4 | 2026-12-12 | `core.restore_original(session, job_id, totp_code)` sam woła `authorize_restore`; `POST /jobs/{id}/preview-link` \+ `GET /preview/{token}` (HMAC, 5 min, Range, 403/410/409, CSP `media-src`, maskowanie w logach, wylogowanie unieważnia); `POST /jobs/{id}/render` (202; maskuje auto/approved/manual, nie rejected); `preview_stale` w `GET /jobs/{id}`; uwaga: bbox wideo \= suma ramek odcinka do tyg. 5 | A (restore\_original, render), C (GUI) |
 | v0.6 | 2026-12-19 | Maskery w `core.registry` (`register_video_masker` / `register_audio_masker`); `core.render_job` nakłada maski na oryginał i woła `save_originals`; `save_detection_mappings` dla maski ręcznej; approve kopiuje wynik do `published/<job_id>/`. Powód: render nie może importować wnętrzności `vision`/`audio`. | B (audio `register()`), C (API, worker) |
+| v0.7 | 2026-12-20 | `GET /jobs` dla wszystkich zalogowanych (filtr i limit), 409 `preview_stale` / `render_in_progress` przy approve, atomowe decyzje w `state.json`. Powód: powrót do zadań po restarcie i ochrona przed publikacją starego wyniku. | A (core, worker), C (API, GUI); bez zmian interfejsu B |
 
 ## Decyzje techniczne
 
@@ -149,13 +154,82 @@ Uwagi: VRAM YuNet w 4K w przebiegu głównym (50 MB) jest niewiarygodny jako kos
 ## Następne kroki
 
 1. Na noc: `python scripts/precompute_demo.py` (zadania zapasowe video1 i video2 do `review`). Przed pokazem zwolnić port 8000 i `python scripts/demo_check.py`.
-2. C / plan B: GUI ma wczytać zadanie po restarcie, odtworzyć `/preview/{token}` i mieć „Zastosuj zmiany”; bez tego przegląd zapasowy z GUI nie przejdzie.
+2. C / plan B: podpiąć w GUI `GET /jobs` (nazwa jako tekst), odtwarzanie `/preview/{token}`, „Zastosuj zmiany” i obsługę obu 409 z v0.7; bez tego przegląd zapasowy z GUI nie przejdzie.
 3. Prowadzący: odpowiedzi na pytania w `docs/nagrania_prowadzacego.md` (GT, zakres anonimizacji, próg odbioru, czy video1 jest ucięty).
 4. B: dodać `security.delete_mappings` (kasowanie kluczy detekcji) i podpiąć w `PATCH` rejected; retencja FR-13.
 5. A: A4.3 przegląd gotowości bety; nagranie ekranu jako zapas. Pomiar skuteczności po GT; śledzenie (tyg. 5); RTSP.
-6. Zespół: czy approve przy `preview_stale=true` ma dostać 409 (wymaga zmiany kontraktu). Czas CPU 13×/33×: kafelki w `dev` są już wyłączone; na pokaz krótki fragment, bez zmiany configu bez zgody.
+6. Zespół: używać nazw plików bez danych osobowych. Czas CPU 13×/33×: kafelki w `dev` są już wyłączone; na pokaz krótki fragment, bez zmiany configu bez zgody.
 
 ## Dziennik (najnowsze na górze)
+
+### 2026-12-20 · Poprawki po przeglądzie bety — v0.7
+
+- \[PROBLEM\] API · rozwiązany: `test_approve_blocks_stale_preview_and_active_render` sprawdza oba 409 i brak publikacji. `test_upload_correct_render_approve_restore` (dev, 5 s z `video1.mp4`, 720p) potwierdza 409 po masce ręcznej, po renderze 200, identyczność opublikowanego pliku z podglądem i spadek średniej różnicy sąsiednich pikseli w obszarze maski poniżej połowy wartości sprzed renderu.
+- \[PROBLEM\] Niespójność decyzji · rozwiązany: `test_decision_survives_restart` dla approve i reject sprawdza `state.json`, ponowny start aplikacji z nowym magazynem oraz GET szczegółów i listy. `test_migrate_legacy_decision_on_restart` potwierdza przeniesienie obu decyzji z v0.6.
+- \[PROBLEM\] `GET /jobs` 405 · rozwiązany po stronie API: `test_list_jobs_requires_session`, `test_list_jobs_order_filter_and_limit`, `test_list_jobs_default_and_max_limit`, `test_list_jobs_shared_html_as_text_and_no_paths` przeszły. GUI poza zakresem; DoD pkt 1 pozostaje otwarty.
+- \[PROBLEM\] Beta/DoD pkt 4 · rozwiązany: `real_worker` zostawiał rejestrację audio i wideo. E2E → `test_register_does_not_run_on_import` przed poprawką: 1 zaliczony, 1 błąd; po globalnej fixture autouse i sprawdzeniu pierwszego importu w podprocesie: 2/2, również w pełnym przebiegu.
+- \[PROBLEM\] Test `test_get_is_pure_and_repeatable` · rozwiązany: podczas próby równoległej kolejka podjęła `queued` między odczytami. Test zatrzymuje kolejkę na czas kontroli GET; przeszedł w `-Full`.
+- **Weryfikacja:** `scripts\check.ps1 -Full`, dev, Python 3.13.2, kod 0 (1639 s). Doctor 0 braków, 1 uwaga (`ANON_SECURITY_DIR` nieustawiony, dym używa katalogu tymczasowego). Pytest domyślny 343 zaliczone / 1 pominięty, pełny 895 zaliczonych / 4 pominięte (1435,31 s). Ruff, format i mypy OK, node 14/14, `smoke_api.py` 27/27 (w tym lista 200 i approve 409 przed renderem).
+- **Pliki:** `src/api/{errors,main,queue,schemas,store}.py`, `src/core/jobstate.py`, `tests/api/{test_e2e_job,test_list_jobs,test_preview_render,test_state_machine}.py`, `tests/conftest.py`, `tests/audio/test_io_safety.py`, `scripts/smoke_api.py`, `CONTRACTS.md`, `AGENTS.md`, `README.md`, `STATUS.md`. Ujednolicono wymaganie „Python 3.11 lub nowszy (sprawdzone na 3.13)”.
+
+### 2026-12-19 · A4.3 (wstępny, dzień 3): przegląd gotowości bety
+
+Nic nie naprawiano. Dane próby świeże w `data/demo-test/` (`prepare_demo.py --data-dir data/demo-test`: doctor 0 BRAK; katalog nie istniał), serwer `run_server.py --no-prompt`, profil `dev`.
+
+**Definicja „beta gotowa” (PLAN_TYDZIEN4.md):**
+
+| # | Punkt | Ocena | Dowód |
+| :---- | :---- | :---- | :---- |
+| 1 | Scenariusz na video1/video2 z GUI, cała długość | **nie działa** (API częściowo) | Brak zadań zapasowych; GUI bez wczytania zadania, odtwarzacza i „Zastosuj zmiany”. Ścieżka API na klipie 10 s przeszła w całości (niżej). Pipeline na video1/2 przeszedł tylko CLI (1709 s i 4621 s) |
+| 2 | `warnings` widoczne w GUI, atrapy nic nie udają | **działa** | `app.js` `renderWarnings`, klucze `warn_*` w `i18n_pl.json`, test node „warnings: znane kody…” zaliczony; w przebiegu żywym brak atrap i brak `warnings`. Uwaga: brak klucza i18n dla `render_stub` (kod już nie występuje) |
+| 3 | Restart: zadania zostają, przerwane = błąd | **działa** | Zabity serwer i worker w trakcie `running` (job w 8%) → po starcie log `recovery: running -> error`, `GET` zwraca `error` + `message_pl` „Przerwano.”; zadania `review` i `published` zachowały stan. Testy: `tests/test_job_queue.py`, `tests/api/test_jobs_flow.py` (w 343 zaliczonych) |
+| 4 | `check.ps1 -Full` zielony, `smoke_api` zielony | **częściowo** | `smoke_api` 25 PASS; bramka domyślna: doctor, 343 zaliczone/1 pominięty, ruff, format, mypy, node 14/14 zielone; pełny pytest `-m ""` **1 nie przeszedł** (wyżej, [PROBLEM]) → `-Full` kod 1 |
+| 5 | `prepare_demo.py`, `docs/demo.md`, nagranie ekranu | **częściowo** | Skrypty i dokument działają (prepare idempotentny, doctor 0 BRAK); `precompute_demo.py` nieuruchomiony; nagrania ekranu brak |
+| 6 | Gałęzie B i C przejrzane i zmergowane | **oczekuje** | Przeglądy R-security/R-audio/R-gui i merge są zaplanowane na czwartek (dzień 4) |
+
+**Scenariusz demo od zera** (klip 10 s z video2, zakres tylko audio, `en`; wywołania API identyczne z tymi, które robi GUI; samego GUI w przeglądarce nie klikałem):
+1. `GET /`, `/static/app.js`, `/static/i18n_pl.json` 200. OK.
+2. Login editor + TOTP 200; ponowne użycie tego samego kodu 401. OK.
+3. Upload (scope audio, en, retencja 14) 200; status `running` 0 → 1 → 60 → 95 → `review` 100 w 6–7 s, `warnings` puste. OK (demo.md: „3 s CLI”, przez API 7 s).
+4. `GET /detections`: 1 detekcja `speech_pii`; raport: mowa 1. OK.
+5. Odrzucenie detekcji 200, `preview_stale=true`. OK.
+6. Maska ręczna: `POST /detections` z `start_ms`/`end_ms` i `bbox` [x,y,w,h] 0–1 → 200, `det_m0001`, status `manual`. OK (dwa pierwsze moje wywołania były błędne i dały czytelne 422).
+7. `POST /render` 202 → `review`, `preview_stale=false` po 17–19 s (render samego audio). OK.
+8. `preview-link` 200, `GET /preview/...` 200 (4,87 MB), Range 206. OK.
+9. `approve` 200, kopia w `published/`, raport po approve z liczbami (odrzucona detekcja nie liczy się: `anonymized_total` 0). OK. Restore jako editor 403. OK.
+10. Problemy: `GET /jobs` 405 (brak listy zadań, więc GUI nie ma skąd wziąć wcześniejszego `job_id`); `approve` przy `preview_stale=true` 200; w `state.json` zadania opublikowanego worker zostawia `review` (API ma `published`; niespójność wewnętrzna, bez skutku po restarcie); `python` w `.venv` to 3.13.2, a AGENTS.md zakłada 3.11 (doctor mówi OK).
+11. Poza zakresem tej próby, niesprawdzone: GUI w przeglądarce (klikanie, czytnik), prawdziwy render obrazu na `video1`/`video2`, restore z kodem roli `authorized` (jest w `smoke_api`, 200).
+
+**5 największych ryzyk pokazu i obejścia:**
+1. GUI nie otworzy zadań zapasowych ani nie pokaże wyniku, nie ma „Zastosuj zmiany” → przegląd przez konsolę API (kroki w `docs/demo.md`) albo nagranie ekranu; uczciwie powiedzieć o ograniczeniu. Najlepiej plan B ekranu (A4.5) w czwartek.
+2. Czas CPU (video1 13×, video2 33×) i brak policzonych zadań zapasowych → `precompute_demo.py` na noc przed pokazem; na żywo tylko klip 10 s, tylko audio (7 s + render ok. 19 s); nie pokazywać pełnych nagrań na żywo.
+3. 2FA na sali (telefon, zegar, kod użyty dwa razy → 401) → sekret w aplikacji także na laptopie, `demo_check.py` (zegar), czekać na nowe okno 30 s; konto zapasowe.
+4. Jakość masek na nagraniach prowadzącego (część twarzy w tle bez maski, napisy czytelne, 4/18 fałszywych tablic, PII w mowie 0 i 2) → pokazywać odrzucenie fałszywej tablicy i dodanie maski jako funkcję korekty, mówić o braku GT; nie obiecywać skuteczności.
+5. Błąd/zajęty port/zawieszony worker lub czerwony `check.ps1 -Full` pokazany jako „niezielony” → `demo_check.py` rano (port 8000), serwer startowany świeżo, hasło główne z `demo_credentials.json`; restart serwera daje `error` „Przerwano.” (zadanie trzeba wysłać ponownie); przed pokazem nie uruchamiać równolegle ciężkich zadań.
+
+- Zmienione pliki: tylko `STATUS.md` (logi robocze usunięte; skrypty pomocnicze poza repo w katalogu tymczasowym i `data/demo-test/logs/after.py`, ignorowane przez git).
+- Uwaga procesowa: podczas przebiegu `check.ps1 -Full` ubiłem procesy `core.worker`/`run_server` wg wzorca w linii poleceń, co mogło zakłócić pierwszy przebieg; wynik w tabeli pochodzi z czystego, drugiego przebiegu (887 s).
+- Fraza do raportu: Przegląd bety dzień 3: API przechodzi pełną ścieżkę na klipie 10 s i odtwarza stan po restarcie, ale GUI nie otwiera zadań ani wyniku, a pełny pytest ma jeden test czerwony.
+
+### 2026-12-19 · demo: układ korzenia (jobs/security rodzeństwem) i UTF-8 w podprocesach
+
+- **[PROBLEM] rozwiązany (1):** `prepare_demo.py --data-dir data\demo-test` kładł `security` w katalogu zadań, a doctor słusznie odrzucał („magazyn bezpieczeństwa nie może leżeć wewnątrz katalogu danych zadań”). Teraz `--data-dir` = KORZEŃ: `<korzeń>\jobs` (ANON_DATA_DIR), `<korzeń>\security` (ANON_SECURITY_DIR, `demo_credentials.json`), `logs`, `live`, `set_env.ps1`, `demo_jobs.json`. Domyślny korzeń `data\demo-runtime`. Dowód: `test_layout_root_passes_doctor_without_brak` (korzeń w katalogu tymczasowym, `doctor.check_data_dirs` bez BRAK, nic poza korzeniem w `data/`), `test_layout_isolates_custom_data_dir`, `test_set_env_points_to_sibling_dirs`; doctor z env obu korzeni (`demo-runtime`, `demo-test`): 0 BRAK.
+- **[PROBLEM] rozwiązany (2):** `UnicodeDecodeError` (cp1250) w `precompute_demo.py::_start_server` przy `proc.stderr.read()`. Przyczyna: `Popen` czytał UTF-8 serwera stroną kodową Windows; dodatkowo `read()` wołano przed `kill()` (mogło zawiesić). Poprawka: `text=True, encoding="utf-8", errors="replace"` w `Popen`/`run` w `scripts/` i `src/`, `PYTHONUTF8=1` i `PYTHONIOENCODING=utf-8` w env podprocesów Pythona (serwer demo, worker w `src/api/queue.py`, doctor w prepare/demo_check, smoke_api, measure_upload); najpierw `kill()`, potem czytelny komunikat z ostatnimi ok. 400 znakami stderr. Dowód: `test_utf8_subprocess_polish_chars_read_correctly`, `test_failed_server_start_gives_readable_message`.
+- **[ODSTĘPSTWO] celowe:** dwa `Popen` w `src/vision/video.py` i `Popen` w `src/vision/originals.py` zostają binarne (stdin = surowe klatki rawvideo do ffmpeg, stderr DEVNULL); `text=True` zepsułby potok. Nic nie jest dekodowane, więc problem kodowania ich nie dotyczy.
+- **Układ jobs:** przy `ANON_DATA_DIR=<korzeń>\jobs` zadania leżą w `<korzeń>\jobs\jobs\job_*` (`core.datadir.jobs_dir` dokłada `jobs`); logika wznawiania bez zmian.
+- **Zmienione pliki:** `scripts/demo_common.py` (`DemoLayout.root`, `build_layout`), `prepare_demo.py`, `precompute_demo.py`, `demo_check.py` (nowe `--data-dir`, doctor z env układu), `docs/demo.md`, `README.md`, `.gitignore` (bez `demo-security/`, `demo-live/`); UTF-8 w `src/core/media.py`, `src/core/validation.py`, `src/vision/video.py`, `src/api/queue.py` i skryptach `scripts/` (doctor, bench_gpu, make_*, measure_*, eval_detections, check_dataset_overlap, smoke_api, text_clips, train_plates, eksperyment_detektora); testy `tests/scripts/test_demo_scripts.py`, `tests/vision/test_video_formats.py` (atrapa zwraca str).
+- **Wynik:** `scripts\check.ps1` kod 0 (pytest 343 zaliczone, 1 pominięty; doctor 0 BRAK; ruff, ruff format, mypy, node czyste). Stare katalogi `data/demo-security/` i `data/demo-live/` (jeśli są) nie są już używane; `prepare_demo.py` utworzy konta od nowa w korzeniu.
+- **Niesprawdzone:** pełny `prepare_demo.py` i `precompute_demo.py` na prawdziwym serwerze z nowym układem nie były w tej sesji uruchamiane (tylko testy z atrapą).
+- **Fraza do raportu:** Skrypty demo trzymają zadania i magazyn kont obok siebie w jednym korzeniu próby, a podprocesy czytają UTF-8, więc nieudany start serwera daje czytelny komunikat zamiast tracebacku.
+
+### 2026-12-19 · demo: --input, --data-dir, sekrety poza konsolą
+
+- `scripts/precompute_demo.py`: `--input` (powtarzalny), `--data-dir`, `--dry-run`. Bez `--input` nadal video1 i video2. Logika wznawiania bez zmian.
+- `scripts/prepare_demo.py`: ten sam `--data-dir`. Hasła, TOTP i hasło główne nie są wypisywane; trafiają do pliku poświadczeń i `set_env.ps1`.
+- Inny `--data-dir` izoluje konta w `<katalog>/security/`. `.gitignore`: `data/demo-test/`.
+- Zmienione: `scripts/demo_common.py`, `scripts/prepare_demo.py`, `scripts/precompute_demo.py`, `tests/scripts/test_demo_scripts.py`, `.gitignore`, `docs/demo.md`, `README.md`, `STATUS.md`.
+- Sprawdzone: `prepare_demo.py` (konta pominięte, doctor 0 BRAK, brak sekretów w wyjściu), `precompute_demo.py --dry-run`.
+- Wynik testów: `tests/scripts/test_demo_scripts.py` 14 zaliczonych; `scripts\check.ps1` kod 0 (pytest 339 zaliczonych, 1 pominięty; ruff, mypy, node 14/14).
 
 ### 2026-12-19 · A4.2b: skrypty i scenariusz demo
 

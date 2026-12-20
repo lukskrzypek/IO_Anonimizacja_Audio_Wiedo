@@ -1,7 +1,7 @@
 """Magazyn zadań (na dysku) i transmisji (w pamięci).
 
 Zadanie żyje w ``<ANON_DATA_DIR>/jobs/<job_id>/`` (patrz ``core.jobstate``): ``job.json`` pisze API,
-``state.json`` pisze worker, ``detections.json`` worker, potem redaktor przez API. Każdy odczyt
+``state.json`` i ``detections.json`` pisze worker, potem redaktor przez API. Każdy odczyt
 idzie z dysku, więc stan jest wspólny dla API i procesu roboczego i przeżywa restart serwera.
 Odczyt (GET) niczego nie zapisuje. Stany ``published``, ``rejected`` i ``error`` są końcowe.
 
@@ -12,6 +12,8 @@ z ``--render``. ``rendered_version`` zapisuje worker w ``state.json``.
 from __future__ import annotations
 
 import logging
+import ntpath
+import re
 import secrets
 import shutil
 import threading
@@ -28,11 +30,11 @@ from core.config import JobConfig
 from core.errors import ValidationError
 
 from .errors import api_error
-from .schemas import Detection, DetectionCreate, DetectionUpdate, StreamStatusResponse
+from .schemas import Detection, DetectionCreate, DetectionUpdate, JobSummary, StreamStatusResponse
 
 logger = logging.getLogger(__name__)
 
-FINAL_STATES = frozenset({"published", "rejected", "error"})
+FINAL_STATES = jobstate.DECISIONS | {jobstate.STATUS_ERROR}
 
 # Statusy maskowane przy renderze; `rejected` nie jest maskowany.
 MASKED_STATUSES = frozenset({"auto", "approved", "manual"})
@@ -57,14 +59,13 @@ class JobRecord:
     warnings: list[str]
     detections: list[Detection] = field(default_factory=list)
     manual_counter: int = 0
-    final_state: str | None = None
     # v0.4: podgląd i render. `version` rośnie przy każdej zmianie detekcji przez redaktora.
     version: int = 0
     rendered_version: int = 0
     render_requested: bool = False
     render_target_version: int = 0
     output_path: Path | None = None  # wynik run_pipeline / render, gdy już istnieje
-    # stan workera (state.json)
+    # wspólny stan zadania (state.json)
     status: str = "review"
     progress: int = 100
     stage: str | None = None
@@ -138,7 +139,6 @@ class JobStore:
             "config": record.config.to_dict(),
             "display_name": record.display_name,
             "manual_counter": record.manual_counter,
-            "final_state": record.final_state,
             "version": record.version,
             "rendered_version": record.rendered_version,
             "render_requested": record.render_requested,
@@ -206,7 +206,6 @@ class JobStore:
                 input_path=None,
                 warnings=[],
                 manual_counter=int(meta.get("manual_counter", 0)),
-                final_state=meta.get("final_state"),
                 version=int(meta.get("version", 0)),
                 rendered_version=int(meta.get("rendered_version", 0)),
                 render_requested=bool(meta.get("render_requested", False)),
@@ -217,7 +216,7 @@ class JobStore:
             state["error_pl"] = jobstate.MSG_RECORD_CORRUPT
             record = JobRecord(
                 job_id=job_id,
-                created_at=self._dir_time(directory),
+                created_at=self._mtime(directory),
                 config=_placeholder_config(),
                 display_name=_CORRUPT_NAME,
                 input_path=None,
@@ -240,9 +239,9 @@ class JobStore:
         return record
 
     @staticmethod
-    def _dir_time(directory: Path) -> float:
+    def _mtime(path: Path) -> float:
         try:
-            return directory.stat().st_mtime
+            return path.stat().st_mtime
         except OSError:
             return 0.0
 
@@ -253,13 +252,6 @@ class JobStore:
                 return path
         return None
 
-    def _status(self, record: JobRecord) -> tuple[str, int]:
-        if record.final_state is not None:
-            return record.final_state, 100
-        if record.status == jobstate.STATUS_ERROR:
-            return "error", record.progress
-        return record.status, record.progress
-
     def _preview_stale(self, record: JobRecord) -> bool:
         return record.version != record.rendered_version
 
@@ -267,23 +259,65 @@ class JobStore:
     def status(self, job_id: str) -> tuple[str, int, list[str]]:
         with self._lock:
             record = self._load(job_id)
-            status, progress = self._status(record)
-            return status, progress, list(record.warnings)
+            return record.status, record.progress, list(record.warnings)
 
     def status_full(self, job_id: str) -> tuple[str, int, list[str], bool, str | None]:
         """Jak ``status`` plus ``preview_stale`` i komunikat błędu (tylko dla ``error``)."""
         with self._lock:
             record = self._load(job_id)
-            status, progress = self._status(record)
-            message = record.error_pl if status == "error" else None
-            return status, progress, list(record.warnings), self._preview_stale(record), message
+            return (
+                record.status,
+                record.progress,
+                list(record.warnings),
+                self._preview_stale(record),
+                record.error_pl if record.status == "error" else None,
+            )
+
+    def list_jobs(self, status: str | None, limit: int) -> list[JobSummary]:
+        """Lista dla zespołu, bez detekcji, ścieżek ani pełnej konfiguracji."""
+        with self._lock:
+            root = self.jobs_dir()
+            if not root.is_dir():
+                return []
+            records = []
+            for path in root.iterdir():
+                if (
+                    not jobstate.JOB_ID_RE.fullmatch(path.name)
+                    or not (path / jobstate.JOB_FILE).is_file()
+                ):
+                    continue  # upload nie opublikował jeszcze metadanych
+                record = self._load(path.name)
+                if status is None or record.status == status:
+                    records.append(record)
+            records.sort(key=lambda r: (r.created_at, r.job_id), reverse=True)
+            return [self._summary(record) for record in records[:limit]]
+
+    def _summary(self, record: JobRecord) -> JobSummary:
+        directory = self.job_dir(record.job_id)
+        return JobSummary.model_validate(
+            {
+                "job_id": record.job_id,
+                "display_name": ntpath.basename(record.display_name),
+                "status": record.status,
+                "progress": record.progress,
+                "created_at": record.created_at,
+                "updated_at": max(
+                    record.created_at,
+                    self._mtime(directory / jobstate.JOB_FILE),
+                    self._mtime(directory / jobstate.STATE_FILE),
+                ),
+                "language": record.config.language,
+                "scope": record.config.scope,
+                "warnings": [w for w in record.warnings if re.fullmatch(r"[a-z0-9_]+", w)],
+                "preview_stale": self._preview_stale(record),
+            }
+        )
 
     def preview_candidates(self, job_id: str) -> list[Path]:
         """Plik wynikowy; po publikacji kopia z ``published/``. 409 poza review/published."""
         with self._lock:
             record = self._load(job_id)
-            status, _ = self._status(record)
-            if status not in {"review", "published"}:
+            if record.status not in {"review", "published"}:
                 raise api_error(
                     409,
                     "preview_unavailable",
@@ -329,8 +363,7 @@ class JobStore:
         """``review`` -> ``running``; kolejka uruchomi workera ``--render``."""
         with self._lock:
             record = self._load(job_id, detections=True)
-            status, _ = self._status(record)
-            if status != "review":
+            if record.status != "review":
                 raise api_error(
                     409,
                     "job_not_in_review",
@@ -365,12 +398,18 @@ class JobStore:
         """``published`` albo ``rejected`` tylko ze stanu ``review``; końcowe są niezmienne."""
         with self._lock:
             record = self._load(job_id, detections=True)
-            current, _ = self._status(record)
+            current = record.status
             if current in FINAL_STATES:
                 raise api_error(
                     409,
                     "job_finished",
                     "Zadanie jest już zakończone i nie można zmienić jego stanu.",
+                )
+            if target == "published" and current == "running" and record.render_requested:
+                raise api_error(
+                    409,
+                    "render_in_progress",
+                    "Trwa nakładanie masek. Poczekaj na zakończenie renderowania.",
                 )
             if current != "review":
                 raise api_error(
@@ -379,9 +418,15 @@ class JobStore:
                     "Zadanie nie jest jeszcze gotowe do przeglądu.",
                 )
             if target == "published":
+                if self._preview_stale(record):
+                    raise api_error(
+                        409,
+                        "preview_stale",
+                        "Zmiany nie są jeszcze zastosowane w podglądzie. "
+                        "Najpierw wybierz „Zastosuj zmiany”.",
+                    )
                 self._publish(record)
-            record.final_state = target
-            self._write_meta(record)
+            jobstate.update_state(self.job_dir(job_id), status=target, progress=100)
 
     def _publish(self, record: JobRecord) -> None:
         source = record.output_path
@@ -417,8 +462,6 @@ class JobStore:
                 if not jobstate.JOB_ID_RE.match(path.name):
                     continue
                 record = self._load(path.name)
-                if record.final_state is not None:
-                    continue
                 if record.status == jobstate.STATUS_QUEUED:
                     waiting.append((record.created_at, record.job_id))
                 elif record.render_requested and record.status in {
@@ -428,15 +471,16 @@ class JobStore:
                     waiting.append((record.created_at, record.job_id))
             return min(waiting)[1] if waiting else None
 
-    def mark_running(self, job_id: str) -> None:
+    def mark_running(self, job_id: str) -> bool:
+        """Nie wznawiaj renderu, jeśli po next_queued() redaktor zakończył zadanie."""
         with self._lock:
-            jobstate.update_state(
-                self.job_dir(job_id),
-                status=jobstate.STATUS_RUNNING,
-                progress=0,
-                stage=None,
-                error_pl=None,
-            )
+            directory = self.job_dir(job_id)
+            state = jobstate.read_state(directory)
+            if state["status"] in FINAL_STATES:
+                return False
+            state.update(status=jobstate.STATUS_RUNNING, progress=0, stage=None, error_pl=None)
+            jobstate.write_state(directory, state)
+            return True
 
     def mark_error(self, job_id: str, message_pl: str) -> None:
         with self._lock:
@@ -507,8 +551,16 @@ class JobStore:
                 if not (jobstate.JOB_ID_RE.match(path.name) and path.is_dir()):
                     continue
                 record = self._load(path.name)
-                if record.final_state is not None:
+                if record.status in jobstate.DECISIONS:
                     continue
+                if record.status == jobstate.STATUS_REVIEW:
+                    # v0.6 zapisywała decyzję tylko w job.json. Najpierw utrwal ją w stanie.
+                    meta = jobstate.read_json(path / jobstate.JOB_FILE)
+                    decision = meta.pop("final_state", None)
+                    if isinstance(decision, str) and decision in jobstate.DECISIONS:
+                        jobstate.update_state(path, status=decision, progress=100)
+                        jobstate.atomic_write_json(path / jobstate.JOB_FILE, meta)
+                        continue
                 corrupt = record.display_name == _CORRUPT_NAME
                 if record.status == jobstate.STATUS_RUNNING:
                     if record.render_requested:

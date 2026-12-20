@@ -32,14 +32,26 @@ W katalogu repozytorium, aktywny `.venv`:
 python scripts/prepare_demo.py
 ```
 
-Skrypt sprawdza nagrania, zakłada konta `editor` i `authorized` w `data/demo-security/`,
-wypisuje **raz** hasła i URI `otpauth://`, wycina 10 s z video2 do `data/demo-live/live_10s.mp4`
-(poza repo), uruchamia `scripts/doctor.py` i wypisuje zmienne oraz komendę serwera.
+Skrypt sprawdza nagrania, zakłada konta `editor` i `authorized` w `data/demo-runtime/security/`,
+wycina 10 s z video2 do `data/demo-runtime/live/live_10s.mp4` (poza repo), uruchamia `scripts/doctor.py`
+i wypisuje zmienne katalogów oraz komendę serwera. Hasła kont, sekrety 2FA, URI `otpauth://`
+i hasło główne **nie** pojawiają się w konsoli.
 Ponowne uruchomienie nie nadpisuje kont. Nowe hasła: `python scripts/prepare_demo.py --force`
-(czyści magazyn demo; zadania w `data/demo-runtime/` zostają, ale mapowania trzeba policzyć od nowa).
+(czyści magazyn demo; zadania w `data/demo-runtime/jobs/` zostają, ale mapowania trzeba policzyć od nowa).
+
+Pliki z hasłem i sekretami (poza repo, nie wysyłaj poza ten komputer, także jako kopia zapasowa
+na mail, pendrive współdzielony czy chmurę):
+
+- `data/demo-runtime/security/demo_credentials.json` — hasło główne, hasła kont, sekrety TOTP
+- `data/demo-runtime/set_env.ps1` — zmienne sesji, w tym hasło główne do automatyzacji
+- magazyn `data/demo-runtime/security/` (`security.db` i pliki klucza)
+
+Na Windowsie `chmod 0600` nie ogranicza ACL; ochronę dają uprawnienia NTFS profilu użytkownika.
+Kopia zapasowa tych plików zostaje na tym samym komputerze.
 
 Wpisz sekrety 2FA do aplikacji na telefonie **oraz** na komputerze (zapas, gdy telefon padnie).
-Hasła są też w `data/demo-security/demo_credentials.json` (poza repo). Nie commituj tego pliku.
+Odczytaj je lokalnie z `demo_credentials.json`. Nie commituj tego pliku i nie wklejaj sekretów
+do `STATUS.md`.
 
 Na noc (ok. 1,5–2 h na CPU, można przerwać i wznowić):
 
@@ -47,8 +59,28 @@ Na noc (ok. 1,5–2 h na CPU, można przerwać i wznowić):
 python scripts/precompute_demo.py
 ```
 
-Log: `data/demo-runtime/logs/precompute.log`. Indeks zadań: `data/demo-runtime/demo_jobs.json`.
+Bez `--input` skrypt bierze `video1` i `video2`. Log: `data/demo-runtime/logs/precompute.log`.
+Indeks zadań: `data/demo-runtime/demo_jobs.json`.
 `--fresh` wysyła nagrania od zera, bez korzystania z wcześniejszych zadań zapasowych.
+
+`--data-dir` wskazuje **korzeń** pokazu albo próby (domyślnie `data/demo-runtime`). W korzeniu
+leżą rodzeństwem: `jobs/` (`ANON_DATA_DIR`), `security/` (`ANON_SECURITY_DIR`, tu też
+`demo_credentials.json`), `logs/`, `live/`, `set_env.ps1`, `demo_jobs.json`. Magazyn
+bezpieczeństwa nie może leżeć w katalogu zadań, stąd rodzeństwo. Doctor przechodzi bez BRAK
+dla obu korzeni.
+
+Próba na krótkim pliku, bez ruszania katalogu pokazu:
+
+```powershell
+python scripts/prepare_demo.py --data-dir data/demo-test
+python scripts/precompute_demo.py --data-dir data/demo-test --input data\demo-runtime\live\live_10s.mp4 --dry-run
+python scripts/precompute_demo.py --data-dir data/demo-test --input data\demo-runtime\live\live_10s.mp4
+```
+
+`--dry-run` wypisuje pliki do wysłania, ścieżkę logu, ścieżkę pliku z hasłem (bez hasła)
+i czy ten plik jest ignorowany przez git. `data/demo-test/` jest w `.gitignore`. Konta i hasła
+próby są w `data/demo-test/security/`.
+Przed próbą: `python scripts/demo_check.py --data-dir data/demo-test`.
 
 Rano, przed pokazem:
 
@@ -56,15 +88,19 @@ Rano, przed pokazem:
 python scripts/demo_check.py
 ```
 
-Oczekiwane: `0 BRAK`. Port 8000 musi być wolny.
+(dla próby: `--data-dir data/demo-test`). Oczekiwane: `0 BRAK`. Port 8000 musi być wolny.
 
 ## Start serwera
 
-Wklej zmienne wypisane przez `prepare_demo.py`, potem:
+Ustaw katalogi (linie z `prepare_demo.py` albo `. data\demo-runtime\set_env.ps1`).
+Na prawdziwych danych serwer startuje **bez** `--no-prompt`: hasło główne wpisujesz przez `getpass`.
 
 ```powershell
-python scripts/run_server.py --no-prompt
+python scripts/run_server.py
 ```
+
+`--no-prompt` zostaje dla automatyzacji (`precompute_demo.py` w nocy), gdy hasło jest w środowisku
+procesu, nie w konsoli pokazu.
 
 GUI: [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
@@ -91,12 +127,12 @@ Krótki fragment, zakres tylko audio — kilkadziesiąt sekund, nie półtorej g
 Jeśli klipu nie ma:
 
 ```powershell
-ffmpeg -y -ss 0 -t 10 -i data\samples\video2.mp4 -c:v libx264 -preset veryfast -c:a aac data\demo-live\live_10s.mp4
+ffmpeg -y -ss 0 -t 10 -i data\samples\video2.mp4 -c:v libx264 -preset veryfast -c:a aac data\demo-runtime\live\live_10s.mp4
 ```
 
-Kopia zostaje poza repo (`data/demo-live/`).
+Kopia zostaje poza repo (`data/demo-runtime/live/`).
 
-- **Zrób:** „Plik wideo lub audio” → `data/demo-live/live_10s.mp4`.
+- **Zrób:** „Plik wideo lub audio” → `data/demo-runtime/live/live_10s.mp4`.
   Odznacz „Twarze i tablice (Face)” i „Tekst na ekranie (TXT)”. Zostaw „Mowa i głos (Audio)”.
   Język materiału: **angielski**. Retencja może zostać 14. „Anonimizuj”.
 - **Powiedz:** „Na żywo puszczamy 10 sekund z zakresem mowy. Pełne nagrania na tym laptopie
@@ -131,7 +167,7 @@ Pełne video1/video2 na żywo: ok. 28 min i ok. 77 min. Na pokazie korzystaj z z
 
 ### 5. Zadania zapasowe (podgląd, korekta, zatwierdzenie)
 
-Po nocnym `precompute_demo.py` w `data/demo-runtime/jobs/` są zadania w stanie `review`.
+Po nocnym `precompute_demo.py` w `data/demo-runtime/jobs/jobs/` są zadania w stanie `review`.
 Identyfikatory są w `data/demo-runtime/demo_jobs.json`.
 
 **Stan GUI na dziś:** po zalogowaniu ekran nie pokazuje listy wcześniejszych zadań i nie
@@ -236,7 +272,7 @@ Jeszcze nie zrobione albo świadomie słabe na becie:
 python scripts/prepare_demo.py
 python scripts/precompute_demo.py
 python scripts/demo_check.py
-python scripts/run_server.py --no-prompt
+python scripts/run_server.py
 ```
 
 PowerShell 5.1: bez `&&` — osobne polecenia albo `;`.
