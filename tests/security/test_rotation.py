@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import sqlite3
 import threading
 import unicodedata
@@ -36,6 +37,7 @@ from security import (
 OLD = "haslo-glowne-testowe"
 NEW = "nowe-haslo-glowne-2"
 PW = "silne-haslo"
+NEEDED_FREE_BYTES = 600 * 1024 * 1024
 CLEAN_NAMES = {"security.db", "audit.anchor", "master.salt", "master.check", "rotation.lock"}
 
 
@@ -377,6 +379,9 @@ def test_rotation_does_not_log_secrets(sec, caplog):
 
 @pytest.mark.slow
 def test_rotation_of_100_mappings_of_1_mib(sec):
+    # magazyn + nowy magazyn + kopia + zapas: ok. 4x rozmiar danych
+    if shutil.disk_usage(sec).free < NEEDED_FREE_BYTES:
+        pytest.skip("Za mało wolnego miejsca na dysku tymczasowym (potrzeba ok. 600 MB).")
     expected: dict[tuple[str, str], bytes] = {}
     for i in range(100):
         blob = hashlib.sha256(str(i).encode()).digest() * (1024 * 1024 // 32)

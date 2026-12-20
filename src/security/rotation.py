@@ -234,7 +234,7 @@ def rotate_master_key(old_passphrase: str, new_passphrase: str) -> None:
                 except OSError:  # niedokończone wycofanie dokończy configure() przy starcie
                     pass
                 if isinstance(exc, OSError | sqlite3.Error):
-                    raise SecurityError(_FAILED, code=_FAILED_CODE) from None
+                    raise SecurityError(_FAILED, code=_FAILED_CODE) from exc
                 raise
             config.replace_state(previous_dir, new_master)
             recovery.cleanup(previous_dir)
