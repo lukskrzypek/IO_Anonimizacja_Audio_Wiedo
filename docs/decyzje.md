@@ -190,6 +190,8 @@ Metadane pakietu nie mówią nic o licencjach zależności tranzytywnych ani mod
 Wybór: `cryptography` (a nie `pycryptodome`) bo to standardowa biblioteka z AES-GCM i scrypt, aktywnie utrzymywana; `pyotp` to minimalna implementacja RFC 6238.
 FastAPI + Pydantic + Uvicorn to stos z CONTRACTS.md (sekcja 6); `python-multipart` jest wymagany przez FastAPI do `Form`/`UploadFile`.
 
+2026-12-16 · NumPy: minimum ustawiono na 2.4.6 (`numpy>=2.4.6,<3`), ponieważ skonfigurowane źródło pakietów nie udostępniało wersji 2.5.5, a 2.4.6 było najwyższą dostępną wersją. Licencja: MIT.
+
 Upload (2026-12-12): `POST /jobs` nie używa `request.form()` (Starlette buforowałby cały plik przed sprawdzeniem limitu), tylko strumieniowego `python_multipart.MultipartParser` z tej samej, już zatwierdzonej biblioteki, więc limit `max_upload_bytes` działa w trakcie zapisu. Reszta to biblioteka standardowa (`secrets`, `csv`, `asyncio.to_thread`); nowych zależności nie ma.
 
 ## 2026-12-12 · faster-whisper + CTranslate2 (ASR)

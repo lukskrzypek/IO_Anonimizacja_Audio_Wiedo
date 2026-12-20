@@ -205,9 +205,10 @@ def create_user(login: str, password: str, role: str = "editor") -> str:
         raise ValueError(f"Hasło musi mieć co najmniej {MIN_PASSWORD_LEN} znaków.")
 
     secret = pyotp.random_base32()
-    enc_secret = encrypt_blob(secret.encode(), config.subkey("totp"), login.encode())
     pw_hash = _hash_password(pw)
     with connect() as conn:
+        # klucz TOTP pobieramy pod blokadą modułu: rotacja klucza nie zmieni go w trakcie zapisu
+        enc_secret = encrypt_blob(secret.encode(), config.subkey("totp"), login.encode())
         conn.execute("BEGIN IMMEDIATE")
         try:
             conn.execute(

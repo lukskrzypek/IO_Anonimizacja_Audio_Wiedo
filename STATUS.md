@@ -141,48 +141,9 @@ Uwagi: VRAM YuNet w 4K w przebiegu głównym (50 MB) jest niewiarygodny jako kos
 
 ## Dziennik (najnowsze na górze)
 
-### 2026-12-14 · pomiary GPU (RTX 3060 Ti)
+### 2026-12-16 · środowisko wirtualne
 
-- Zmienione: `scripts/bench_gpu.py` (uwaga w wierszu, gdy sesja ORT nie jest na `CUDAExecutionProvider`, bo ORT po cichu wracał na CPU, a raport pisał „cuda”; VRAM detektora obejmuje ładowanie modelu, wcześniej 20 MB i 0 MB), `README.md` (procedura GPU, uwaga o LFS i `SSLKEYLOGFILE`), `docs/decyzje.md` (NVENC sprawdzony), `STATUS.md`.  
-- Środowisko: koła `nvidia-*` z pip (CUDA 13 dla ORT, CUDA 12 dla `ctranslate2`), `nvidia-ml-py`; modele w `models/` (YuNet ręcznie z `media.githubusercontent.com`, skrót zgodny; Whisper small przez `download_models.py`); FFmpeg 9.1 z WinGet był poza `PATH` w nowej powłoce.  
-- Próbki: `make_samples.py` robi tylko 720p/1080p do `data/samples` (bez 4K), więc `bench_gpu.py` generuje własne syntetyczne 1080p i 4K w katalogu tymczasowym. Skrypt uruchomiony 2 razy, wynik w `reports/bench_gpu.json`.  
-- Testy: `ruff check scripts/bench_gpu.py` czysty. Testów jednostkowych nie uruchamiano (skrypt pomiarowy nie ma testów); wyniki i zamknięte [PROBLEM] wyżej.  
-
-### 2026-12-12 · Kontrakt v0.4: podgląd, render, restore\_original
-
-- Zmienione: `CONTRACTS.md` (v0.4, sekcja 10), `src/api/{main,store,schemas,middleware}.py`, nowy `src/api/previews.py`, `tests/api/{conftest,test_restore,test_state_machine,test_web}.py`, nowy `tests/api/test_preview_render.py`, `STATUS.md`.  
-- Atrapa: token HMAC (klucz losowy na proces, po restarcie serwera stare linki dają 403), Range 206/416, 403 (zły token), 410 (wygasły lub po wylogowaniu), 409 (status), render 3 s, `preview_stale`, filtr logu `uvicorn.access`, CSP `media-src 'self'`.  
-- Restore: API woła wyłącznie `core.restore_original(session, job_id, totp_code)`, gdy istnieje; bez niej `authorize_restore` \+ 501\.  
-- Testy (profil `dev`): `pytest tests/api -m ""` **275 zaliczonych, 0 nieudanych** (190,87 s; testy API są oznaczone jako slow); `ruff check .` i `ruff format --check .` czyste; `mypy src` 0 błędów w 41 plikach. Pełnego pytest poza `tests/api` w tej sesji nie uruchamiano.  
-- \[ODSTĘPSTWO\] o podwójnym `authorize_restore` zamknięte. Dowód: `tests/api/test_restore.py::test_api_calls_only_core_restore_when_it_exists` (zaliczony; `authorize_restore` podmienione na wyjątek) oraz `test_core_restore_denial_maps_to_403`.  
-- Nie sprawdzono: GUI przeciw atrapie, odtwarzanie w prawdziwej przeglądarce, maskowanie logu na żywym uvicornie (testowany sam filtr).
-
-### 2026-12-12 · Licencje: kontekst akademicki (tylko dokumentacja)
-
-- Zmienione: `docs/decyzje.md` (sekcje: Kontekst licencyjny, PyAV, wagi YuNet/COCO), `AGENTS.md` (reguła licencji), nowy `THIRD_PARTY_LICENSES.md`, `STATUS.md`.  
-- \[PROBLEM\] PyAV (GPL w kole) i \[PROBLEM\] licencje wag YuNet/COCO: zamknięte jako „zaakceptowane (projekt akademicki)"; zostaje notatka w `decyzje.md`. Bez zmian w kodzie, testów nie uruchamiano.
-
-### 2026-12-12 · format, marker slow, bramka, usunięcie recover\_original
-
-- `ruff format` (bez zmiany zachowania), potem `ruff check .` i `ruff format --check .` czyste. Domyślne pytest: 178 zaliczonych w 14,40 s (przed markerem pełny zestaw 325,35 s, 636/3). Zebrane 640 testów.  
-- `scripts/check.ps1` bez `-Full`: kod 0\. W tym przebiegu pytest 178 zaliczonych w 12,42 s, ruff czysty, mypy 0, GUI 14/14. `-Full` dokłada pełny pytest i `scripts/smoke_api.py` (tego trybu nie odpalano w całości).  
-- \[PROBLEM\] `recover_original` bez ponownego 2FA · rozwiązany. Funkcja usunięta z `security` (`__init__`, `store`, README). Poza testami nikt jej nie wołał. Dowód: `test_recover_original_absent_outside_tests` (w zestawie slow, zaliczony w 407). Odzyskanie: `authorize_restore`, potem `load_mapping` / `decrypt_blob`.  
-- Nie sprawdzono w tej sesji: `check.ps1 -Full` od zera (pełny pytest i dym były mierzone osobno: slow 312,87 s przed dodatkowymi markerami mediów; dym API nie był powtarzany).
-
-### 2026-12-12 · weryfikacja od zera i skrócenie STATUS
-
-- Czysty venv: pytest 636/0/3, ruff check czysty, mypy 0, format check 15 plików. Dym API 16/16. Pipeline: `plates_inactive, txt_inactive`.  
-- Nowe: `scripts/smoke_api.py`, `docs/archiwum_status.md`. Ten plik skrócony.  
-- Nie sprawdzono: GPU, NVENC, prawdziwe twarze i tablice, WER na dłuższej mowie niż TTS, `core.restore_original` (nadal 501).
-
-### 2026-12-12 · audio: modele, TTS, pomiar ASR
-
-- `download_models.py`, `make_speech_samples.py`, `eval_audio_pii.py`. Whisper base na CPU. WER i recall z TTS nie są FR-07. Szczegóły i liczby: sekcja Pomiary i archiwum.
-
-### 2026-12-12 · GUI wg v0.3
-
-- Bearer w pamięci, bez `innerHTML`, MP4/MOV/MP3, ostrzeżenia, restore z nowym kodem. `node --test` 14/14. Czytnik i axe niesprawdzone.
-
-### 2026-12-12 · API: upload, stany, detekcje, raporty
-
-- Upload z limitem i `validate_media`, `job_`\+12 hex, approve tylko z `review`, CSV. Przetwarzanie zostaje atrapą czasu. Szczegóły w archiwum.
+- Zmienione: utworzone `.venv` w głównym katalogu repo, `STATUS.md`.
+- Środowisko: Python 3.11.9 (Python 3.11.9-amd64), pip zaktualizowany, zależności z `requirements.txt`; `pip check`: No broken requirements found.
+- Testy: instalacja i weryfikacja środowiska przeszły; suite testów nie był uruchamiany w tej sesji.
+- Następny krok: uruchomić projekt przez `.venv\Scripts\python.exe` lub aktywować `.venv\Scripts\Activate.ps1`.

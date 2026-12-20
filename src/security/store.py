@@ -25,8 +25,8 @@ def save_mapping(job_id: str, det_id: str, blob: bytes) -> None:
     """Zapisuje blob zaszyfrowany kluczem magazynu (AAD = job_id+det_id, więc nie da się go
     podmienić między wpisami). Ponowny zapis tej samej pary nadpisuje wpis."""
     _check_ids(job_id, det_id)
-    enc = encrypt_blob(blob, config.subkey("store"), _aad(job_id, det_id))
-    with connect() as conn:
+    with connect() as conn:  # klucz pobierany pod blokadą modułu (rotacja klucza)
+        enc = encrypt_blob(blob, config.subkey("store"), _aad(job_id, det_id))
         conn.execute(
             "INSERT OR REPLACE INTO mappings (job_id, det_id, blob) VALUES (?,?,?)",
             (job_id, det_id, enc),
@@ -44,6 +44,6 @@ def load_mapping(job_id: str, det_id: str) -> bytes:
         row = conn.execute(
             "SELECT blob FROM mappings WHERE job_id=? AND det_id=?", (job_id, det_id)
         ).fetchone()
-    if row is None:
-        raise NotFoundError("Brak mapowania.")
-    return decrypt_blob(row[0], config.subkey("store"), _aad(job_id, det_id))
+        if row is None:
+            raise NotFoundError("Brak mapowania.")
+        return decrypt_blob(row[0], config.subkey("store"), _aad(job_id, det_id))

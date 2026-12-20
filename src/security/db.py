@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 from . import config
 
@@ -46,11 +47,12 @@ def _migrate(conn: sqlite3.Connection) -> None:
             pass
 
 
-@contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
-    path = config.data_dir() / "security.db"
+def open_db(path: Path) -> sqlite3.Connection:
+    """Otwiera bazę pod podaną ścieżką (tryb ręczny: BEGIN jawnie), tworzy schemat.
+
+    Nowy plik dostaje uprawnienia 0600. Wołający zamyka połączenie."""
     new = not path.exists()
-    conn = sqlite3.connect(path, timeout=10, isolation_level=None)  # tryb ręczny: BEGIN jawnie
+    conn = sqlite3.connect(path, timeout=10, isolation_level=None)
     try:
         if new:
             try:
@@ -59,6 +61,21 @@ def connect() -> Iterator[sqlite3.Connection]:
                 pass
         conn.executescript(_SCHEMA)
         _migrate(conn)
-        yield conn
-    finally:
+    except BaseException:
         conn.close()
+        raise
+    return conn
+
+
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    """Połączenie z bazą modułu pod blokadą `config.guard` (rotacja klucza czeka na koniec).
+
+    Klucze (`config.subkey`) trzeba pobierać WEWNĄTRZ tego bloku: poza nim rotacja mogłaby
+    zmienić klucz między pobraniem a zapisem."""
+    with config.guard:
+        conn = open_db(config.data_dir() / "security.db")
+        try:
+            yield conn
+        finally:
+            conn.close()

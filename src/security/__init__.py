@@ -12,6 +12,7 @@ from .errors import (
     SecurityError,
     UserExistsError,
 )
+from .rotation import rotate_master_key
 from .store import load_mapping, save_mapping
 from .users import (
     Session,
@@ -27,5 +28,5 @@ __all__ = [
     "NotFoundError", "SecurityError", "Session", "UserExistsError",
     "audit", "authenticate", "authorize_restore", "configure", "create_user", "decrypt_blob",
     "derive_key", "encrypt_blob", "get_session", "load_mapping", "logout", "read_audit",
-    "reset", "save_mapping", "verify_audit_chain",
+    "reset", "rotate_master_key", "save_mapping", "verify_audit_chain",
 ]  # fmt: skip
