@@ -1,0 +1,34 @@
+{
+  "data": "2026-12-19",
+  "maszyna": "laptop-cpu",
+  "profil": "dev",
+  "commit": "11fee7e",
+  "probka": "data/samples/video2.mp4 (138.6 s kontener, 1920x1080, h264), zakres face,txt,audio, jezyk en",
+  "metryka": "sekundy na etap pipeline (perf), przebieg zimny albo cieply w tej samej sesji",
+  "wynik": {
+    "etapy_s": {
+      "validate": 1.09,
+      "split": 6.3,
+      "video": 4569.81,
+      "audio": 39.32,
+      "mux": 4.82
+    },
+    "razem_s": 4621.34,
+    "czas_sciany_s": 4622.34,
+    "wspolczynnik_do_czasu_rzeczywistego": 33.34,
+    "detekcje": {
+      "face": 197,
+      "text": 362,
+      "plate": 18,
+      "speech_pii": 2
+    },
+    "warnings": [],
+    "rozmiar_wyniku_bajty": 56854703,
+    "moduly_prawdziwe": {
+      "video": true,
+      "audio": true
+    }
+  },
+  "liczebnosc_proby": "1 przebieg, 1 nagranie",
+  "uwagi": "Pojedynczy przebieg na laptopie CPU, profil dev, bez zmiany detektorow i progow. Lista detekcji i plik wynikowy sa poza repo."
+}

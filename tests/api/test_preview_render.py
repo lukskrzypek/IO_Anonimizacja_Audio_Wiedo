@@ -6,19 +6,20 @@ import logging
 
 import pytest
 
-from api import previews, store
 from api.middleware import PreviewPathMaskFilter
 from tests.api.conftest import (
     AUTHORIZED,
     EDITOR,
     RESTORE_JOB,
+    SAMPLE_PREVIEW,
     add_job,
     assert_error,
     auth_header,
     session_headers,
+    wait_for_status,
 )
 
-SAMPLE = previews.SAMPLES_DIR / previews.SAMPLE_PREVIEW
+SAMPLE = SAMPLE_PREVIEW
 pytestmark = pytest.mark.skipif(not SAMPLE.is_file(), reason="brak data/samples/sample_720p.mp4")
 
 
@@ -46,6 +47,14 @@ def _manual(client, headers, job_id: str = RESTORE_JOB) -> dict:
     return resp.json()
 
 
+def _job_output(job_id: str = RESTORE_JOB):
+    from api import store
+
+    path = store.JOBS.job_dir(job_id) / "output.mp4"
+    assert path.is_file()
+    return path
+
+
 # --- podgląd ---------------------------------------------------------------------------
 def test_preview_serves_full_file_without_authorization_header(client, headers):
     url = _link(client, headers)
@@ -53,12 +62,12 @@ def test_preview_serves_full_file_without_authorization_header(client, headers):
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "video/mp4"
     assert resp.headers["accept-ranges"] == "bytes"
-    assert resp.content == SAMPLE.read_bytes()
+    assert resp.content == _job_output().read_bytes()
     assert "media-src 'self'" in resp.headers["content-security-policy"]
 
 
 def test_preview_range_returns_206(client, headers):
-    data = SAMPLE.read_bytes()
+    data = _job_output().read_bytes()
     url = _link(client, headers)
     resp = client.get(url, headers={"Range": "bytes=10-99"})
     assert resp.status_code == 206
@@ -72,7 +81,7 @@ def test_preview_range_returns_206(client, headers):
 
 def test_preview_range_out_of_file_is_416(client, headers):
     url = _link(client, headers)
-    size = SAMPLE.stat().st_size
+    size = _job_output().stat().st_size
     resp = client.get(url, headers={"Range": f"bytes={size + 10}-"})
     assert_error(resp, 416, "range_not_satisfiable")
     assert resp.headers["content-range"] == f"bytes */{size}"
@@ -81,19 +90,16 @@ def test_preview_range_out_of_file_is_416(client, headers):
 def test_preview_prefers_pipeline_output(client, headers, tmp_path, job_clock):
     out = tmp_path / "wynik.mp4"
     out.write_bytes(b"\x00\x00\x00\x18ftypisomWYNIK")
-    job_id = add_job(job_clock)
-    rec = store.JOBS._jobs[job_id]
-    rec.output_path = out
+    job_id = add_job(job_clock, output_path=out)
     url = _link(client, headers, job_id)
     assert client.get(url).content == out.read_bytes()
 
 
 def test_preview_409_when_job_not_review_or_published(client, headers, job_clock):
-    queued = add_job(job_clock, age=0.0)
+    queued = add_job(job_clock, status="queued")
     url = _link(client, headers, queued)
     body = assert_error(client.get(url), 409, "preview_unavailable")
     assert body["message_pl"]
-    # review -> OK, odrzucone -> 409
     url2 = _link(client, headers)
     assert client.get(url2).status_code == 200
     client.post(f"/jobs/{RESTORE_JOB}/reject", headers=headers)
@@ -104,6 +110,12 @@ def test_preview_available_after_publish(client, headers):
     url = _link(client, headers)
     assert client.post(f"/jobs/{RESTORE_JOB}/approve", headers=headers).status_code == 200
     assert client.get(url).status_code == 200
+
+
+def test_preview_missing_file_is_404(client, headers, job_clock):
+    job_id = add_job(job_clock)  # review bez pliku wynikowego
+    url = _link(client, headers, job_id)
+    assert_error(client.get(url), 404, "preview_file_missing")
 
 
 def test_preview_410_after_expiry(client, headers, job_clock):
@@ -123,12 +135,10 @@ def test_preview_tampered_or_unknown_token_is_403(client, headers):
 
 
 def test_token_is_bound_to_its_own_job(client, headers, job_clock):
-    other = add_job(job_clock)
-    store.JOBS._jobs[other].output_path = None
+    other = add_job(job_clock, output_path=SAMPLE)
     url_a = _link(client, headers, RESTORE_JOB)
     url_b = _link(client, headers, other)
     assert url_a != url_b
-    # token zadania A nie otwiera zadania B: odrzucone B nie wpływa na podgląd A
     client.post(f"/jobs/{other}/reject", headers=headers)
     assert client.get(url_a).status_code == 200
     assert_error(client.get(url_b), 409, "preview_unavailable")
@@ -174,63 +184,79 @@ def test_preview_token_masked_in_access_log():
     assert "/preview/***" in text
 
 
-# --- render ----------------------------------------------------------------------------
-def test_render_cycle_review_running_review(client, headers, job_clock):
+# --- render -----------------------------------------------------------------------------
+def test_approve_blocks_stale_preview_and_active_render(client, headers, worker, data_dir):
+    url = f"/jobs/{RESTORE_JOB}"
+    _manual(client, headers)
+    blocked = client.post(f"{url}/approve", headers=headers)
+    assert assert_error(blocked, 409, "preview_stale")["message_pl"] == (
+        "Zmiany nie są jeszcze zastosowane w podglądzie. Najpierw wybierz „Zastosuj zmiany”."
+    )
+    worker.mode = "hold"
+    assert client.post(f"{url}/render", headers=headers).status_code == 202
+    assert_error(client.post(f"{url}/approve", headers=headers), 409, "render_in_progress")
+    assert not (data_dir / "published" / RESTORE_JOB).exists()
+    worker.release()
+    wait_for_status(client, headers, RESTORE_JOB, "review")
+    assert client.post(f"{url}/approve", headers=headers).status_code == 200
+
+
+def test_render_cycle_review_running_review(client, headers, worker):
+    worker.mode = "hold"
     resp = client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers)
     assert resp.status_code == 202
     first = client.get(f"/jobs/{RESTORE_JOB}", headers=headers).json()
     assert first["status"] == "running" and first["progress"] == 0
-    job_clock["t"] += store.RENDER_MOCK_SECONDS / 2
-    mid = client.get(f"/jobs/{RESTORE_JOB}", headers=headers).json()
-    assert mid["status"] == "running" and 0 < mid["progress"] < 100
-    job_clock["t"] += store.RENDER_MOCK_SECONDS
-    done = client.get(f"/jobs/{RESTORE_JOB}", headers=headers).json()
-    assert done["status"] == "review" and done["progress"] == 100
+    worker.mode = "done"
+    worker.release()
+    done = wait_for_status(client, headers, RESTORE_JOB, "review")
+    assert done["progress"] == 100 and done["preview_stale"] is False
+    assert "render_stub" not in done["warnings"]
 
 
-def test_render_409_when_not_in_review(client, headers, job_clock):
-    queued = add_job(job_clock, age=0.0)
+def test_render_202_body_and_no_stub_warning(client, headers, worker):
+    worker.mode = "done"
+    before = client.get(f"/jobs/{RESTORE_JOB}", headers=headers).json()
+    assert "render_stub" not in before["warnings"]
+    resp = client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers)
+    assert resp.status_code == 202
+    assert set(resp.json()) == {"job_id", "status", "message_pl"}
+    assert resp.json()["status"] == "running"
+    done = wait_for_status(client, headers, RESTORE_JOB, "review")
+    assert done["preview_stale"] is False
+    assert "render_stub" not in done["warnings"]
+    client.post(f"/jobs/{RESTORE_JOB}/approve", headers=headers)
+    assert (
+        "render_stub" not in client.get(f"/jobs/{RESTORE_JOB}", headers=headers).json()["warnings"]
+    )
+
+
+def test_render_409_when_not_in_review(client, headers, job_clock, worker):
+    queued = add_job(job_clock, status="queued")
     assert_error(client.post(f"/jobs/{queued}/render", headers=headers), 409, "job_not_in_review")
+    worker.mode = "hold"
     client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers)  # już running
     resp = client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers)
     assert_error(resp, 409, "job_not_in_review")
-    client.post(f"/jobs/{RESTORE_JOB}/approve", headers=headers)  # running -> 409
-    job_clock["t"] += 10
-    client.post(f"/jobs/{RESTORE_JOB}/approve", headers=headers)
-    assert_error(
-        client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers), 409, "job_not_in_review"
-    )
-
-
-def test_render_masks_all_but_rejected(client, headers):
-    store.JOBS.add_detections(
-        RESTORE_JOB,
-        [
-            _det("det_v0001", "auto"),
-            _det("det_v0002", "approved"),
-            _det("det_v0003", "rejected"),
-        ],
-    )
-    manual = _manual(client, headers)
-    client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers)
-    masked = store.JOBS.snapshot(RESTORE_JOB).render_masked
-    assert sorted(masked) == sorted(["det_v0001", "det_v0002", manual["id"]])
-    assert "det_v0003" not in masked
+    worker.release()
 
 
 def test_render_requires_session_401(client):
     assert_error(client.post(f"/jobs/{RESTORE_JOB}/render"), 401, "unauthorized")
 
 
-def test_get_job_has_preview_stale_and_is_pure(client, headers, job_clock):
+def test_get_job_has_preview_stale_and_is_pure(client, headers, worker):
     url = f"/jobs/{RESTORE_JOB}"
     assert client.get(url, headers=headers).json()["preview_stale"] is False
     det = _manual(client, headers)
     assert client.get(url, headers=headers).json()["preview_stale"] is True
     assert client.get(url, headers=headers).json()["preview_stale"] is True  # GET bez efektów
+    worker.mode = "hold"
     client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers)
     assert client.get(url, headers=headers).json()["preview_stale"] is True  # w trakcie
-    job_clock["t"] += store.RENDER_MOCK_SECONDS + 1
+    worker.mode = "done"
+    worker.release()
+    wait_for_status(client, headers, RESTORE_JOB, "review")
     assert client.get(url, headers=headers).json()["preview_stale"] is False
     patched = client.patch(
         f"{url}/detections/{det['id']}", json={"status": "rejected"}, headers=headers
@@ -246,22 +272,11 @@ def test_patch_and_post_do_not_change_preview_before_render(client, headers):
     assert client.get(url).content == before
 
 
-def test_change_during_render_keeps_preview_stale(client, headers, job_clock):
+def test_change_during_render_keeps_preview_stale(client, headers, worker):
+    worker.mode = "hold"
     client.post(f"/jobs/{RESTORE_JOB}/render", headers=headers)
     _manual(client, headers)  # zmiana w trakcie renderu
-    job_clock["t"] += store.RENDER_MOCK_SECONDS + 1
-    body = client.get(f"/jobs/{RESTORE_JOB}", headers=headers).json()
-    assert body["status"] == "review" and body["preview_stale"] is True
-
-
-def _det(det_id: str, status: str):
-    from api.schemas import Detection
-
-    return Detection(
-        id=det_id,
-        type="face",
-        start_ms=0,
-        end_ms=100,
-        bbox=[0.1, 0.1, 0.2, 0.2],
-        status=status,  # type: ignore[arg-type]
-    )
+    worker.mode = "done"
+    worker.release()
+    body = wait_for_status(client, headers, RESTORE_JOB, "review")
+    assert body["preview_stale"] is True

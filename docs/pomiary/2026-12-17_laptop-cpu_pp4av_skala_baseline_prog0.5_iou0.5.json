@@ -1,0 +1,585 @@
+{
+  "data": "2026-12-17",
+  "maszyna": "laptop-cpu",
+  "profil": "gpu",
+  "prog_ufnosci": 0.5,
+  "prog_iou": 0.5,
+  "wynik": {
+    "netherlands_day": {
+      "face": {
+        "koszyki": {
+          "<12": {
+            "gt": 2,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 55,
+            "trafienia": 19,
+            "recall": 0.345
+          },
+          "24-48": {
+            "gt": 34,
+            "trafienia": 17,
+            "recall": 0.5
+          },
+          "48-96": {
+            "gt": 8,
+            "trafienia": 3,
+            "recall": 0.375
+          },
+          ">96": {
+            "gt": 1,
+            "trafienia": 1,
+            "recall": 1.0
+          }
+        },
+        "recall_obiekty_od_24px": 0.488,
+        "gt_od_24px": 43,
+        "recall_obiekty_od_48px": 0.444,
+        "gt_od_48px": 9,
+        "gt_razem": 100,
+        "odsetek_gt_ponizej_24px": 0.57
+      },
+      "plate": {
+        "koszyki": {
+          "<12": {
+            "gt": 23,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 7,
+            "trafienia": 2,
+            "recall": 0.286
+          },
+          "24-48": {
+            "gt": 17,
+            "trafienia": 17,
+            "recall": 1.0
+          },
+          "48-96": {
+            "gt": 1,
+            "trafienia": 1,
+            "recall": 1.0
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 1.0,
+        "gt_od_24px": 18,
+        "recall_obiekty_od_48px": 1.0,
+        "gt_od_48px": 1,
+        "gt_razem": 48,
+        "odsetek_gt_ponizej_24px": 0.625
+      }
+    },
+    "netherlands_night": {
+      "face": {
+        "koszyki": {
+          "<12": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          "12-24": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          "24-48": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          "48-96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": null,
+        "gt_od_24px": 0,
+        "recall_obiekty_od_48px": null,
+        "gt_od_48px": 0,
+        "gt_razem": 0,
+        "odsetek_gt_ponizej_24px": null
+      },
+      "plate": {
+        "koszyki": {
+          "<12": {
+            "gt": 18,
+            "trafienia": 1,
+            "recall": 0.056
+          },
+          "12-24": {
+            "gt": 28,
+            "trafienia": 18,
+            "recall": 0.643
+          },
+          "24-48": {
+            "gt": 10,
+            "trafienia": 10,
+            "recall": 1.0
+          },
+          "48-96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 1.0,
+        "gt_od_24px": 10,
+        "recall_obiekty_od_48px": null,
+        "gt_od_48px": 0,
+        "gt_razem": 56,
+        "odsetek_gt_ponizej_24px": 0.821
+      }
+    },
+    "paris": {
+      "face": {
+        "koszyki": {
+          "<12": {
+            "gt": 5,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 61,
+            "trafienia": 5,
+            "recall": 0.082
+          },
+          "24-48": {
+            "gt": 9,
+            "trafienia": 3,
+            "recall": 0.333
+          },
+          "48-96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 0.333,
+        "gt_od_24px": 9,
+        "recall_obiekty_od_48px": null,
+        "gt_od_48px": 0,
+        "gt_razem": 75,
+        "odsetek_gt_ponizej_24px": 0.88
+      },
+      "plate": {
+        "koszyki": {
+          "<12": {
+            "gt": 105,
+            "trafienia": 7,
+            "recall": 0.067
+          },
+          "12-24": {
+            "gt": 41,
+            "trafienia": 30,
+            "recall": 0.732
+          },
+          "24-48": {
+            "gt": 5,
+            "trafienia": 3,
+            "recall": 0.6
+          },
+          "48-96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 0.6,
+        "gt_od_24px": 5,
+        "recall_obiekty_od_48px": null,
+        "gt_od_48px": 0,
+        "gt_razem": 151,
+        "odsetek_gt_ponizej_24px": 0.967
+      }
+    },
+    "strasbourg": {
+      "face": {
+        "koszyki": {
+          "<12": {
+            "gt": 4,
+            "trafienia": 2,
+            "recall": 0.5
+          },
+          "12-24": {
+            "gt": 77,
+            "trafienia": 37,
+            "recall": 0.481
+          },
+          "24-48": {
+            "gt": 78,
+            "trafienia": 53,
+            "recall": 0.679
+          },
+          "48-96": {
+            "gt": 18,
+            "trafienia": 13,
+            "recall": 0.722
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 0.688,
+        "gt_od_24px": 96,
+        "recall_obiekty_od_48px": 0.722,
+        "gt_od_48px": 18,
+        "gt_razem": 177,
+        "odsetek_gt_ponizej_24px": 0.458
+      },
+      "plate": {
+        "koszyki": {
+          "<12": {
+            "gt": 24,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 22,
+            "trafienia": 9,
+            "recall": 0.409
+          },
+          "24-48": {
+            "gt": 14,
+            "trafienia": 10,
+            "recall": 0.714
+          },
+          "48-96": {
+            "gt": 2,
+            "trafienia": 2,
+            "recall": 1.0
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 0.75,
+        "gt_od_24px": 16,
+        "recall_obiekty_od_48px": 1.0,
+        "gt_od_48px": 2,
+        "gt_razem": 62,
+        "odsetek_gt_ponizej_24px": 0.742
+      }
+    },
+    "stuttgart": {
+      "face": {
+        "koszyki": {
+          "<12": {
+            "gt": 1,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 27,
+            "trafienia": 6,
+            "recall": 0.222
+          },
+          "24-48": {
+            "gt": 43,
+            "trafienia": 22,
+            "recall": 0.512
+          },
+          "48-96": {
+            "gt": 37,
+            "trafienia": 31,
+            "recall": 0.838
+          },
+          ">96": {
+            "gt": 9,
+            "trafienia": 9,
+            "recall": 1.0
+          }
+        },
+        "recall_obiekty_od_24px": 0.697,
+        "gt_od_24px": 89,
+        "recall_obiekty_od_48px": 0.87,
+        "gt_od_48px": 46,
+        "gt_razem": 117,
+        "odsetek_gt_ponizej_24px": 0.239
+      },
+      "plate": {
+        "koszyki": {
+          "<12": {
+            "gt": 47,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 25,
+            "trafienia": 11,
+            "recall": 0.44
+          },
+          "24-48": {
+            "gt": 22,
+            "trafienia": 20,
+            "recall": 0.909
+          },
+          "48-96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 0.909,
+        "gt_od_24px": 22,
+        "recall_obiekty_od_48px": null,
+        "gt_od_48px": 0,
+        "gt_razem": 94,
+        "odsetek_gt_ponizej_24px": 0.766
+      }
+    },
+    "switzerland": {
+      "face": {
+        "koszyki": {
+          "<12": {
+            "gt": 4,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 23,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "24-48": {
+            "gt": 4,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "48-96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 0.0,
+        "gt_od_24px": 4,
+        "recall_obiekty_od_48px": null,
+        "gt_od_48px": 0,
+        "gt_razem": 31,
+        "odsetek_gt_ponizej_24px": 0.871
+      },
+      "plate": {
+        "koszyki": {
+          "<12": {
+            "gt": 34,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 6,
+            "trafienia": 2,
+            "recall": 0.333
+          },
+          "24-48": {
+            "gt": 2,
+            "trafienia": 2,
+            "recall": 1.0
+          },
+          "48-96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 1.0,
+        "gt_od_24px": 2,
+        "recall_obiekty_od_48px": null,
+        "gt_od_48px": 0,
+        "gt_razem": 42,
+        "odsetek_gt_ponizej_24px": 0.952
+      }
+    },
+    "zurich": {
+      "face": {
+        "koszyki": {
+          "<12": {
+            "gt": 6,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 62,
+            "trafienia": 9,
+            "recall": 0.145
+          },
+          "24-48": {
+            "gt": 63,
+            "trafienia": 34,
+            "recall": 0.54
+          },
+          "48-96": {
+            "gt": 18,
+            "trafienia": 11,
+            "recall": 0.611
+          },
+          ">96": {
+            "gt": 0,
+            "trafienia": 0,
+            "recall": null
+          }
+        },
+        "recall_obiekty_od_24px": 0.556,
+        "gt_od_24px": 81,
+        "recall_obiekty_od_48px": 0.611,
+        "gt_od_48px": 18,
+        "gt_razem": 149,
+        "odsetek_gt_ponizej_24px": 0.456
+      },
+      "plate": {
+        "koszyki": {
+          "<12": {
+            "gt": 42,
+            "trafienia": 0,
+            "recall": 0.0
+          },
+          "12-24": {
+            "gt": 30,
+            "trafienia": 11,
+            "recall": 0.367
+          },
+          "24-48": {
+            "gt": 13,
+            "trafienia": 13,
+            "recall": 1.0
+          },
+          "48-96": {
+            "gt": 3,
+            "trafienia": 3,
+            "recall": 1.0
+          },
+          ">96": {
+            "gt": 1,
+            "trafienia": 1,
+            "recall": 1.0
+          }
+        },
+        "recall_obiekty_od_24px": 1.0,
+        "gt_od_24px": 17,
+        "recall_obiekty_od_48px": 1.0,
+        "gt_od_48px": 4,
+        "gt_razem": 89,
+        "odsetek_gt_ponizej_24px": 0.809
+      }
+    },
+    "RAZEM": {
+      "face": {
+        "koszyki": {
+          "<12": {
+            "gt": 22,
+            "trafienia": 2,
+            "recall": 0.091
+          },
+          "12-24": {
+            "gt": 305,
+            "trafienia": 76,
+            "recall": 0.249
+          },
+          "24-48": {
+            "gt": 231,
+            "trafienia": 129,
+            "recall": 0.558
+          },
+          "48-96": {
+            "gt": 81,
+            "trafienia": 58,
+            "recall": 0.716
+          },
+          ">96": {
+            "gt": 10,
+            "trafienia": 10,
+            "recall": 1.0
+          }
+        },
+        "recall_obiekty_od_24px": 0.612,
+        "gt_od_24px": 322,
+        "recall_obiekty_od_48px": 0.747,
+        "gt_od_48px": 91,
+        "gt_razem": 649,
+        "odsetek_gt_ponizej_24px": 0.504
+      },
+      "plate": {
+        "koszyki": {
+          "<12": {
+            "gt": 293,
+            "trafienia": 8,
+            "recall": 0.027
+          },
+          "12-24": {
+            "gt": 159,
+            "trafienia": 83,
+            "recall": 0.522
+          },
+          "24-48": {
+            "gt": 83,
+            "trafienia": 75,
+            "recall": 0.904
+          },
+          "48-96": {
+            "gt": 6,
+            "trafienia": 6,
+            "recall": 1.0
+          },
+          ">96": {
+            "gt": 1,
+            "trafienia": 1,
+            "recall": 1.0
+          }
+        },
+        "recall_obiekty_od_24px": 0.911,
+        "gt_od_24px": 90,
+        "recall_obiekty_od_48px": 1.0,
+        "gt_od_48px": 7,
+        "gt_razem": 542,
+        "odsetek_gt_ponizej_24px": 0.834
+      }
+    }
+  }
+}

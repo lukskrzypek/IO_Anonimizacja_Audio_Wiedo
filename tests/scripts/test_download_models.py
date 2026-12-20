@@ -10,6 +10,9 @@ import pytest
 def test_hashes_table_covers_all_downloaded_files():
     hashes = dm.load_hashes()
     assert f"yunet/{dm.YUNET_FILE}" in hashes
+    assert len(hashes[f"textdet/{dm.TEXTDET_FILE}"]) == 64
+    for name in dm.PROFILE_PLATES.values():
+        assert len(hashes[f"plates/{name}"]) == 64
     for size in dm.WHISPER_REPOS:
         for name in dm.WHISPER_FILES:
             assert len(hashes[f"faster-whisper-{size}/{name}"]) == 64
@@ -17,6 +20,10 @@ def test_hashes_table_covers_all_downloaded_files():
 
 def test_profiles_map_to_planned_models():
     assert dm.PROFILE_WHISPER == {"dev": "base", "gpu": "small"}
+    assert dm.PROFILE_PLATES == {
+        "dev": "yolo-v9-t-640-license-plates-end2end.onnx",
+        "gpu": "yolo-v9-s-608-license-plates-end2end.onnx",
+    }
     assert all(len(rev) == 40 for _, rev in dm.WHISPER_REPOS.values())  # commit, nie gałąź
 
 

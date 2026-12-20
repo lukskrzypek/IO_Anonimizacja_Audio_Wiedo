@@ -1,4 +1,190 @@
-# Archiwum dziennika (do 2026-12-12, przed skróceniem STATUS.md)
+# Archiwum dziennika
+
+Aktualny stan jest w `STATUS.md`.
+
+## Przeniesione 2026-12-19 przy zamknięciu tygodnia 3
+
+Pełny dziennik z `STATUS.md` (wpisy sprzed tygodnia 3 oraz szczegółowe wpisy tygodnia 3). Treść bez zmian.
+
+## Dziennik (najnowsze na górze)
+
+### 2026-12-19 · tag tygodnia 2, push `a/tydzien-3`, odwołania w dokumentacji
+- Tag `tydzien-2-po-naprawie` przestawiony lokalnie z `d6062b7` na merge `8465733`. Wypchnięte bez `--force`: oba tagi tygodnia 2 oraz `a/tydzien-3` (`ca979cc`).
+- Suchy merge `origin/main` do `a/tydzien-3` (`git merge --no-commit --no-ff`, potem `--abort`): konflikt w `README.md`. `origin/main` jest na `f72ab8f` (`gpu tests`, autor lskrzypek). `origin/c/gui-t3-4` jest zbudowana na `f72ab8f`. Nic nie scalano do `main` i nie robiono `git pull` na `main`.
+- Zmienione odwołania: `README.md`, `STATUS.md` (Stan bieżący), `PLAN.md`, `PLAN_TYDZIEN3.md`. Wpisy archiwalne dziennika bez zmian.
+- [PROBLEM] suchy merge nadpisał lokalny `STATUS.md` (plik jest w `.gitignore` na `a/tydzien-3`, a `f72ab8f` dodaje go do repozytorium); `git merge --abort` usunął plik z drzewa. Przywrócony z punktu kontrolnego Cursora i diffu sesji UTF-8. Status: rozwiązany (plik znów na dysku, treść Stan bieżący i dziennik zgodna z odczytem sprzed merge).
+
+### 2026-12-19 · UTF-8 pomiarów, doctor, domyślny katalog modeli audio
+- `docs/pomiary/README.md`: mieszane kodowanie (początek UTF-8, wiersz RTX z commita `94e02ae` w **cp1250**, bajty `0x9c`/`0xea` = ś/ę). Bez BOM i bez UTF-16. Treść i polskie znaki zachowane, zapis UTF-8 bez BOM, LF.
+- Przyczyna: PowerShell 5.1 `Add-Content` bez UTF-8 (m.in. dopisywanie wierszy do tego README). W repo nie ma skryptu, który zapisuje ten plik. Skrypty pomiarów zapisują JSON/MD przez `encoding="utf-8", newline="\n"`. W `docs/pomiary/README.md` dopisana zasada zapisu.
+- `scripts/doctor.py`: lista plików `.md/.py/.yaml/.json/.js/.html/.css` spoza UTF-8 bez BOM (pomija `data/`, `models/`, `packs/out/`, `.venv`, `node_modules`); konflikt `onnxruntime`+`onnxruntime-gpu` podaje naprawę wg profilu (laptop: samo `onnxruntime`).
+- Audio: bez `ANON_AUDIO_MODEL_DIR` używa `<korzeń repo>/models`, gdy katalog istnieje; jawna zmienna ma pierwszeństwo. Testy: `tests/audio/test_settings_model_dir.py`, `tests/test_doctor.py`.
+- `scripts\check.ps1` (`.venv`, profil `dev`): kod 0; pytest 286 zaliczonych, 1 pominięty; ruff, mypy, node 14/14.
+- Pliki: `docs/pomiary/README.md`, `scripts/doctor.py`, `README.md`, `src/audio/README.md`, `scripts/bench_audio.py`, `scripts/download_models.py`, skrypty zapisu pomiarów (`measure_*.py`, `eval_detections.py`, `bench_gpu.py`, `analiza_pp4av.py`, `eksperyment_detektora.py`, `check_dataset_overlap.py`), `tests/test_doctor.py`, `tests/audio/test_asr_integration.py`, `STATUS.md`. Domyślny katalog modeli w `src/audio/settings.py` był już w drzewie; ta sesja dopięła skrypty i dokumentację.
+
+### 2026-12-19 · Eksperyment YuNet 2023mar vs SCRFD-10G (laptop CPU, bez wdrożenia)
+- Osobny venv w `%TEMP%\anon-face-det-exp`; wagi poza repo. SCRFD: `det_10g.onnx` z `buffalo_l` v0.7, SHA-256 `5838f7fe…b85b5b91`, licencja **tylko badania niekomercyjne**. YOLOv5m-face pominięty (ONNX SCRFD zdobyty od razu).
+- WIDER 500 (ziarno 42), próg max F1 na dev ≥ 32 px: YuNet a 79,4%, SCRFD a 91,5% (+12,1 pkt), SCRFD b 90,5%, YuNet c 78,3%, SCRFD c 88,9% (+10,5 pkt vs YuNet c). PP4AV dev ≥ 24 px: najlepszy SCRFD b 62,5%. PP4AV test raz, SCRFD a: 34,7% ≥ 24 px.
+- Kryterium recallu spełnione; koszt RTX niezmierzony. `src/vision/detectors.py` bez zmian. Cel 97% nieosiągnięty.
+- Próbka 200 z 2026-12-17 nie jest podzbiorem 500 (wspólnych 143).
+- Zmienione pliki: `scripts/eksperyment_detektora.py`, `tests/scripts/test_eksperyment_detektora.py`, `docs/decyzje.md`, `docs/pomiary/2026-12-19_laptop-cpu_detektor_twarzy_eksperyment.json` (+ `.md`), `docs/pomiary/README.md`, `STATUS.md`.
+- Testy: `pytest tests/scripts/test_eksperyment_detektora.py` 5 zaliczonych; `ruff check` tych plików czysty. Pełnego pytestu nie uruchamiano.
+- Następny krok: `bench` na RTX 3060 Ti; wdrożenie tylko po zgodzie.
+
+### 2026-12-18 · Przegląd kandydatów na detektor twarzy lepszy niż YuNet (bez pobierania, bez zmian w kodzie)
+- Zweryfikowano licencje, dostępność ONNX, wejście, wyniki WIDER FACE i szacunki kosztu dla: YuNet 2026may, SCRFD, RetinaFace, YOLOv5/7/8-face. Tabele i oznaczenia „potwierdzone/niepotwierdzone”: `docs/decyzje.md`, sekcja „Kandydaci na lepszy detektor twarzy niż YuNet 2023mar”.
+- Wynik: **97% recall ≥ 32 px jest poza zasięgiem wszystkich kandydatów** (najlepsze AP Medium z publikacji 94–96%); realny zysk to ok. +7–9 pkt AP Medium względem YuNet. **Rekomendacja do próby: SCRFD-10G** (dynamiczne wejście potwierdzone, AP 93,9 / 83,1, wagi tylko do badań), plan B YOLOv5m-face (GPL-3.0). YuNet 2026may to te same wagi: bez zysku.
+- Zmienione pliki: `docs/decyzje.md`, `STATUS.md`. Kod i testy bez zmian (nie uruchamiano). Nic nie pobrano ani nie zainstalowano.
+- **[ODSTĘPSTWO]** Wcześniejsze decyzje A2.1/A2.2 odrzucały SCRFD i YOLO-face przez licencje (produkt komercyjny); teraz dopuszczone na polecenie właściciela (projekt akademicki). Zamyka to drogę do komercyjnego wdrożenia bez nowego licencjonowania wag.
+- Niepotwierdzone (nie dało się sprawdzić bez pobierania): licencje wag RetinaFace/YOLO-face, adresy i zawartość ONNX w paczce `buffalo_l`, FPS (wszystkie liczby w kolumnie FPS to szacunki, poza TensorRT FP16 YOLOv5-face z README i 28,3 ms SCRFD-0.5G na CPU).
+- Następny krok: zgoda na eksperyment z planu (WIDER 500 obrazów + PP4AV dev, z kafelkami i bez, osobny venv).
+
+### 2026-12-18 · Kafelkowanie twarzy i tablic (`face_tiles`, `plate_tiles`), bez pomiaru na RTX
+- `config/profiles.yaml`: bloki `face_tiles`/`plate_tiles` (640, zakładka 0,25, `global_pass`, `nms_iou` 0,5, `max_tiles_per_frame` 48, `min_width`, `full_every_n_frames` 5). `gpu`: tablice zawsze, twarze od szerokości 1280 px; `dev`: wyłączone. Stare klucze `face_tiling*` i `plate_tiling*` usunięte (tekst zostaje przy `text_tiling*`).
+- `src/vision/tiling.py` (nowy): siatka z limitem, scalanie przebiegów (NMS + ramki ucięte granicą kafelka), propagacja ramek. `detectors.py`: wspólna klasa `_TiledDetector`, `detect(frame, t_ms, full=True)`. `video.py`: pełne kafelkowanie co N przebiegów, w pośrednich przebieg globalny + propagacja.
+- `scripts/eksperyment_skala.py`: konfiguracje `baseline` (jawnie bez kafelków), `kafelki640`, `profil`.
+- Pliki zmienione: `src/vision/{tiling,settings,detectors,video}.py`, `config/profiles.yaml`, `scripts/eksperyment_skala.py`, `tests/vision/{test_tiling,test_detectors,test_plates}.py`, `src/vision/README.md`, `docs/decyzje.md`.
+- Testy: przeszły (cały zestaw; nowe w `tests/vision/test_tiling.py`: mapowanie kafelka brzegowego i niepełnego, duplikaty na zakładce, zgodność z wersją bez kafelków dla dużych obiektów na atrapie `# ATRAPA`, limit kafelków, propagacja, harmonogram). ruff i `mypy src` czyste. Kontrola z prawdziwymi modelami: `eksperyment_skala.py --config profil` na 7 obrazach działa (bez zapisu pomiaru).
+- **[ODSTĘPSTWO]** Plan/prośba: ostrzeżenie `tiles_capped` „w wyniku”. Jest: `detector.warnings` i log, ale **nie** w `PipelineResult.warnings`: `process_video` zwraca tylko `list[Detection]`, a przekazanie ostrzeżenia z vision do pipeline wymaga zmiany kontraktu/rejestru w `core` (nie robiłem bez zgody).
+- **[PROBLEM]** otwarty: brak pomiaru czasu na obraz i VRAM (RTX 3060 Ti; 720p/1080p/4K, bez kafelków i z kafelkami). Do tego czasu wartości N=5 i limit 48 są założeniem, a domyślne włączenie w `gpu` nie jest potwierdzone kosztem. `eksperyment_skala.py` nie mierzy VRAM (do dopisania przed pomiarem). Pomiary z 2026-12-17 (baseline/kafelki640) pozostają ważne: `baseline` to teraz konfiguracja jawnie bez kafelków.
+
+### 2026-12-18 · Protokół pomiaru skuteczności (bez zmian w detektorach, bez nowej detekcji)
+- `scripts/eval_detections.py --protocol`: recall/precision IoU, pokrycie (`--coverage-min` 0,5), filtr `--min-height-px` (24, 48) i koszyki rozmiaru, przedział Wilsona 95%, fisheye wyłączony; wynik w JSON i Markdown.
+- `docs/zbior_testowy.md`, sekcja „Protokół pomiaru”: wynik główny twarze = WIDER val ≥ 32 px, tablice = PP4AV ≥ 24 px; wszystkie rozmiary drugorzędnie. **Założenie progów wymaga zatwierdzenia przez prowadzącego** (nie jest to wymaganie klienta).
+- Pomiary: `docs/pomiary/2026-12-18_laptop-cpu_*_protokol_*` (4 przebiegi z istniejących JSONL). Zgodne z analizą (WIDER ≥ 32 px 85,4%; PP4AV baseline twarz ≥ 24 px 61,2%, tablice 91,1%).
+- Zmienione: `scripts/eval_detections.py`, `tests/test_eval_detections.py` (6 testów: pokrycie częściowe i z dwóch wykryć, filtr rozmiaru, Wilson 0/n), `docs/zbior_testowy.md`, `docs/pomiary/README.md`. Testy: przeszły; ruff i mypy czyste.
+- Uwaga: przebiegi PP4AV `gpu` to próbka 280 obrazów, WIDER 200 obrazów; tylko `pelny_profil_dev` (profil `dev`, małe modele) obejmuje cały zbiór.
+### 2026-12-17 · Diagnoza PP4AV: pomiar czy model (bez zmian w detektorach)
+- Wynik: **pomiar poprawny, niski recall to skutek rozmiaru obiektów** (szczegóły, tabele i hipotezy: `docs/analiza_pp4av.md`). Krok 0: ewaluator z GT jako wykrycia = 100% (dev i test, także przez JSONL), przesunięcie o 10% obrazu 1–2,5%, zamiana osi ~0%. Krok 1: kl. 0 wyższa niż szeroka, kl. 1 szersza (99–100%) we wszystkich podfolderach, wartości w 0–1. Krok 3: WIDER FACE val (200 obrazów) twarze ≥ 32 px recall **85,4%** (≥ 80% = pomiar OK), wszystkie 49,5%. Krok 4: GT < 24 px: twarze 75,0%, tablice 91,3% (Paryż 87,3% / 95,4%). Krok 5 (próbka 280 obrazów, CPU, profil `gpu`): kafelki 640×640 z zakładką 25%: tablice recall 31,9% → 79,2% (≥ 24 px 91,1% → 97,8%), twarze ≥ 24 px 61,2% → 67,7% (IoU 0,5) i 78,3% → 87,0% (IoU 0,3).
+- Wniosek do decyzji: dane sugerują **(C)** (protokół: raportować recall dla ≥ 24 px i metrykę pokrycia/IoU 0,3 dla małych ramek) oraz **(B)** dla tablic (kafelki), a nie (A). YuNet 2023mar ma stałe wejście 640×640, więc „wejście 1280" wymagałoby innego modelu. Detektorów NIE zmieniano; propozycje czekają na zatwierdzenie.
+- **[PROBLEM → rozwiązany]** pole `profil` w pomiarach z `eval_detections.py --pred-jsonl` (domyślne `dev` nadpisywało faktyczny profil). Naprawa: `resolve_profile` (profil z `_meta`); JSON RTX poprawiony na `gpu`. Dowód: `test_sweep_measurement_records_profile_from_meta_not_from_default_flag`, `test_resolve_profile_prefers_meta_and_never_invents_dev`.
+- **Ograniczenia:** kroki 4b i 5 na próbce (pełny przebieg na tym CPU ok. 6 s/obraz); czasu konfiguracji kafelkowej nie zmierzono (przebiegi konkurowały o CPU), RTX niezmierzony; z 60 obrazów wizualizacji obejrzano część; nie sprawdzono innego modelu twarzy/głów.
+- Zmienione/nowe pliki: scripts/eval_detections.py, tests/test_batch_detectors.py, scripts/analiza_pp4av.py, scripts/eksperyment_skala.py, scripts/visualize_eval.py, scripts/crops_missed.py, docs/analiza_pp4av.md, docs/pomiary/README.md, docs/pomiary/2026-12-16_rtx3060ti_pp4av_progi.json (pole `profil`), 11 nowych `docs/pomiary/2026-12-17_laptop-cpu_*`, STATUS.md.
+- Testy: `pytest tests/test_batch_detectors.py tests/test_eval_detections.py tests/test_import_public_dataset.py` 57 zaliczonych; `ruff check scripts tests` czysty. Pełnego pytestu nie uruchamiano w tej sesji.
+
+### 2026-12-17 · Powtarzalne środowisko: pyproject, doctor, download_models, Szybki start
+- Zależności (AST po `src/` i `scripts/` vs `pyproject.toml`): niezadeklarowane `huggingface_hub` (download_models; dodane do extra `audio`), `pynvml` (opcjonalny, tylko `bench_gpu.py`, ma fallback; świadomie niedodany), `starlette` (tranzytywnie z fastapi). Zadeklarowane i nieużywane w kodzie: brak (`uvicorn` tylko z CLI). Wszystkie wersje przypięte `==` (wartości z działającego venv). `requirements.txt` był nieaktualny: zastąpiony komentarzem.
+- **[PROBLEM → rozwiązany]** `download_models.py` na czystym katalogu odrzucał YuNet (SHA-256 się nie zgadza): `raw.githubusercontent.com` oddaje 131-bajtowy wskaźnik Git LFS. Naprawa: URL `media.githubusercontent.com` (jak dla detektora tekstu). Dowód: pobranie w teście na czysto + `tests/test_doctor.py` (nowy, 5 testów).
+- Nowe: `scripts/doctor.py` (preflight, kod wyjścia 1 przy BRAK), wywołany na początku `scripts/check.ps1`; `download_models.py` wypisuje podsumowanie i zmienne (`APP_PROFILE`, `ANON_AUDIO_MODEL_DIR`); `.env.example` (+`ANON_AUDIO_MODEL_DIR`); README: sekcja „Szybki start” (5 kroków, ścieżki cpu i gpu).
+- Test na czysto (kopia plików śledzonych w `%TEMP%\anon_clean`, nowy venv, Python 3.13.2, profil `dev`, CPU), dokładnie wg README: instalacja (`pip check` czysty), modele (4/4 pobrane, drugie uruchomienie idempotentne), `doctor.py` 0 BRAK/0 UWAGA, `pytest` 253 passed/3 skipped, `check.ps1` bez niepowodzeń, pipeline na `sample_720p.mp4` (3 s) kod 0, ostrzeżenia: brak (video 137,6 s, audio 4,6 s). Jedyna interwencja ręczna: `create_user.py` pyta interaktywnie o hasło, w teście zastąpiono `getpass` atrapą (jak w `tests/security`).
+- **Niesprawdzone:** ścieżka `gpu` (extra `gpu`, usuwanie CPU-owego `onnxruntime`, CUDA 12/cuDNN 9, Whisper small) na RTX; doctor dla `gpu` zbadany tylko testem jednostkowym. `uvicorn` w czystym venv nie był startowany.
+- Zmienione pliki: pyproject.toml, requirements.txt, scripts/doctor.py, scripts/download_models.py, scripts/check.ps1, .env.example, README.md, tests/test_doctor.py.
+### 2026-12-16 · smoke_api: restore z nowym kodem oczekuje 409
+- `scripts/smoke_api.py`: krok oczekuje 409 + ciało `{"code": "restore_no_mapping", "message_pl": ...}` (było 501). Po A4.1 (POST /jobs z `run_pipeline`) krok ma zwracać 200, wtedy zaktualizować.
+- `check.ps1 -Full` (venv): pytest 762 passed, 4 skipped; smoke_api 16 PASS, 0 FAIL.
+
+### 2026-12-16 · przegląd pomiarów z `docs/pomiary/` i aktualizacja STATUS.md
+- Zmienione: tylko `STATUS.md` (tabela „Pomiary", FR-03/FR-04 w „Wymagania", „Otwarte problemy", ten wpis). Kodu i testów nie uruchamiano; liczby przepisane z plików JSON i README pomiarów.
+- Wyniki **poniżej celu** (PP4AV, test 1 872 obrazy, progi wybrane na dev): twarze (cel 97%) recall 11,5%, precision 56,6%; tablice (cel 95%) recall 50,6%, precision 90,9% (RTX `gpu`); CPU `dev` orientacyjnie 11,5% i 48,4%. Otwarte [PROBLEM] FR-03 i FR-04; stan w tabeli zostaje „w toku".
+- **Brak pomiarów:** FR-05 (tekst 95%) na prawdziwych materiałach (tylko syntetyk 7/7, TextOCR nie uruchomiony); FR-07 (WER ≤ 10%) na prawdziwej mowie (tylko TTS: 37,7% PL / 20,6% EN); FR-02 (opóźnienie ≤ 15 s: brak modułu `stream`); czas pipeline i odzyskiwania w profilu `gpu`; NVENC; czas tekstu 4K na RTX.
+- Zamknięty [PROBLEM] „recall twarzy niezmierzony" (dowód: `2026-12-16_rtx3060ti_pp4av_progi.json`, bez testu pytest). Nowy [PROBLEM]: pole `profil` w JSON z RTX = `dev` wbrew opisowi `gpu`.
+- Nie sprawdzono: czy `docs/pomiary/README.md` ma wiersze dla plików z 2026-12-16 (nie zmieniano); `Stan bieżący` i `Następne kroki` nie były edytowane w tym zadaniu.
+
+### 2026-12-14 · A3.5 podział PP4AV (wariant A) i tryb wsadowy detektorów
+- Zmienione: `scripts/import_public_dataset.py` (`split_group`, podział A), `scripts/run_detectors.py` (tryb wsadowy, JSONL, wznawianie), `scripts/eval_detections.py` (`--pred-jsonl`, strojenie progu, podgrupy), `tests/test_batch_detectors.py` (nowy, atrapa `# ATRAPA`), `tests/test_import_public_dataset.py`, `docs/zbior_testowy.md`.
+- Podział zatwierdzony: test = paris + zurich_switzerland (1 872 obrazy), dev = netherlands, strasbourg, stuttgart (1 331). Paris ≈ 77% testu (zastrzeżenie w docs).
+- Testy: batch + import + eval przeszły, `ruff check .` i `ruff format` czyste. Pełnego pytestu nie uruchamiano.
+- Przebieg próbny `--limit 100` (PP4AV, profil dev, CPU, face+plate): 64,7 s, 647 ms/obraz z wczytaniem (553 bez), 0 błędów. Szacunek pełnego PP4AV (3 203 obrazy): ok. 35 min. To podzbiór debugowy (42 dev / 58 test), **nie pomiar**; nic nie zapisano do `docs/pomiary/`.
+- Obserwacja z próby (nie wniosek): twarze przy progu 0,05 dają ok. 60 wykryć na obraz (precision ok. 0,01), recall twarzy w Paryżu niski; plate przy 0,5 precision 1,0, recall ok. 0,5. Do oceny po pełnym przebiegu.
+- [PROBLEM] zamknięty dla braku skryptu seryjnego: dowód `tests/test_batch_detectors.py` + dziennik.
+### 2026-12-14 · A3.5 licencje zbiorów i test niezależności dev/test
+- Zmienione: `docs/zbior_testowy.md`, `docs/decyzje.md`, `THIRD_PARTY_LICENSES.md` (licencje PP4AV i WIDER CC BY-NC-ND 4.0, TextOCR CC BY 4.0; wszystkie **niepotwierdzone** w pobranych plikach; Cityscapes niepotwierdzony; zbiory i adnotacje tylko lokalnie), `scripts/check_dataset_overlap.py` (nowy), `docs/pomiary/2026-12-14_laptop-cpu_pp4av_wider_duplikaty.json` + wiersz README.
+- Wynik dHash ≤ 5: PP4AV dev–test 0 par; PP4AV–WIDER 9 par, fałszywe (obejrzana 1, pozostałych 4 par z `switzerland` nie). Podział PP4AV bez zmian do czasu zatwierdzenia grup (zurich+switzerland, netherlands_day+night).
+- [PROBLEM] 2026-12-14 · dane · niezależność tras w PP4AV niesprawdzalna dHash-em (tylko nazwy podfolderów) · otwarty do decyzji o grupowaniu
+### 2026-12-14 · A3.5 import publicznych zbiorów i ewaluacja per split
+- Zmienione: `scripts/import_public_dataset.py` (nowy), `scripts/eval_detections.py` (tryb `--index`: raport dev/test + zapis do `docs/pomiary/`), `docs/zbior_testowy.md` (sekcja o zbiorach), `tests/test_import_public_dataset.py` (nowy, 21 testów).
+- Adaptery `pp4av`, `wider_face_val`, `textocr` napisane na rzeczywistych plikach z `data/samples/public/` (nie na założeniach): PP4AV = YOLO ze środkiem ramki (sprawdzone statystycznie), WIDER val = piksele i blok z linią zer dla 0 twarzy, TextOCR = `bbox` z pikselami, `file_name` w JSON (`train/`) różni się od ścieżki w archiwum (`train_images/`).
+- Liczności (import całych zbiorów, ziarno 42): PP4AV dev 2 324 obrazy (2 508 twarzy, 6 537 tablic) / test 879 (1 089 twarzy, 1 250 tablic), fisheye 244 pominięte; WIDER val dev 2 258 (28 747 twarzy) / test 968 (10 365), 585 ramek `invalid` pominiętych; TextOCR dev 2 187 (102 146 ramek) / test 937 (47 839), w tym 42 183 nieczytelnych (`.`).
+- Podział PP4AV po podfolderze: zestaw grup do `test` dobierany deterministycznie tak, by udział obrazów i obiektów każdego typu był najbliższy 30% (pierwsza wersja, tylko po obrazach, zostawiała w teście 339 twarzy).
+- Testy: `tests/test_import_public_dataset.py` i `tests/test_eval_detections.py` zaliczone; `ruff check`, `ruff format --check` czyste. Pełnego pytestu w tej sesji nie uruchamiano.
+- Próba na `--limit 40` z prawdziwymi detektorami (`dev`) potwierdziła, że całość działa; to podzbiór debugowy, **nie pomiar** (nic nie zapisano do `docs/pomiary/`, liczb nie wpisuję).
+- [PROBLEM] 2026-12-14 · dane · licencje PP4AV, WIDER FACE i TextOCR niepotwierdzone przeze mnie (opisane w `docs/zbior_testowy.md`); nazwy plików PP4AV (`zurich_..._leftImg8bit`) wskazują na część obrazów z innego zbioru (wygląda na Cityscapes) · otwarty (sprawdzić karty zbiorów)
+- [PROBLEM] 2026-12-14 · pomiar · brak skryptu seryjnego: `run_detectors.py` obsługuje jeden obraz na wywołanie (ładowanie modeli za każdym razem), więc pełna ewaluacja na PP4AV wymaga pętli po `index.json` (proponuję `--index` w `run_detectors.py`; poza zakresem A3.5, czekam na zgodę) · otwarty
+- Pomiar skuteczności FR-03/04/05 nadal niewykonany: brak wykryć dla pełnych zbiorów.
+### 2026-12-14 · A3.4 tablice na gotowych wagach (FR-04)
+- Zmienione: `src/vision/detectors.py` (`PlateDetector` zamiast `YoloxPlateDetector`; `is_stub` także bez pakietu), `src/vision/settings.py` (domyślne wagi i próg 0,15), `config/profiles.yaml` (wagi i próg per profil, kafelki `auto` także w `dev`), `scripts/download_models.py` (+ wagi tablic wg profilu), `scripts/measure_plates.py` (nowy), `scripts/bench_gpu.py` (nazwa klasy), `pyproject.toml` (extra `plates`, `open-image-models==0.6.0`; override mypy), `docs/decyzje.md` (sekcja A3.4 + SHA-256), `THIRD_PARTY_LICENSES.md`, `README.md`, `src/vision/README.md`, `docs/pomiary/`, testy: `tests/vision/test_plates.py` (nowy), `tests/vision/test_detectors.py`, `tests/scripts/test_download_models.py`.
+- Wagi: `dev` = `yolo-v9-t-640`, `gpu` = `yolo-v9-s-608` (pobrane skryptem, SHA-256 zgodne). Licencja pakietu MIT (z metadanych); licencja wag i dane treningowe niepotwierdzone (pochodne YOLOv9, GPL-3.0, dozwolone w projekcie akademickim). Metryk autorów nie przejmujemy.
+- Zależności: `pip check` bez błędów po instalacji pakietu (czysty venv z `onnxruntime 1.32.0` i `.venv` repo). Pakiet nie wymusza `onnxruntime`, więc zostaje wybór `cpu`/`gpu`.
+- `plates_inactive` znika, gdy są wagi i pakiet (`test_plates_inactive_warning_follows_probe`); bez nich zostaje `ATRAPA` w logu i `plates_inactive` w `warnings` (`test_missing_weights_is_stub_and_warns_once`, `test_missing_package_is_stub`).
+- Testy: logika (konwersja ramek, kafelki z przesunięciem, scalanie NMS, próg, `auto` tylko dla dużych klatek) na atrapie backendu oznaczonej `# ATRAPA`; test na prawdziwych zdjęciach tylko z `ANON_PLATE_TEST_IMAGES` (w tej sesji pominięty: brak własnych zdjęć tablic). Pełny pytest (`-m "slow or not slow"`): 721 zaliczonych, 4 pominięte, 0 nieudanych (liczone z wyjścia bez linii podsumowania); `ruff check`, `ruff format --check`, `mypy src` czyste.
+- Pomiar (`docs/pomiary/2026-12-14_laptop-cpu_tablice_czas.json`, `dev`, CPU, mediana z 5): 720p 127 ms, 1080p 138 ms, 4K z kafelkami 1,14 s na klatkę. `gpu` i PP4AV niezmierzone.
+- [PROBLEM] 2026-12-14 · vision · FR-04: skuteczność tablic niezmierzona; przy progu 0,15 i kafelkach 4K dał 15 wykryć na klatce bez znanych tablic (możliwe fałszywe alarmy, nie sprawdzono) · otwarty (PP4AV na RTX; ewentualnie podnieść próg)
+- [PROBLEM] 2026-12-11 · vision · brak wag tablic (atrapa) · rozwiązany: wagi pobierane skryptem, test `test_plates_inactive_warning_follows_probe`, pomiar czasu j.w.
+- [ODSTĘPSTWO] PLAN A3.4: plan nie wymieniał profilu `dev` z kafelkami; `plate_tiling` w `dev` zmieniono z `off` na `auto` (4K wymaga kafelków przy wejściu 640 px). Pola `plate_input_size` i `plate_output_decoded` zostają w `settings.py` tylko dla rezerwy YOLOX (nieużywane przez nowy detektor).
+### 2026-12-14 · A3.3 pseudonimizacja i `restore_original` (FR-10)
+- Zmienione: `src/vision/originals.py` (nowy), `src/vision/{settings,video}.py`, `src/core/restore.py` (nowy), `src/core/{registry,pipeline,__init__}.py`, `src/api/main.py`, `config`: bez zmian (domyślne `restore_*` w kodzie), `scripts/measure_restore.py` (nowy), `tests/test_restore.py` (nowy), `tests/api/test_restore.py`, `CONTRACTS.md` (v0.5), `docs/decyzje.md`, `docs/pomiary/`, README.
+- Wideo: `vision.iter_original_patches` / `extract_original_patches` wycina obszar maski (`pixel_region` + `mask_padding`) w tych samych klatkach co `mask_video`, koduje MKV (H.264 crf 12 `yuv444p`, opcja `ffv1`), kawałki po 10 s (`det_id.pNNNN`), blob `ANP1` + JSON + MKV. Szyfrowanie jedną warstwą przez `security.save_mapping` (zgoda użytkownika: bez dodatkowego `encrypt_blob`). Manifest `_manifest` zapisywany na końcu.
+- `core.restore_original`: `authorize_restore` najpierw; potem odszyfrowanie wszystkiego, nałożenie obrazu, podmiana próbek audio, `mux` z parametrami z manifestu; wynik `<nazwa>_restored.<ext>` przez plik `.partial`. Audyt: `originals_saved`, `restore` (security), `restore_completed` / `restore_failed` (tylko liczby i kody).
+- Dowody (testy zaliczone): round-trip `test_roundtrip_restores_masked_regions_and_audio` (PSNR obszaru maski po odzyskaniu 46,9 dB twarz i 38,0 dB tekst wobec 16,6 i 18,2 dB pod maską; próg 35 dB; audio RMS w wyciszonym fragmencie wraca do oryginału ±20%); zły kod 2FA `test_wrong_totp_code_leaves_no_result`; zła rola `test_wrong_role_is_denied`; ponowne użycie TOTP `test_totp_code_cannot_be_reused`; zmanipulowany blob `test_tampered_blob_aborts_without_result`; brak mapowania `test_missing_mapping_is_a_clear_error`; wpisy audytu (w tych testach i `verify_audit_chain`); bloby zaszyfrowane `test_stored_blobs_are_encrypted_and_logs_are_clean`; kawałkowanie i limit `test_long_tracks_are_split_into_parts_and_restored`, `test_too_large_part_is_a_polish_error`; różnica długości `test_restored_lengths_match` (<= 40 ms). API: `tests/api/test_restore.py::test_authorized_without_stored_originals_is_409_with_audit`.
+- Pomiar (`docs/pomiary/2026-12-14_laptop-cpu_odzyskiwanie_demo.json`, `dev`, klip demo 27,8 s, 1 przebieg): zapis oryginałów 22,5 s, odzyskanie 21,7 s, 102 kawałki obrazu 8,04 MB + audio 0,56 MB, PSNR masek 33,5–38,3 dB (mediana 37,1). Profil `gpu` niezmierzony.
+- [ODSTĘPSTWO] PLAN A3.3: oddzielne `derive_key` + `encrypt_blob` w core → jedna warstwa `save_mapping` (klucz z hasła głównego przez HKDF w security); powód: brak podwójnego szyfrowania i hasła w core. Zgoda użytkownika.
+- [PROBLEM] otwarty: koszt czasu dodatkowego przebiegu (zapis 0,8x i odzyskanie 0,8x czasu rzeczywistego klipu 720p na CPU; 30 min 4K to rzędy godzin w `dev`) i rozmiar (ekstrapolacja: ok. 0,5 GB dla 30 min 720p, kilka GB dla 4K; to oszacowanie). Sprawdzone: pomiar na klipie demo. Status: otwarty do pomiaru na RTX (NVDEC/NVENC) i na dłuższym materiale.
+- [PROBLEM] otwarty: odszyfrowane wycinki leżą krótko w `data_dir/restore-*` na dysku (usuwane w `finally`); po awarii procesu mogą zostać. Hipoteza: do posprzątania przy retencji. Status: otwarty.
+- Odzyskany obraz i dźwięk poza maską przechodzą drugie kodowanie stratne; dokładność mierzona tylko w obszarze maski.
+
+### 2026-12-14 · A3.2 pipeline: mux z parametrami audio, błędy, oryginały, klip demo
+- Zmienione: `src/core/{media,pipeline,registry}.py`, `src/audio/pipeline.py`, `scripts/make_demo_clip.py` (nowy), `scripts/measure_pipeline.py` (nowy), `tests/test_pipeline_a32.py` (nowy), `data/samples/annotations/demo_clip_pl.json`, `docs/pomiary/`, README.
+- `mux` zachowuje kodek, częstotliwość, kanały i bitrate (MP3: `-b:a`); odstępstwo „MP3 bez `-b:a`" **usunięte**. Dowód: `test_mux_keeps_mp3_bitrate` (32 kb/s przed i po), `test_mux_keeps_audio_parameters_in_mp4`.
+- Różnica długości obrazu i dźwięku po muxie ≤ 40 ms: `test_audio_and_video_lengths_match_after_mux`, `test_demo_output_lengths_and_audio_params` (klip demo: wideo 27,800 s, audio 27,815 s).
+- Wyjątek z audio, wideo albo z wyciągania oryginałów przerywa zadanie `MediaError` (`audio_failed`/`video_failed`, komunikat po polsku, bez treści wyjątku). Wynik idzie przez plik `.partial`, a przy błędzie znika on razem z nowo utworzonym katalogiem wyjściowym: `test_audio_failure_aborts_without_leftovers`, `test_video_failure_keeps_existing_output_dir_clean`, `test_mux_failure_leaves_no_partial_file`, `test_original_segments_failure_aborts_job`.
+- `run_pipeline` woła `audio.extract_original_segments` (przez rejestr, nowy `register_audio_originals`, bez importu wnętrzności `audio`) i zwraca `PipelineResult.original_audio` (det_id → WAV). **Nic nie zapisuje** (zapis to A3.3): `test_original_segments_are_collected_in_memory_only`.
+- E2E na klipie demo (prawdziwe moduły, `dev`, scope `face,txt,audio`): wykrycia `speech_pii` leżą w zdaniach z danymi osobowymi, fragmenty są wyciszone (RMS < 10% oryginału), obie plakietki z napisami pokryte maską ≥ 90% i piksele zmienione, `warnings` równe stanowi modułów (`plates_inactive`; brak `video_stub`, `audio_stub`, `txt_inactive`).
+- Pomiar (`docs/pomiary/2026-12-14_laptop-cpu_pipeline_demo.json`, `dev`, 1 przebieg zimny): razem 118 s dla klipu 27,8 s (4,25x czasu rzeczywistego); video 112,4 s, audio 4,5 s, mux 0,6 s. **Profil `gpu` niezmierzony**: do uruchomienia na RTX (`scripts/measure_pipeline.py --machine rtx3060ti --profile gpu`).
+- [PROBLEM] otwarty: wideo na CPU to ok. 95% czasu przebiegu (4,25x czasu rzeczywistego; materiał 30 min = ok. 2 h w `dev`). Sprawdzone: pomiar etapów. Hipoteza: tekst co 10 klatek i twarze na 1080p-źródle skalowanym do 720p kosztują; na RTX nie zmierzono. Status: otwarty, do pomiaru `gpu` i benchmarków tyg. 6–7.
+- [PROBLEM] otwarty: na filmie `video1.mp4` detektor tekstu daje wiele fałszywych bloków (50 detekcji `text` w 27,8 s), skuteczność FR-05 nadal niezmierzona (A3.5).
+- Uwaga dla testów: klip demo i jego E2E wymagają modeli w `models/` (tekst PP-OCRv3, Whisper base) i klipu z `make_demo_clip.py`; bez nich testy `demo` są pomijane.
+- Pełny pytest, ruff, mypy: wynik poniżej w „Stan bieżący".
+
+### 2026-12-14 · Weryfikacja merge `fix/stabilizacja` i start A3.2
+- Sprawdzone w repo: `fix/stabilizacja` jest przodkiem `main` (merge `8465733`), więc krok „przegląd i merge" z `PLAN_TYDZIEN3.md` był już wykonany; wpis w „Stan bieżący" był nieaktualny i został poprawiony. Utworzono `a/tydzien-3` z `main`. `AGENTS.md` nadal ma sekcję „Tryb stabilizacji" (praca na `fix/stabilizacja`): do zdjęcia/odwołania przez właściciela.
+
+### 2026-12-14 · A3.1 wykrywanie tekstu w kadrze (FR-05)
+- Zmienione: `src/vision/{detectors,settings,video}.py`, nowy `src/vision/scene.py`, `src/core/{registry,pipeline,bootstrap}.py`, `config/profiles.yaml`, `scripts/download_models.py`, nowe `scripts/{text_clips,measure_text}.py`, `tests/vision/test_text.py` (nowy), `tests/vision/{test_detectors,test_video}.py`, `tests/test_{pipeline,bootstrap}.py`, `tests/scripts/test_download_models.py`, `docs/decyzje.md`, `docs/pomiary/` (nowy), `README.md`, `src/vision/README.md`.
+- Zrobione: model PP-OCRv3 DB z `opencv_zoo` (Apache-2.0, SHA-256 w `decyzje.md`, pobieranie przez `media.githubusercontent.com`, bo pliki są w Git LFS); `DbTextDetector` z kafelkami i logiem `perf stage=detect_text`; harmonogram tekstu (co N klatek + cięcie sceny) z odcinkami nieprzerywanymi między próbkami i końcem odcinka przed cięciem; `txt_inactive` znika tylko gdy model faktycznie się ładuje (`text_weights_ready`); zakres `txt` bez `face` nie ładuje detektorów twarzy.
+- Pomiar (laptop CPU, `dev`, syntetyk, 5 powtórzeń): 720p ok. 181 ms, 1080p ok. 341 ms, 4K z kafelkami ok. 2,3 s na klatkę; 7/7 syntetycznych napisów pokrytych (>= 90%). Plik w `docs/pomiary/`. To nie jest pomiar celu 95%.
+- Testy: pełny `pytest -m "slow or not slow"` 685 zaliczonych, 3 pominięte, 0 nieudanych; ruff, format, mypy czyste. Dowód dla nowych zachowań: `test_text_detector_runs_every_n_frames_and_on_scene_cut`, `test_txt_inactive_only_when_model_not_loaded`, `test_recall_on_synthetic_frames`, `test_process_video_masks_static_and_scrolling_text`, `test_4k_frame_uses_tiles_and_logs_perf`.
+- [ODSTĘPSTWO] wersja `server` modelu nie istnieje w Zoo; `gpu` ma ten sam plik (patrz „Odstępstwa"). Próg kafelków w `dev` podniesiony do 2400, bo 1080p z kafelkami kosztowało ok. 2,6 s/klatkę.
+- Nie sprawdzono: RTX/CUDA, zbiór testowy (TextOCR), tekst o niskim kontraście i rozmyciu ruchem, `node --test` GUI.
+
+### 2026-12-14 · A3.0 wybór silnika OCR (FR-05): zatwierdzony (zgoda użytkownika), wdrożony w A3.1
+- Zmienione: `docs/decyzje.md` (nowa sekcja „A3.0"), `STATUS.md`. Kod i zależności bez zmian; nic nie pobrano ani nie zainstalowano; testów nie uruchamiano.
+- Propozycja: maskujemy bloki bez czytania treści, więc **sam detektor tekstu**. Główny: PP-OCR/DBNet (ONNX, onnxruntime, własny cienki wrapper, mobile w `dev`, server w `gpu`). Rezerwa: EasyOCR (sam CRAFT, opcjonalny extra, tylko gdy recall < 95% po strojeniu). Odrzucone: PaddleOCR natywny (framework), Tesseract (dokumenty, binarny), EAST.
+- [ODSTĘPSTWO] PROMPTY/PLAN wspominają „OCR"; proponowane jest wykrywanie bez rozpoznawania. Zakres `txt` i typ `Detection` `text` bez zmian, kontrakt bez zmian.
+- Nie sprawdzono: licencje i rozmiary z wiedzy ogólnej (niepotwierdzone), czasy to szacunki, recall niezmierzony; zgodność `rapidocr` z `opencv-python-headless` niesprawdzona.
+
+### 2026-12-12 · Kontrakt v0.4: podgląd, render, restore_original
+- Zmienione: `CONTRACTS.md` (v0.4, sekcja 10), `src/api/{main,store,schemas,middleware}.py`, nowy `src/api/previews.py`, `tests/api/{conftest,test_restore,test_state_machine,test_web}.py`, nowy `tests/api/test_preview_render.py`, `STATUS.md`.
+- Atrapa: token HMAC (klucz losowy na proces, po restarcie serwera stare linki dają 403), Range 206/416, 403 (zły token), 410 (wygasły lub po wylogowaniu), 409 (status), render 3 s, `preview_stale`, filtr logu `uvicorn.access`, CSP `media-src 'self'`.
+- Restore: API woła wyłącznie `core.restore_original(session, job_id, totp_code)`, gdy istnieje; bez niej `authorize_restore` + 501.
+- Testy (profil `dev`): `pytest tests/api -m ""` **275 zaliczonych, 0 nieudanych** (190,87 s; testy API są oznaczone jako slow); `ruff check .` i `ruff format --check .` czyste; `mypy src` 0 błędów w 41 plikach. Pełnego pytest poza `tests/api` w tej sesji nie uruchamiano.
+- [ODSTĘPSTWO] o podwójnym `authorize_restore` zamknięte. Dowód: `tests/api/test_restore.py::test_api_calls_only_core_restore_when_it_exists` (zaliczony; `authorize_restore` podmienione na wyjątek) oraz `test_core_restore_denial_maps_to_403`.
+- Nie sprawdzono: GUI przeciw atrapie, odtwarzanie w prawdziwej przeglądarce, maskowanie logu na żywym uvicornie (testowany sam filtr).
+
+### 2026-12-12 · Licencje: kontekst akademicki (tylko dokumentacja)
+- Zmienione: `docs/decyzje.md` (sekcje: Kontekst licencyjny, PyAV, wagi YuNet/COCO), `AGENTS.md` (reguła licencji), nowy `THIRD_PARTY_LICENSES.md`, `STATUS.md`.
+- [PROBLEM] PyAV (GPL w kole) i [PROBLEM] licencje wag YuNet/COCO: zamknięte jako „zaakceptowane (projekt akademicki)"; zostaje notatka w `decyzje.md`. Bez zmian w kodzie, testów nie uruchamiano.
+
+### 2026-12-12 · format, marker slow, bramka, usunięcie recover_original
+- `ruff format` (bez zmiany zachowania), potem `ruff check .` i `ruff format --check .` czyste. Domyślne pytest: 178 zaliczonych w 14,40 s (przed markerem pełny zestaw 325,35 s, 636/3). Zebrane 640 testów.
+- `scripts/check.ps1` bez `-Full`: kod 0. W tym przebiegu pytest 178 zaliczonych w 12,42 s, ruff czysty, mypy 0, GUI 14/14. `-Full` dokłada pełny pytest i `scripts/smoke_api.py` (tego trybu nie odpalano w całości).
+- [PROBLEM] `recover_original` bez ponownego 2FA · rozwiązany. Funkcja usunięta z `security` (`__init__`, `store`, README). Poza testami nikt jej nie wołał. Dowód: `test_recover_original_absent_outside_tests` (w zestawie slow, zaliczony w 407). Odzyskanie: `authorize_restore`, potem `load_mapping` / `decrypt_blob`.
+- Nie sprawdzono w tej sesji: `check.ps1 -Full` od zera (pełny pytest i dym były mierzone osobno: slow 312,87 s przed dodatkowymi markerami mediów; dym API nie był powtarzany).
+
+### 2026-12-12 · weryfikacja od zera i skrócenie STATUS
+- Czysty venv: pytest 636/0/3, ruff check czysty, mypy 0, format check 15 plików. Dym API 16/16. Pipeline: `plates_inactive, txt_inactive`.
+- Nowe: `scripts/smoke_api.py`, `docs/archiwum_status.md`. Ten plik skrócony.
+- Nie sprawdzono: GPU, NVENC, prawdziwe twarze i tablice, WER na dłuższej mowie niż TTS, `core.restore_original` (nadal 501).
+
+### 2026-12-12 · audio: modele, TTS, pomiar ASR
+- `download_models.py`, `make_speech_samples.py`, `eval_audio_pii.py`. Whisper base na CPU. WER i recall z TTS nie są FR-07. Szczegóły i liczby: sekcja Pomiary i archiwum.
+
+### 2026-12-12 · GUI wg v0.3
+- Bearer w pamięci, bez `innerHTML`, MP4/MOV/MP3, ostrzeżenia, restore z nowym kodem. `node --test` 14/14. Czytnik i axe niesprawdzone.
+
+### 2026-12-12 · API: upload, stany, detekcje, raporty
+- Upload z limitem i `validate_media`, `job_`+12 hex, approve tylko z `review`, CSV. Przetwarzanie zostaje atrapą czasu. Szczegóły w archiwum.
+
+## Wcześniejsze archiwum (do 2026-12-12)
 
 Pełna treść `STATUS.md` sprzed porządkowania 2026-12-12: rozwiązane [PROBLEM],
 [ODSTĘPSTWO] z tygodnia 1 i wpisy dziennika sprzed 2026-12-11. Aktualny stan jest w `STATUS.md`.

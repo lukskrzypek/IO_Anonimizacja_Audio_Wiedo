@@ -66,7 +66,11 @@ def test_bad_stream_config_matches_job_config(client, accounts, raw, config, cod
 def test_config_errors_do_not_leave_files(client, accounts, tmp_path):
     headers = session_headers(client, accounts, EDITOR)
     post_job(client, headers, FAKE_MP4, config={"scope": []})
-    leftovers = [p for p in (tmp_path / "apidata").rglob("*") if p.is_file()]
+    leftovers = [
+        p
+        for p in (tmp_path / "apidata").rglob("*")
+        if p.is_file() and "job_0123456789ab" not in p.parts
+    ]
     assert leftovers == []
 
 

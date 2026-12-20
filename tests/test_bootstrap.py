@@ -20,6 +20,7 @@ from core.registry import (
     register_audio,
     register_video,
     set_plates_active,
+    set_text_active,
     stub_process_audio,
     stub_process_video,
 )
@@ -40,11 +41,13 @@ def _clean_registry() -> Iterator[None]:
     register_audio(stub_process_audio)
     register_video(stub_process_video)
     set_plates_active(lambda: False)
+    set_text_active(lambda: False)
     yield
     bootstrap._done = False
     register_audio(stub_process_audio)
     register_video(stub_process_video)
     set_plates_active(lambda: False)
+    set_text_active(lambda: False)
 
 
 def test_register_all_wires_real_modules_once_and_logs(

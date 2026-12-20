@@ -1,5 +1,5 @@
 ﻿# Bramka jakości (PowerShell 5.1). Uruchamiać z aktywnego venv, z dowolnego katalogu.
-#   .\scripts\check.ps1          # pytest bez slow, ruff, mypy, testy GUI
+#   .\scripts\check.ps1          # doctor (preflight), pytest bez slow, ruff, mypy, testy GUI
 #   .\scripts\check.ps1 -Full    # dodatkowo pełny pytest i dym API
 param(
     [switch]$Full
@@ -24,6 +24,7 @@ function Invoke-Gate {
     }
 }
 
+Invoke-Gate "doctor (preflight)" { python scripts/doctor.py }
 Invoke-Gate "pytest" { python -m pytest }
 Invoke-Gate "ruff check" { python -m ruff check . }
 Invoke-Gate "ruff format --check" { python -m ruff format --check . }

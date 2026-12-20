@@ -96,12 +96,28 @@ class DetectionUpdate(BaseModel):
         return _check_bbox(v)
 
 
-class JobStatusResponse(BaseModel):
+JobStatus = Literal["queued", "running", "review", "published", "rejected", "error"]
+
+
+class _JobProgress(BaseModel):
     job_id: str
-    status: Literal["queued", "running", "review", "published", "rejected", "error"]
+    status: JobStatus
     progress: int = Field(ge=0, le=100)
     warnings: list[str] = Field(default_factory=list)
     preview_stale: bool = False  # v0.4: są zmiany detekcji od ostatniego renderu
+
+
+class JobSummary(_JobProgress):
+    display_name: str
+    created_at: float
+    updated_at: float
+    language: str
+    scope: list[str]
+
+
+class JobStatusResponse(_JobProgress):
+    # Propozycja v0.4.1 (do uzgodnienia): komunikat po polsku, tylko dla status=error.
+    message_pl: str | None = None
 
 
 class PreviewLinkResponse(BaseModel):

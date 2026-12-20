@@ -1,0 +1,40 @@
+{
+  "data": "2026-12-19",
+  "maszyna": "laptop-cpu",
+  "profil": "dev",
+  "commit": "f1fa743",
+  "probka": "data/samples/demo_clip_pl.mp4",
+  "dlugosc_klipu_s": 27.84,
+  "zakres": [
+    "face",
+    "txt",
+    "audio"
+  ],
+  "metryka": "sekundy na etap pipeline (perf), przebieg z job_id i zapisem oryginalow",
+  "wynik": {
+    "etapy_s": {
+      "validate": 0.08,
+      "split": 0.26,
+      "video": 361.17,
+      "audio": 4.16,
+      "mux": 0.54,
+      "save_originals": 18.54
+    },
+    "razem_s": 384.75,
+    "czas_sciany_s": 384.95,
+    "wspolczynnik_do_czasu_rzeczywistego": 13.82,
+    "detekcje": {
+      "face": 21,
+      "plate": 2,
+      "text": 50,
+      "speech_pii": 4
+    },
+    "warnings": [],
+    "moduly_prawdziwe": {
+      "video": true,
+      "audio": true
+    }
+  },
+  "liczebnosc_proby": "1 przebieg, 1 klip",
+  "uwagi": "Laptop CPU, profil dev, wynik orientacyjny. Pojedynczy przebieg, nie mediana."
+}

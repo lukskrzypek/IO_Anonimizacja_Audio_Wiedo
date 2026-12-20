@@ -1,4 +1,4 @@
-"""POST /jobs/{id}/restore: rola z sesji, ponowne 2FA, audyt, 501 bez core.restore_original."""
+"""POST /jobs/{id}/restore: rola z sesji, ponowne 2FA, audyt; API woła core.restore_original."""
 
 from __future__ import annotations
 
@@ -15,12 +15,7 @@ def _events(job_id: str = RESTORE_JOB) -> list[str]:
     return [r["event"] for r in security.read_audit() if r["job_id"] == job_id]
 
 
-@pytest.fixture
-def no_core_restore(monkeypatch):
-    monkeypatch.delattr(core, "restore_original", raising=False)
-
-
-def test_editor_gets_403_and_audit(client, accounts, no_core_restore):
+def test_editor_gets_403_and_audit(client, accounts):
     headers = session_headers(client, accounts, EDITOR)
     accounts.next_step()
     resp = client.post(URL, json={"totp_code": accounts.code(EDITOR[0])}, headers=headers)
@@ -30,7 +25,7 @@ def test_editor_gets_403_and_audit(client, accounts, no_core_restore):
     assert _events() == ["restore_denied"]
 
 
-def test_role_header_is_ignored(client, accounts, no_core_restore):
+def test_role_header_is_ignored(client, accounts):
     headers = session_headers(client, accounts, EDITOR) | {"X-User-Role": "authorized"}
     accounts.next_step()
     resp = client.post(URL, json={"totp_code": accounts.code(EDITOR[0])}, headers=headers)
@@ -38,7 +33,7 @@ def test_role_header_is_ignored(client, accounts, no_core_restore):
     assert resp.json()["code"] == "role_denied"
 
 
-def test_authorized_with_wrong_code_gets_403_and_audit(client, accounts, no_core_restore):
+def test_authorized_with_wrong_code_gets_403_and_audit(client, accounts):
     headers = session_headers(client, accounts, AUTHORIZED)
     accounts.next_step()
     resp = client.post(URL, json={"totp_code": "000000"}, headers=headers)
@@ -47,7 +42,7 @@ def test_authorized_with_wrong_code_gets_403_and_audit(client, accounts, no_core
     assert _events() == ["restore_denied"]
 
 
-def test_same_totp_step_as_login_is_403(client, accounts, no_core_restore):
+def test_same_totp_step_as_login_is_403(client, accounts):
     headers = session_headers(client, accounts, AUTHORIZED)
     resp = client.post(URL, json={"totp_code": accounts.code(AUTHORIZED[0])}, headers=headers)
     assert resp.status_code == 403
@@ -55,16 +50,17 @@ def test_same_totp_step_as_login_is_403(client, accounts, no_core_restore):
     assert _events() == ["restore_denied"]
 
 
-def test_authorized_ok_without_core_restore_is_501_with_audit(client, accounts, no_core_restore):
+def test_authorized_without_stored_originals_is_409_with_audit(client, accounts):
+    """Autoryzacja przechodzi, ale core nie ma czego odzyskać: nigdy ``restored: true``."""
     headers = session_headers(client, accounts, AUTHORIZED)
     accounts.next_step()
     resp = client.post(URL, json={"totp_code": accounts.code(AUTHORIZED[0])}, headers=headers)
-    assert resp.status_code == 501
+    assert resp.status_code == 409
     body = resp.json()
-    assert body["code"] == "restore_unavailable"
+    assert body["code"] == "restore_no_mapping"
     assert set(body) == {"code", "message_pl"}
     assert "restored" not in body
-    assert _events() == ["restore", "restore_unavailable"]
+    assert _events() == ["restore", "restore_failed"]
     assert security.verify_audit_chain()
 
 
@@ -115,7 +111,7 @@ def test_core_restore_failure_is_not_reported_as_success(client, accounts, monke
 
 
 @pytest.mark.parametrize("job_id", ["job_ffffffffffff", "no-such", "job_001", "job_ZZZZ"])
-def test_unknown_job_is_404_not_restored(client, accounts, no_core_restore, job_id):
+def test_unknown_job_is_404_not_restored(client, accounts, job_id):
     headers = session_headers(client, accounts, AUTHORIZED)
     accounts.next_step()
     resp = client.post(
@@ -126,6 +122,6 @@ def test_unknown_job_is_404_not_restored(client, accounts, no_core_restore, job_
     assert "restored" not in resp.json()
 
 
-def test_restore_requires_token(client, no_core_restore):
+def test_restore_requires_token(client):
     resp = client.post(URL, json={"totp_code": "123456"}, headers={"X-User-Role": "authorized"})
     assert resp.status_code == 401

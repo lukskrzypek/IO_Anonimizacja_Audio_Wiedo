@@ -69,6 +69,12 @@ data/samples/*
 data/input/
 data/output/
 data/tmp/
+# Dane zadań API (ANON_DATA_DIR, domyślnie data/runtime/) i pliki tymczasowe pipeline (job-*)
+data/runtime/
+data/job-*/
+# Katalogi pokazu (konta, zadania zapasowe, klip na żywo) — poza repo
+data/demo-runtime/
+data/demo-test/
 output/
 outputs/
 tmp/
@@ -113,6 +119,8 @@ PROMPTY_A.md
 make_pack.py
 PLAN_TYDZIEN3.md
 packs/
+PLAN_TYDZIEN4.md
+_zasady.md
 
 
 # ===== Paczki zadań (wynik make_pack.py zawiera kopie kodu) =====
