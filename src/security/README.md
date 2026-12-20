@@ -53,7 +53,7 @@ Katalog: argument `configure()` albo `ANON_SECURITY_DIR`. Dysk: `security.db` (S
 ## Kopia zapasowa (`export_backup`, `import_backup`)
 
 ```python
-sec.export_backup("D:/kopie/magazyn.bak", "haslo-kopii")          # moduł skonfigurowany
+sec.export_backup("D:/kopie/magazyn.bak", "haslo-kopii")  # moduł skonfigurowany
 sec.import_backup("D:/kopie/magazyn.bak", "haslo-kopii", "D:/nowy")  # cel: pusty katalog
 ```
 
