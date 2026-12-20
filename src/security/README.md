@@ -50,6 +50,48 @@ Katalog: argument `configure()` albo `ANON_SECURITY_DIR`. Dysk: `security.db` (S
 - **Zapis `master.salt`/`master.check`/`audit.anchor`:** atomowo (plik tymczasowy, `fsync`, `os.replace`).
 - **Perf:** każdy scrypt loguje `perf stage=scrypt op=... seconds=...` (bez haseł i loginów).
 
+## Kopia zapasowa (`export_backup`, `import_backup`)
+
+```python
+sec.export_backup("D:/kopie/magazyn.bak", "haslo-kopii")          # moduł skonfigurowany
+sec.import_backup("D:/kopie/magazyn.bak", "haslo-kopii", "D:/nowy")  # cel: pusty katalog
+```
+
+- **Hasło kopii** (NFC, 1-1024 znaków) jest niezależne od hasła głównego. Po imporcie magazyn
+  otwiera się **hasłem głównym źródłowego magazynu** (mapowania są zaszyfrowane jego kluczem).
+- Eksport robi spójną migawkę (SQLite `backup`), bez sesji, pod blokadą modułu; plik nie może
+  istnieć (kopia niczego nie nadpisuje) ani leżeć w katalogu danych. Dopisuje wpis audytu
+  `backup_exported` (po migawce, więc nie ma go w tej kopii).
+- Import nie wymaga `configure()`. Cel: pusty katalog (brak katalogu też jest poprawny; domyślnie
+  `ANON_SECURITY_DIR`). Najpierw rozpakowanie i kontrola (`PRAGMA integrity_check`, komplet plików)
+  w katalogu tymczasowym obok celu, potem podmiana. Błąd = cel bez zmian, bez plików tymczasowych.
+- Kody błędów: `backup_invalid` (złe hasło albo uszkodzenie: GCM nie odróżnia), `backup_format`,
+  `backup_unsafe_entry`, `backup_target_not_empty`, `backup_target_exists`, `backup_failed`.
+
+### Format pliku kopii (wersja 1)
+
+```
+nagłówek, 30 B:  "ANONSBAK" (8) | wersja u16 = 1 | sól scrypt (16) | rozmiar bloku u32 = 4194304
+bloki, do końca: długość u32 | nonce (12) | szyfrogram + tag GCM (16)
+```
+
+Liczby w porządku big-endian. Klucz = scrypt(hasło kopii, sól z nagłówka; N=2^15, r=8, p=1).
+Każdy blok niesie dokładnie 4 MiB danych (ostatni 1-4 MiB), ma własny losowy nonce, a
+`AAD = nagłówek | numer bloku u64 | znacznik ostatni u8`. Znacznika nie ma w pliku: czytelnik uznaje
+blok za ostatni, gdy po nim kończy się plik. Zamiana kolejności, usunięcie końca, dopisanie bajtów
+i zmiana nagłówka kończą się błędem (GCM albo struktury). Odczyt i zapis działają blok po bloku.
+
+Po odszyfrowaniu bloki dają strumień: `nazwa_len u16 | nazwa ASCII | rozmiar u64 | dane`, powtarzany
+dla wpisów, i `nazwa_len = 0` na końcu. Dozwolone nazwy: `security.db`, `audit.anchor`,
+`master.salt`, `master.check` (każda najwyżej raz). Inne nazwy, w tym `..`, ścieżki bezwzględne i
+separatory, odrzuca import (`backup_unsafe_entry`); kopia nie ma jak przenieść linku.
+W kopii nie ma jawnych kluczy: klucza głównego nie ma na dysku, a `master.check` i dane są już
+zaszyfrowane kluczem głównym. Poza tym cały strumień szyfruje klucz kopii.
+
+Granice: kopia chroni siłą hasła kopii (scrypt); kto zna hasło kopii i główne, ma wszystko.
+Podmiana celu między sprawdzeniem a zmianą nazwy katalogu jest teoretycznie możliwa dla innego
+procesu z prawem zapisu w katalogu nadrzędnym.
+
 ## Model zagrożeń
 
 1. **Kradzież dysku/laptopa** – magazyn, sekrety TOTP i klucze są szyfrowane; bez hasła głównego nic nie
