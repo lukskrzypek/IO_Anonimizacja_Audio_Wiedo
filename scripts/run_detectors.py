@@ -34,8 +34,15 @@ from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SRC = _ROOT / "src"
+_SCRIPTS = _ROOT / "scripts"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+
+from measure_common import emit_actual_profile, install_probes  # noqa: E402
+
+install_probes()
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
@@ -171,7 +178,11 @@ def read_results(path: Path) -> tuple[dict[str, Any] | None, set[str]]:
 
 
 def build_batch_detectors(
-    kinds: list[str], profile_name: str, device: str | None, min_conf: float
+    kinds: list[str],
+    profile_name: str,
+    device: str | None,
+    min_conf: float,
+    tiles: str | None = None,
 ) -> dict[str, Any]:
     """Detektory z NISKIM progiem (nadpisanie wartości z konfiguracji tylko na ten przebieg)."""
     if not 0 < min_conf < 1:
@@ -185,6 +196,14 @@ def build_batch_detectors(
         plate_score_threshold=min_conf,
         text_box_thresh=min_conf,
     )
+    if tiles == "off":
+        settings = replace(
+            settings,
+            face_tiles=replace(settings.face_tiles, enabled=False),
+            plate_tiles=replace(settings.plate_tiles, enabled=False),
+        )
+    elif tiles not in (None, "profile"):
+        raise BatchError("--tiles: dozwolone off albo profile.")
     classes = {"face": YuNetFaceDetector, "plate": PlateDetector, "text": DbTextDetector}
     found = {kind: classes[kind](settings, profile, profile_name) for kind in kinds}
     stubs = [k for k, d in found.items() if getattr(d, "is_stub", False)]
@@ -298,13 +317,17 @@ def run_batch(args: argparse.Namespace) -> int:
         "detectors": kinds,
         "min_conf": args.min_conf,
     }
+    if getattr(args, "tiles", None) is not None:
+        meta["tiles"] = args.tiles
     old_meta, done = read_results(output)
     if old_meta is not None and old_meta != meta:
         raise BatchError(
             f"Plik {output.name} powstał z innymi ustawieniami ({old_meta}); "
             "użyj innego --output albo usuń go."
         )
-    detectors = build_batch_detectors(kinds, profile_name, args.device, args.min_conf)
+    detectors = build_batch_detectors(
+        kinds, profile_name, args.device, args.min_conf, tiles=getattr(args, "tiles", None)
+    )
     output.parent.mkdir(parents=True, exist_ok=True)
     loader = ImageLoader(Path(index["dataset_dir"]))
     try:
@@ -385,12 +408,19 @@ def _parser() -> argparse.ArgumentParser:
     batch.add_argument("--detectors", help="np. face,plate,text (domyślnie typy zbioru)")
     batch.add_argument("--min-conf", type=float, default=DEFAULT_MIN_CONF, help="niski próg")
     batch.add_argument("--progress-every", type=int, default=25, help="co ile obrazów pasek")
+    batch.add_argument(
+        "--tiles",
+        choices=["off", "profile"],
+        default=None,
+        help="off: bez kafelków; profile: kafelki wg profilu (domyślnie bez nadpisania)",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    emit_actual_profile(args.profile or load_env_profile())
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     if args.index is not None or args.dataset is not None:
         logging.getLogger("perf").setLevel(logging.WARNING)  # wiersz na obraz zalałby konsolę

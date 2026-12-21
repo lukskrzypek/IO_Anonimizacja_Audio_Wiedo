@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 MIN_PYTHON = (3, 11)
 
 # extra -> (moduł importu, pakiet pip do komunikatu)
@@ -466,6 +467,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--profile", choices=sorted(WHISPER_SIZE), default=None)
     args = ap.parse_args(argv)
     profile = args.profile or os.environ.get("APP_PROFILE") or "dev"
+    from measure_common import emit_actual_profile, install_probes
+
+    install_probes()
+    emit_actual_profile(profile)
     if profile not in WHISPER_SIZE:
         print(f"Nieznany profil APP_PROFILE={profile!r}; użyj dev albo gpu.", file=sys.stderr)
         return 2

@@ -39,33 +39,20 @@ from typing import Any
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SRC = _ROOT / "src"
+_SCRIPTS = _ROOT / "scripts"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
 
+from measure_common import (  # noqa: E402
+    emit_actual_profile,
+    install_probes,
+    make_clip,
+    register_nvidia_dlls,
+)
 
-def _register_nvidia_dlls() -> list[str]:
-    """Dodaje katalogi DLL z pakietów ``nvidia-*`` (pip) do PATH i ścieżek ładowania (Windows).
-
-    Bez tego onnxruntime-gpu i ctranslate2 nie znajdują cublas/cudnn i spadają na CPU albo
-    kończą się błędem. PATH dziedziczą procesy robocze.
-    """
-    added: list[str] = []
-    for base in sys.path:
-        root = Path(base) / "nvidia"
-        if not root.is_dir():
-            continue
-        for dll in root.glob("**/bin/**/*.dll"):
-            folder = str(dll.parent)
-            if folder not in added:
-                added.append(folder)
-    for folder in added:
-        os.environ["PATH"] = folder + os.pathsep + os.environ.get("PATH", "")
-        if hasattr(os, "add_dll_directory"):
-            os.add_dll_directory(folder)
-    return added
-
-
-_NVIDIA_DLL_DIRS = _register_nvidia_dlls()
+_NVIDIA_DLL_DIRS = register_nvidia_dlls()
 
 SAMPLES: dict[str, tuple[int, int]] = {
     "720p": (1280, 720),
@@ -248,9 +235,18 @@ def _ffmpeg_lists(executable: str, flag: str, needle: str) -> bool:
     return done.returncode == 0 and needle in done.stdout
 
 
-def make_sample(executable: str, name: str, duration: int, workdir: Path) -> Path:
+def make_sample(
+    executable: str,
+    name: str,
+    duration: int,
+    workdir: Path,
+    source: Path | None = None,
+) -> Path:
     width, height = SAMPLES[name]
     path = workdir / f"bench_{name}.mp4"
+    if source is not None:
+        clip = make_clip(source, 0.0, float(duration), height, workdir)
+        return clip
     command = [
         executable, "-y", "-hide_banner", "-loglevel", "error",
         "-f", "lavfi",
@@ -363,7 +359,7 @@ def _read_frames(sample: Path, count: int) -> list[Any]:
 def build_detectors(profile_name: str, device: str, plate_model: Path | None) -> dict[str, Any]:
     """Detektory z profilu, ale z urządzeniem narzuconym przez benchmark (CPU gdy brak CUDA)."""
     from core.config import load_profile
-    from vision.detectors import PlateDetector, YuNetFaceDetector
+    from vision.detectors import DbTextDetector, PlateDetector, YuNetFaceDetector
     from vision.settings import load_vision_settings
 
     profile = dataclasses.replace(load_profile(profile_name), device=device)
@@ -373,6 +369,7 @@ def build_detectors(profile_name: str, device: str, plate_model: Path | None) ->
     return {
         "face": YuNetFaceDetector(settings, profile, profile_name),
         "plate": PlateDetector(settings, profile, profile_name),
+        "text": DbTextDetector(settings, profile, profile_name),
     }
 
 
@@ -399,9 +396,14 @@ def bench_detection(
         report.add(name, "detekcja", None, "kl./s", "nie odczytano klatek (cv2)")
         return
     detectors = build_detectors(profile_name, device, plate_model)
-    for kind, label in (("face", "twarze (YuNet)"), ("plate", "tablice (YOLOX-s)")):
+    labels = (
+        ("face", "twarze (YuNet)"),
+        ("plate", "tablice (YOLOv9)"),
+        ("text", "tekst (PP-OCRv3)"),
+    )
+    for kind, label in labels:
         detector = detectors[kind]
-        if kind == "plate" and getattr(detector, "is_stub", False):
+        if getattr(detector, "is_stub", False):
             report.add(name, f"FPS {label}", None, "kl./s", "brak wag (atrapa); użyj --plate-model")
             continue
         with VramMonitor(nvml) as monitor:  # obejmuje ładowanie modelu, nie tylko inferencję
@@ -464,7 +466,9 @@ def _whisper_audio() -> Any:
 def _worker_whisper(args: argparse.Namespace) -> dict[str, Any]:
     from faster_whisper import WhisperModel
 
-    compute = "float16" if args.device == "cuda" else "int8"
+    compute = getattr(args, "compute_type", None) or (
+        "float16" if args.device == "cuda" else "int8"
+    )
     model = WhisperModel(args.whisper_model, device=args.device, compute_type=compute)
     audio = _whisper_audio()
 
@@ -513,6 +517,10 @@ class Worker:
     def _read(self) -> None:
         assert self.proc.stdout is not None
         for line in self.proc.stdout:
+            if line.startswith("ACTUAL_PROFILE "):
+                # przekazujemy dowód profilu procesu roboczego do orkiestratora
+                print(line.strip(), flush=True)
+                continue
             self.lines.put(line.strip())
         self.lines.put("EOF")
 
@@ -548,7 +556,9 @@ def _fits(peak_mb: float, total_mb: float) -> bool:
     return peak_mb <= total_mb - VRAM_MARGIN_MB
 
 
-def bench_vram_scenarios(report: Report, nvml: Nvml, common: list[str], sample_name: str) -> None:
+def bench_vram_scenarios(
+    report: Report, nvml: Nvml, common: list[str], sample_name: str, scenario: str = "all"
+) -> None:
     if not nvml.ok:
         msg(f"  Pomiar VRAM pominięty: {nvml.reason}.")
         return
@@ -577,9 +587,13 @@ def bench_vram_scenarios(report: Report, nvml: Nvml, common: list[str], sample_n
             f"{verdict}; szczyt na karcie {monitor.peak_mb:.0f} MB; {note_total}",
         )  # fmt: skip
 
-    single("detector", "detektor osobno")
-    single("whisper", "whisper osobno")
-    single("sequential", "sekwencyjnie (jeden proces)")
+    if scenario == "all":
+        single("detector", "detektor osobno")
+        single("whisper", "whisper osobno")
+    if scenario in {"all", "sequential"}:
+        single("sequential", "sekwencyjnie (jeden proces)")
+    if scenario == "sequential":
+        return
     with VramMonitor(nvml) as monitor:
         workers = [Worker("detector", common, True), Worker("whisper", common, True)]
         ready = [w.wait_for("READY") is not None for w in workers]
@@ -614,6 +628,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-whisper", action="store_true", help="Pomiń scenariusze whisper/VRAM.")
     parser.add_argument("--output", type=Path, default=Path("reports/bench_gpu.json"))
     parser.add_argument("--workdir", type=Path, help="Katalog próbek (domyślnie tymczasowy).")
+    parser.add_argument("--input", type=Path, help="Nagranie źródłowe zamiast testsrc2.")
+    parser.add_argument(
+        "--clip-seconds", type=int, default=None, help="Długość fragmentu z --input (s)."
+    )
+    parser.add_argument("--codec-only", action="store_true", help="Tylko NVDEC/NVENC i CPU kodek.")
+    parser.add_argument("--vram-only", action="store_true", help="Tylko scenariusze VRAM.")
+    parser.add_argument(
+        "--scenario",
+        choices=["all", "parallel", "sequential"],
+        default="all",
+        help="Scenariusze VRAM: wszystkie, tylko dwa procesy naraz albo tylko sekwencyjnie.",
+    )
+    parser.add_argument(
+        "--force-cpu",
+        action="store_true",
+        help="Te same modele co profil, ale wymuszone CPU (punkt odniesienia dla GPU).",
+    )
+    parser.add_argument(
+        "--compute-type",
+        default=None,
+        help="compute_type Whispera (np. int8_float16). Domyślnie float16/int8 wg urządzenia.",
+    )
     parser.add_argument(
         "--worker", choices=["detector", "whisper", "sequential"], help=argparse.SUPPRESS
     )
@@ -621,8 +657,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sample", help=argparse.SUPPRESS)
     parser.add_argument("--device", default="cpu", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    install_probes()
+    emit_actual_profile("cpu" if args.force_cpu else args.profile)
     if args.duration <= 0 or args.frames <= 0:
         print("--duration i --frames muszą być dodatnie.", file=sys.stderr)
+        return 1
+    if args.clip_seconds is not None and args.clip_seconds <= 0:
+        print("--clip-seconds musi być dodatnie.", file=sys.stderr)
         return 1
     if args.worker:
         return worker_main(args)
@@ -636,8 +677,9 @@ def main(argv: list[str] | None = None) -> int:
     nvml = Nvml()
     cuda = cuda_available()
     wants_gpu = args.profile == "gpu"
-    use_gpu = cuda and nvml.ok and wants_gpu  # profil dev zawsze mierzy CPU (punkt odniesienia)
-    if wants_gpu and not use_gpu:
+    # profil dev zawsze mierzy CPU (punkt odniesienia); --force-cpu robi to samo dla modeli gpu
+    use_gpu = cuda and nvml.ok and wants_gpu and not args.force_cpu
+    if wants_gpu and not use_gpu and not args.force_cpu:
         msg("UWAGA: profil gpu, ale brak działającego CUDA/NVML. Wykonuję tylko pomiary CPU.")
     if not cuda:
         msg("Brak CUDAExecutionProvider w ONNX Runtime: detekcja na CPU, NVDEC/NVENC pominięte.")
@@ -645,6 +687,8 @@ def main(argv: list[str] | None = None) -> int:
         msg(f"Brak pomiaru VRAM: {nvml.reason}.")
     device = "cuda" if use_gpu else "cpu"
     label = args.profile if (use_gpu or not wants_gpu) else f"{args.profile} (tylko CPU)"
+    if args.force_cpu:
+        label = f"{args.profile} (CPU wymuszone)"
     report = Report(label)
     report.meta = {
         "device": device,
@@ -655,7 +699,17 @@ def main(argv: list[str] | None = None) -> int:
         "python": sys.version.split()[0],
         "plate_model": str(args.plate_model) if args.plate_model else None,
         "whisper_model": args.whisper_model,
+        "compute_type": args.compute_type,
+        "input": args.input.name if args.input else None,
+        "codec_only": args.codec_only,
+        "vram_only": args.vram_only,
     }
+
+    clip_seconds = args.clip_seconds if args.clip_seconds is not None else args.duration
+    source = args.input
+    if source is not None and not source.is_file():
+        print(f"Brak pliku wejściowego: {source.name}", file=sys.stderr)
+        return 1
 
     with tempfile.TemporaryDirectory(prefix="bench-") as tmp:
         workdir = args.workdir or Path(tmp)
@@ -663,28 +717,33 @@ def main(argv: list[str] | None = None) -> int:
         samples: dict[str, Path] = {}
         for name in args.samples:
             msg(f"Próbka {name}:")
-            samples[name] = make_sample(executable, name, args.duration, workdir)
-            bench_codec(report, executable, samples[name], name, use_gpu)
-            bench_detection(
-                report,
-                nvml,
-                samples[name],
-                name,
-                args.profile,
-                device,
-                args.frames,
-                args.plate_model,
-            )
-        if not args.no_whisper and samples:
+            samples[name] = make_sample(executable, name, clip_seconds, workdir, source=source)
+            if not args.vram_only:
+                bench_codec(report, executable, samples[name], name, use_gpu)
+            if not args.codec_only and not args.vram_only:
+                bench_detection(
+                    report,
+                    nvml,
+                    samples[name],
+                    name,
+                    args.profile,
+                    device,
+                    args.frames,
+                    args.plate_model,
+                )
+        want_vram = (args.vram_only or not args.codec_only) and not args.no_whisper
+        if want_vram and samples:
             biggest = max(samples, key=lambda n: SAMPLES[n][0])
             msg(f"Scenariusze VRAM (detektor + whisper {args.whisper_model}), próbka {biggest}:")
             common = [
                 "--profile", args.profile, "--device", device, "--sample", str(samples[biggest]),
                 "--frames", str(args.frames), "--whisper-model", args.whisper_model,
             ]  # fmt: skip
+            if args.compute_type:
+                common += ["--compute-type", args.compute_type]
             if args.plate_model:
                 common += ["--plate-model", str(args.plate_model)]
-            bench_vram_scenarios(report, nvml, common, biggest)
+            bench_vram_scenarios(report, nvml, common, biggest, args.scenario)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(

@@ -95,6 +95,8 @@ reports/*.json
 # ===== Logi =====
 *.log
 logs/
+# logi sesji pomiarowej RTX mają trafić do repo razem z wynikami
+!docs/pomiary/**/*.log
 
 # ===== IDE i system =====
 .idea/
@@ -121,6 +123,7 @@ PLAN_TYDZIEN3.md
 packs/
 PLAN_TYDZIEN4.md
 _zasady.md
+PLAN_TYDZIEN5.md
 
 
 # ===== Paczki zadań (wynik make_pack.py zawiera kopie kodu) =====

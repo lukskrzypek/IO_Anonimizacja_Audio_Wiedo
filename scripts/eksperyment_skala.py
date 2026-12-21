@@ -30,6 +30,16 @@ _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "src"))
 sys.path.insert(0, str(_ROOT / "scripts"))
 
+from measure_common import (  # noqa: E402
+    PeakVram,
+    emit_actual_profile,
+    install_probes,
+    make_clip,
+    percentile,
+)
+
+install_probes()
+
 import run_detectors as rd  # noqa: E402
 
 from core.config import load_profile  # noqa: E402
@@ -101,7 +111,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--face-first", type=int, default=25)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--bench-video", type=Path, default=None, help="Wideo do pomiaru N i VRAM.")
+    parser.add_argument("--tiles-n", default="1,3,5,10", help="Wartości N po przecinku.")
+    parser.add_argument("--heights", default="720,1080,2160", help="Wysokości po przecinku.")
+    parser.add_argument("--frames", type=int, default=30, help="Klatek na pomiar --bench-video.")
+    parser.add_argument(
+        "--bench-configs", default="baseline,profil", help="Konfiguracje w --bench-video."
+    )
     args = parser.parse_args(argv)
+    emit_actual_profile(args.profile)
+    if args.bench_video is not None:
+        return bench_video(args)
 
     index = json.loads(args.index.read_text(encoding="utf-8"))
     items = sample_images(index, args.per_group, args.face_first, args.seed)
@@ -131,6 +151,114 @@ def main(argv: list[str] | None = None) -> int:
         loader.close()
     print(f"Zrobiono {stats['gotowe']} obrazów w {stats['czas_s']} s, błędy: {stats['bledy']}")
     return 0
+
+
+def _parse_ints(text: str) -> list[int]:
+    values = [int(part.strip()) for part in text.split(",") if part.strip()]
+    if not values or any(v <= 0 for v in values):
+        raise SystemExit("Lista liczb musi zawierać dodatnie całkowite.")
+    return values
+
+
+def time_frames(detectors: dict[str, Any], frames: list[Any], n: int) -> list[float]:
+    """Czas (ms) na każdą klatkę, wszystkie detektory; ``full=(i % N == 0)`` jak w README vision."""
+    import time
+
+    for detector in detectors.values():
+        if hasattr(detector, "reset_state"):
+            detector.reset_state()
+    times: list[float] = []
+    for index, frame in enumerate(frames):
+        full = n <= 1 or (index % n == 0)
+        started = time.perf_counter()
+        for detector in detectors.values():
+            detector.detect(frame, index * 33, full=full)
+        times.append((time.perf_counter() - started) * 1000.0)
+    return times
+
+
+def summarize_times(times: list[float]) -> dict[str, float | None]:
+    ordered = sorted(times)
+    median = percentile(ordered, 50)
+    p95 = percentile(ordered, 95)
+    return {
+        "ms_mediana": None if median is None else round(median, 2),
+        "ms_p95": None if p95 is None else round(p95, 2),
+        "ms_srednia": round(sum(times) / len(times), 2) if times else None,
+    }
+
+
+def bench_video(args: argparse.Namespace) -> int:
+    """ms na obraz (mediana, p95) i szczytowy VRAM: baseline i profil dla N oraz wysokości."""
+    import tempfile
+
+    import cv2
+
+    if not args.bench_video.is_file():
+        print(f"Brak pliku {args.bench_video.name}.", file=sys.stderr)
+        return 1
+    ns = _parse_ints(args.tiles_n)
+    heights = _parse_ints(args.heights)
+    configs = [c.strip() for c in args.bench_configs.split(",") if c.strip()]
+    rows: list[dict[str, Any]] = []
+    with tempfile.TemporaryDirectory(prefix="skala-") as tmp:
+        work = Path(tmp)
+        for height in heights:
+            clip = make_clip(args.bench_video, 0.0, max(2.0, args.frames / 10.0), height, work)
+            capture = cv2.VideoCapture(str(clip))
+            frames = []
+            while len(frames) < args.frames:
+                ok, frame = capture.read()
+                if not ok:
+                    break
+                frames.append(frame)
+            capture.release()
+            if not frames:
+                print(f"Nie odczytano klatek dla wysokości {height}.", file=sys.stderr)
+                return 1
+            for config in configs:
+                detectors = build(config, args.profile, args.device, args.min_conf)
+                for detector in detectors.values():  # rozgrzewka: ładowanie modeli poza pomiarem
+                    detector.detect(frames[0], 0, full=True)
+                for n in ns:
+                    with PeakVram() as vram:
+                        times = time_frames(detectors, frames, n)
+                    row = {
+                        "konfiguracja": config,
+                        "wysokosc": height,
+                        "n": n,
+                        "klatki": len(frames),
+                        **summarize_times(times),
+                        "vram_szczyt_mb": None if vram.peak_mb is None else round(vram.peak_mb, 1),
+                        "vram_przyrost_mb": None
+                        if vram.delta_mb is None
+                        else round(vram.delta_mb, 1),
+                    }
+                    rows.append(row)
+                    print(
+                        f"{config} {height}p N={n}: mediana {row['ms_mediana']} ms, "
+                        f"p95 {row['ms_p95']} ms, VRAM szczyt {row['vram_szczyt_mb']}",
+                        flush=True,
+                    )
+                    write_rows(args, rows)  # zapis po każdym punkcie (przerwana sesja nie traci)
+    write_rows(args, rows)
+    print(f"Zapisano {args.out}")
+    return 0
+
+
+def write_rows(args: argparse.Namespace, rows: list[dict[str, Any]]) -> None:
+    payload = {
+        "profile": args.profile,
+        "device": args.device,
+        "konfiguracje": args.bench_configs,
+        "uwagi": "ms na klatkę (twarze+tablice), N = co ile klatek pełny przebieg; "
+        "VRAM = szczyt całej karty (pynvml)",
+        "wynik": rows,
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 if __name__ == "__main__":

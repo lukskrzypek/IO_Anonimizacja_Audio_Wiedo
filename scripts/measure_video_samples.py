@@ -22,6 +22,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from measure_common import emit_actual_profile, install_probes  # noqa: E402
 
 DEBUG = ROOT / "data" / "samples" / "public" / "debug"
 POMIARY = ROOT / "docs" / "pomiary"
@@ -77,6 +80,8 @@ def run_one(
     source: Path,
     machine: str,
     profile: str,
+    out_dir: Path | None = None,
+    output_dir: Path | None = None,
 ) -> Path:
     from core.bootstrap import register_all
     from core.config import JobConfig
@@ -91,9 +96,10 @@ def run_one(
     except ValidationError as exc:
         raise SystemExit(f"{source.name}: walidacja odrzuciła plik ({exc.code}).") from exc
 
-    DEBUG.mkdir(parents=True, exist_ok=True)
-    output = DEBUG / f"{name}_anonymized.mp4"
-    detections_path = DEBUG / f"{name}_detections.json"
+    debug = output_dir if output_dir is not None else DEBUG
+    debug.mkdir(parents=True, exist_ok=True)
+    output = debug / f"{name}_anonymized.mp4"
+    detections_path = debug / f"{name}_detections.json"
     modules = register_all()
     wall0 = time.perf_counter()
     result = run_pipeline(
@@ -144,8 +150,9 @@ def run_one(
             "Lista detekcji i plik wynikowy sa poza repo."
         ),
     }
-    POMIARY.mkdir(parents=True, exist_ok=True)
-    path = POMIARY / f"{record['data']}_{machine}_{name}.json"
+    dest = out_dir if out_dir is not None else POMIARY
+    dest.mkdir(parents=True, exist_ok=True)
+    path = dest / f"{record['data']}_{machine}_{name}.json"
     path.write_text(
         json.dumps(record, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -169,13 +176,29 @@ def main() -> int:
     parser.add_argument("--profile", default="dev", choices=["dev", "gpu"])
     parser.add_argument("--only", choices=["video1", "video2"], default=None)
     parser.add_argument("--model-dir", default=str(ROOT / "models"))
+    parser.add_argument("--out-dir", type=Path, default=None)
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=None,
+        help="Gdzie zapisać wideo wynikowe i listę detekcji (domyślnie data/samples/public/debug).",
+    )
     args = parser.parse_args()
+    install_probes()
+    emit_actual_profile(args.profile)
     os.environ["APP_PROFILE"] = args.profile
     os.environ.setdefault("ANON_AUDIO_MODEL_DIR", args.model_dir)
     for name, source in SAMPLES:
         if args.only is not None and name != args.only:
             continue
-        run_one(name, source, args.machine, args.profile)
+        run_one(
+            name,
+            source,
+            args.machine,
+            args.profile,
+            out_dir=args.out_dir,
+            output_dir=args.output_dir,
+        )
     return 0
 
 

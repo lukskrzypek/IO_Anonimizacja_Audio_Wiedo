@@ -47,6 +47,10 @@ _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "src"))
 sys.path.insert(0, str(_ROOT / "scripts"))
 
+from measure_common import install_probes  # noqa: E402
+
+install_probes()
+
 
 def _register_core_without_security() -> None:
     """W osobnym venv eksperymentu nie ma ``cryptography``; ``core/__init__`` ładuje security.
@@ -694,7 +698,12 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from measure_common import emit_actual_profile, install_probes
+
+    install_probes()
     args = _parser().parse_args(argv)
+    requested = getattr(args, "profile", None) or getattr(args, "device", "nieznany")
+    emit_actual_profile(str(requested))
     return int(args.func(args))
 
 

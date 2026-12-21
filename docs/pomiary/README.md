@@ -7,6 +7,8 @@ Zapisuj wyłącznie UTF-8 bez BOM i z końcami linii LF: w Pythonie
 `Path.write_text(..., encoding="utf-8", newline="\n")`. W PowerShell 5.1 nie używaj
 `>`, `Out-File`, `Add-Content` ani `Set-Content` do plików projektu (domyślnie ANSI/cp1250
 albo UTF-16 z BOM).
+Sesja RTX zapisuje kroki w `rtx_session/<RRRR-MM-DD>/E*/`; pole `meta.profil_faktyczny` pochodzi
+z procesu potomnego, nie z domyślnej konfiguracji.
 
 | Plik | Maszyna / profil | Próbka | Metryka | Skrót wyniku | Uwagi |
 |---|---|---|---|---|---|

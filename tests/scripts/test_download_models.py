@@ -14,7 +14,7 @@ def test_hashes_table_covers_all_downloaded_files():
     for name in dm.PROFILE_PLATES.values():
         assert len(hashes[f"plates/{name}"]) == 64
     for size in dm.WHISPER_REPOS:
-        for name in dm.WHISPER_FILES:
+        for name in dm.whisper_files(size):
             assert len(hashes[f"faster-whisper-{size}/{name}"]) == 64
 
 

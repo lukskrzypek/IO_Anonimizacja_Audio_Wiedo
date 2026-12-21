@@ -24,9 +24,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+_SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 _SRC = Path(__file__).resolve().parents[1] / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
 
 from core.errors import ValidationError  # noqa: E402
 from core.types import Detection  # noqa: E402
@@ -306,6 +309,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--tag", help="Dopisek do nazwy plików pomiaru (tryb --protocol).")
     args = parser.parse_args(argv)
+    from measure_common import emit_actual_profile, install_probes
+
+    install_probes()
+    emit_actual_profile(args.profile or "nieznany")
     if args.index is not None and args.protocol:
         return _main_protocol(args, parser)
     if args.index is not None:
@@ -947,7 +954,8 @@ def _main_sweep(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
             profile=resolve_profile(results.meta, args.profile),
         )
         args.measure_dir.mkdir(parents=True, exist_ok=True)
-        base = args.measure_dir / f"{record['data']}_{args.machine}_{index['dataset']}_progi"
+        tag = f"_{args.tag}" if args.tag else ""
+        base = args.measure_dir / f"{record['data']}_{args.machine}_{index['dataset']}_progi{tag}"
         base.with_suffix(".json").write_text(
             json.dumps(record, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",

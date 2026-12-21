@@ -25,6 +25,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from measure_common import emit_actual_profile, install_probes  # noqa: E402
 
 SAMPLE = ROOT / "data" / "samples" / "demo_clip_pl.mp4"
 POMIARY = ROOT / "docs" / "pomiary"
@@ -61,9 +64,16 @@ def main() -> int:
     ap.add_argument("--machine", required=True, choices=["laptop-cpu", "rtx3060ti"])
     ap.add_argument("--profile", default="dev", choices=["dev", "gpu"])
     ap.add_argument("--model-dir", default=str(ROOT / "models"))
+    ap.add_argument("--input", type=Path, default=None, help="Nagranie zamiast klipu demo.")
+    ap.add_argument("--out-dir", type=Path, default=None)
     a = ap.parse_args()
-    if not SAMPLE.is_file():
-        raise SystemExit("Brak klipu: uruchom scripts/make_demo_clip.py.")
+    install_probes()
+    emit_actual_profile(a.profile)
+    sample = a.input if a.input is not None else SAMPLE
+    if not sample.is_file():
+        if a.input is None:
+            raise SystemExit("Brak klipu: uruchom scripts/make_demo_clip.py.")
+        raise SystemExit(f"Brak pliku {sample.name}.")
     os.environ["APP_PROFILE"] = a.profile
     os.environ.setdefault("ANON_AUDIO_MODEL_DIR", a.model_dir)
 
@@ -90,7 +100,7 @@ def main() -> int:
 
         profile = replace(load_profile(), data_dir=root / "work", output_dir=root / "out")
         result = run_pipeline(
-            SAMPLE,
+            sample,
             JobConfig(scope=("face", "txt", "audio")),
             profile,
             job_id=job_id,
@@ -115,7 +125,7 @@ def main() -> int:
         )[:5]
         for det in biggest:
             second = (det.start_ms + det.end_ms) / 2000
-            original = _frame(SAMPLE, second)
+            original = _frame(sample, second)
             after = _frame(restored, second)
             if original is None or after is None or det.bbox is None:
                 continue
@@ -147,14 +157,20 @@ def main() -> int:
         "maszyna": a.machine,
         "profil": a.profile,
         "commit": _commit(),
-        "probka": "data/samples/demo_clip_pl.mp4 (27,8 s, 720p), zakres face,txt,audio",
+        "probka": (
+            f"{sample.name}, zakres face,txt,audio"
+            if a.input is not None
+            else "data/samples/demo_clip_pl.mp4 (27,8 s, 720p), zakres face,txt,audio"
+        ),
         "metryka": "czas zapisu i odzyskania, rozmiar blobow (po szyfrowaniu), PSNR masek",
         "wynik": wynik,
         "liczebnosc_proby": "1 przebieg, 1 klip; PSNR: 5 najdluzszych detekcji",
         "uwagi": "Rozmiary 4K/30 min to ekstrapolacja z tego klipu, nie pomiar.",
     }
-    POMIARY.mkdir(parents=True, exist_ok=True)
-    path = POMIARY / f"{record['data']}_{a.machine}_odzyskiwanie_demo.json"
+    dest = a.out_dir if a.out_dir is not None else POMIARY
+    dest.mkdir(parents=True, exist_ok=True)
+    stem = "odzyskiwanie" if a.input is not None else "odzyskiwanie_demo"
+    path = dest / f"{record['data']}_{a.machine}_{stem}.json"
     path.write_text(
         json.dumps(record, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",

@@ -308,6 +308,80 @@ Nagrania prowadzącego (`data/samples/video1.mp4`, `video2.mp4`, poza repo): met
 Wyniki z klatkami i transkryptem zostają w `data/samples/public/debug/`.
 *Sprawdzone 2026-12-19 w profilu `dev`.*
 
+## Sesja pomiarowa na RTX
+
+Orkiestrator `scripts/rtx_session.py` woła istniejące skrypty w podprocesach (etapy E0–E9 z
+`PLAN_TYDZIEN5.md` sekcja 3). Wyniki: `docs/pomiary/rtx_session/<RRRR-MM-DD>/`. Każdy JSON ma
+`meta.profil_faktyczny` z linii `ACTUAL_PROFILE` procesu potomnego i kontroli `nvidia-smi`.
+Wartość `gpu` pojawia się tylko gdy oba dowody się zgadzają.
+
+```powershell
+python scripts/rtx_session.py --dry-run
+python scripts/rtx_session.py --quick
+python scripts/rtx_session.py --only E0,E1
+python scripts/rtx_session.py --skip E7
+python scripts/rtx_session.py E3 --force
+```
+
+`--dry-run` wypisuje kroki, pliki wejściowe, wolne miejsce i szacunek czasu z wcześniejszych sesji
+(albo `nieznany`). `--quick` skraca każdy etap do ok. 1 min i zapisuje w `quick/`, więc nie oznacza
+pełnych etapów jako zrobionych. Ukończony krok (`status: ok`) jest pomijany; `--force` liczy od nowa.
+Brak CUDA w E0 kończy się kodem != 0 i komendą naprawy.
+
+Etapy pomiarowe (po udanym E0), każdy zapisuje `<etap>/podsumowanie.json` i drukuje wnioski:
+
+- **E1** `bench_gpu.py`: FPS i szczytowy VRAM (NVML) dla twarzy, tablic i tekstu na GPU oraz na CPU
+  (`--force-cpu`, te same modele). Alarm, gdy GPU < 2× szybszy od CPU.
+- **E2** `ffmpeg_bench.py`: dekodowanie (cuvid kontra CPU) i kodowanie (nvenc kontra libx264) całego
+  fragmentu 20 s z `video2` w 720p/1080p/4K. 4K z 1080p to skalowanie syntetyczne (zapisane w wyniku).
+  Kopie robocze trafiają do katalogu tymczasowego systemu i są usuwane.
+- **E3** `measure_pipeline.py`: 3 rozdzielczości × profile gpu/dev, rozbicie na etapy, średnie i maksima
+  GPU-Util/VRAM/CPU z próbkowania co 1 s, RTF i szacunek dla 138 s oraz 30 min, wniosek GPU- albo
+  CPU-bound (GPU-Util < 40% przy CPU > 80%).
+- **E4** `bench_gpu.py --vram-only`: detektory i Whisper (small, medium, large-v3 w `int8_float16`) w
+  dwóch procesach naraz (`naraz_*`) i sekwencyjnie (`sekw_*`), wynik „mieści się w 8 GB: tak/nie”.
+
+- **E5** `eksperyment_skala.py --bench-video`: konfiguracje `baseline` (bez kafelków) i `profil` dla N ∈ {1, 3, 5, 10}
+  i 720p/1080p/4K; ms na klatkę (mediana, p95) i szczytowy VRAM karty (pynvml). Zapis po każdym punkcie.
+  Dodatkowo krótka próbka PP4AV w obu konfiguracjach.
+- **E6** `run_detectors.py` + `eval_detections.py`: PP4AV (dev i test w jednym JSONL, bo próg dobiera się na dev),
+  WIDER FACE val i TextOCR, każdy z kafelkami (`profile`) i bez (`off`). Próg zapisu 0,05; progi 0,05–0,8
+  liczone offline (`*_progi_*`); protokół z `docs/zbior_testowy.md` (koszyki rozmiaru, pokrycie ≥ 0,5).
+  JSONL jest wznawialny co obraz, a log kroku rośnie na bieżąco. Tabela per zbiór/typ/konfiguracja: `E6/tabela.md`.
+  `--force` powtarza krok, ale używa już zapisanych obrazów z JSONL; żeby liczyć od zera, skasuj plik `.jsonl`.
+- **E7** `eval_wer_fleurs.py` na FLEURS pl i en (test): base, small, medium, large-v3 w `int8_float16`. WER surowy i
+  znormalizowany (normalizator z `src/audio/wer.py`), RTF, szczytowy VRAM. Krok `modele` woła
+  `download_models.py --profile gpu --whisper-extra base,medium,large-v3` (przypięte rewizje i skróty SHA-256 w
+  `docs/decyzje.md`, rozmiary i licencje na wyjściu).
+- **E8** pełne nagrania w profilu `gpu`: `measure_video_samples.py` (video2, video1; wideo wynikowe i lista detekcji w
+  katalogu tymczasowym poza repo), `measure_restore.py` (czas `restore_original`), `bench_audio.py` 30 min.
+  Podsumowanie: czasy etapów, detekcje, liczba i typy warnings.
+
+- **E9** (opcjonalny, domyślnie WYŁĄCZONY: `python scripts/rtx_session.py --only E9`) `eksperyment_detektora.py bench`:
+  koszt SCRFD-10G kontra YuNet (warianty a/b/c, 1080p, mediana i VRAM) wg planu w `docs/decyzje.md`; werdykt,
+  czy 1080p mieści się w 100 ms. Krok `wagi` sprawdza, że `SCRFD_ONNX` wskazuje plik POZA repo, jego SHA-256
+  zgadza się z `docs/decyzje.md`, oraz że środowisko ma CUDA ORT i `nvidia-smi`. Licencja i skrót trafiają do
+  `E9/wagi.json`. Brak wag lub środowiska = czytelny komunikat i kod != 0; `bench` wtedy nie rusza.
+  Wagi (licencja: tylko badania niekomercyjne) wypakuj z `buffalo_l.zip` (v0.7 insightface) do katalogu poza repo.
+Każdy krok zapisuje swój JSON od razu po zakończeniu, a `podsumowanie.json` etapu jest odświeżane po każdym kroku.
+
+*E1–E9 sprawdzone tylko testami z atrapami i `--dry-run` na laptopie; przebieg na RTX niesprawdzony.
+Pobranie Whispera medium i large-v3 (`download_models.py --whisper-extra`) niesprawdzone: skróty plików
+pobrałem z API Hugging Face, ale samych wag (1,5 GB i 3,1 GB) nie ściągałem.*
+
+Zbiory: PP4AV, WIDER val i TextOCR w `data/samples/public/converted/`; FLEURS w
+`data/samples/public/fleurs/<pl_pl|en_us>/test.tsv` oraz `audio/test/`. Modele profilu `gpu` plus
+Whisper `medium` i `large-v3` w `models/` (E4 i E7). Wagi SCRFD do E9: tylko przez `SCRFD_ONNX`, poza repo.
+
+Po sesji: `python scripts/rtx_podsumowanie.py [--data RRRR-MM-DD] [--quick] [--narzut-s N]` składa
+`docs/pomiary/rtx_podsumowanie_<data>.md` (po polsku): RTF i wąskie gardło, wykonalność RTSP (wzór opóźnienia
+L + f·L + N w pliku), WER/RTF/VRAM Whispera, VRAM razem z rekomendacją, kafelki, recall/precision z liczebnością
+i przedziałem Wilsona, NVDEC/NVENC oraz listę anomalii. Tylko biblioteka standardowa; sprawdzone testem
+`tests/scripts/test_rtx_podsumowanie.py` na przykładowych JSON, na prawdziwych wynikach z RTX niesprawdzone.
+*Sprawdzone 2026-12-21 na laptopie (profil `dev`): `--dry-run` oraz testy
+`tests/scripts/test_rtx_session.py` i `tests/scripts/test_measure_common.py`. Przebieg `--quick`
+i pełne etapy na RTX 3060 Ti: niesprawdzone.*
+
 ## Testy i jakość
 
 Zwykłe `pytest` pomija marker `slow` (ładowanie Whispera, scrypt haseł, składanie klipów wideo i MP3)
