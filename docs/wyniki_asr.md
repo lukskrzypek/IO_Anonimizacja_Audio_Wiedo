@@ -32,16 +32,20 @@ python scripts/eval_wer.py --wav data/samples/speech_en.wav --model small --mode
 
 Profil domyślny to CPU i int8. Przed pomiarem RTF zamknij inne obciążające programy.
 
-## Tabela (uzupełnia człowiek po uruchomieniu)
+## Wyniki (pomiar z 2026-12-17, CPU, int8)
 
 | Próbka | Model | WER surowy | WER znormalizowany | S / D / I (znorm.) | RTF |
 |---|---|---|---|---|---|
-| speech_pl | base | ____ | ____ | ____ | ____ |
-| speech_pl | small | ____ | ____ | ____ | ____ |
-| speech_en | base | ____ | ____ | ____ | ____ |
-| speech_en | small | ____ | ____ | ____ | ____ |
+| speech_pl | base | 50,00% | 28,30% | 12 / 2 / 1 | 0,061 |
+| speech_pl | small | 36,54% | 22,64% | 7 / 5 / 0 | 0,164 |
+| speech_en | base | 26,98% | 4,55% | 1 / 2 / 0 | 0,049 |
+| speech_en | small | 23,81% | 4,55% | 1 / 2 / 0 | 0,147 |
 
-Data pomiaru: ____ · Procesor: ____ · Commit: ____
+Procesor: AMD Ryzen 5 3600 6-Core · Commit: c5a024b
+
+Wnioski (tylko dla TTS): po polsku `small` ma WER o ok. 6 punktów niższy niż `base` i działa ok.
+2,7 razy wolniej; po angielsku oba dają ten sam WER. Polski wynik jest powyżej progu 10%.
+Próbki mają ok. 50-70 słów, więc jeden błąd to ok. 1,5-2 punkty.
 
 ## Długie nagrania (FR-01: do 30 minut)
 
@@ -81,6 +85,6 @@ powtarzana krótka próbka TTS, więc liczba detekcji i RTF są tylko orientacyj
 
 | Próbka | Model | Długość | Czas całkowity | RTF | Szczyt pamięci |
 |---|---|---|---|---|---|
-| speech_pl | base | 30 min | ____ | ____ | ____ |
+| speech_pl | base | 30 min | 113,45 s (ASR 113,22 s) | 0,063 | brak pomiaru |
 
-Data pomiaru: ____ · RAM komputera: ____ · Procesor: ____
+Data pomiaru: 2026-12-17 · RAM komputera: 16 GB · Procesor: AMD Ryzen 5 3600 6-Core
