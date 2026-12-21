@@ -481,7 +481,8 @@ def main(argv: list[str] | None = None) -> int:
     checks = run_checks(profile)
     for c in checks:
         print(f"[{c.status:<5}] {c.name}" + (f": {c.detail}" if c.detail else ""))
-        if c.fix:
+        # W sesji RTX instalację ORT diagnozuje wyłącznie krok cuda_sesje.
+        if c.fix and not (os.environ.get("RTX_SESSION") == "1" and "onnxruntime" in c.name):
             print(f"        napraw: {c.fix}")
     broken = [c for c in checks if c.status == BRAK]
     warned = [c for c in checks if c.status == UWAGA]

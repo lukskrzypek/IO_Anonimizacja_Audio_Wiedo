@@ -1,0 +1,31 @@
+doctor: profil gpu, katalog C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo
+
+[OK   ] interpreter z .venv: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\.venv
+[OK   ] wersja Pythona: 3.13.17
+[OK   ] importy extra (rdzeń)
+[OK   ] importy extra vision
+[OK   ] importy extra audio
+[OK   ] importy extra plates
+[OK   ] importy extra dev
+[OK   ] ffmpeg: C:\Users\lukas\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.EXE
+[OK   ] ffprobe: C:\Users\lukas\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffprobe.EXE
+[OK   ] onnxruntime vs onnxruntime-gpu: onnxruntime-gpu
+[OK   ] dostawcy onnxruntime (gpu): TensorrtExecutionProvider, CUDAExecutionProvider, CPUExecutionProvider
+[OK   ] model twarzy (YuNet): face_detection_yunet_2023mar.onnx
+[OK   ] model tekstu (PP-OCRv3 DB): text_detection_en_ppocrv3_2023may.onnx
+[OK   ] model tablic: yolo-v9-s-608-license-plates-end2end.onnx
+[OK   ] Whisper small: 536b0662
+[OK   ] ANON_AUDIO_MODEL_DIR: nie ustawiona; domyślnie C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models
+[OK   ] kodowanie UTF-8 bez BOM: wszystkie pliki tekstowe
+[OK   ] katalog danych zadań (ANON_DATA_DIR): zapis: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\data\runtime
+[OK   ] katalog danych zadań (ANON_DATA_DIR): wolne miejsce: 51.2 GB
+[OK   ] katalog danych zadań (ANON_DATA_DIR): poza śledzonymi: w repo, ale w .gitignore
+[UWAGA] magazyn bezpieczeństwa (ANON_SECURITY_DIR): nie ustawiony
+        napraw: ustaw ANON_SECURITY_DIR (np. storage)
+[OK   ] katalogi zadań i bezpieczeństwa są rozdzielone
+[OK   ] pliki tymczasowe pipeline (data_dir z profilu): zapis: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\data
+[OK   ] pliki tymczasowe pipeline (data_dir z profilu): wolne miejsce: 51.2 GB
+[OK   ] pliki tymczasowe pipeline (data_dir z profilu): poza śledzonymi: w repo, ale w .gitignore
+
+Podsumowanie: 0 BRAK, 1 UWAGA, 25 sprawdzeń.
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"brak","ort":{},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

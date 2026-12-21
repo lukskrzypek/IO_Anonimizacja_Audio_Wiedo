@@ -1,0 +1,2 @@
+Brak zbiorów lub modeli: video2, wider, textocr, fleurs/pl_pl, fleurs/en_us, whisper-medium, whisper-large-v3
+napraw: python scripts/download_models.py --profile gpu --whisper-extra base,medium,large-v3

@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "modele": {
+    "twarze": {
+      "model": "face_detection_yunet_2023mar.onnx",
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "wnioskowanie": "ok"
+    },
+    "tablice": {
+      "model": "yolo-v9-s-608-license-plates-end2end.onnx",
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "wnioskowanie": "ok"
+    },
+    "tekst": {
+      "model": "text_detection_en_ppocrv3_2023may.onnx",
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "wnioskowanie": "ok"
+    },
+    "ctranslate2": {
+      "cuda_device_count": 1,
+      "wersja": "4.9.2"
+    }
+  }
+}
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{"face_detection_yunet_2023mar.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"text_detection_en_ppocrv3_2023may.onnx":["CUDAExecutionProvider","CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

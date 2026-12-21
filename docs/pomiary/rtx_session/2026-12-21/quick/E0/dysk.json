@@ -1,0 +1,50 @@
+{
+  "status": "ok",
+  "etap": "E0",
+  "krok": "dysk",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "n/d",
+    "profil_faktyczny": "n/d",
+    "actual_profile": null,
+    "kontrola_krzyzowa": {
+      "wynik": "n/d",
+      "liczba_probek": 0,
+      "vram_przyrost_mb": null,
+      "vram_start_mb": null,
+      "vram_srednia_mb": null,
+      "gpu_util_srednia": null,
+      "gpu_util_max": null,
+      "cpu_srednia": null,
+      "cpu_max": null,
+      "vram_szczyt_mb": null
+    },
+    "ostrzezenia": [],
+    "commit": "e987217",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.32.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 0.0,
+    "kod_wyjscia": 0,
+    "argv": [],
+    "quick": true,
+    "artefakty": []
+  }
+}

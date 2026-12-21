@@ -11,7 +11,7 @@
 - **Ocena:** beta plików na kontrakcie v0.7. Skuteczność bez GT niezmierzona. RTSP niezaczął się. `security.delete_mappings` nie istnieje.
 - **Przeniesione pozycje:** `PLAN_TYDZIEN5.md` sekcja 0 (audio/security od B, pytania do prowadzącego, pomiary RTX, skuteczność, A4.2c, siła maski, NVDA, nagranie ekranu, G2/G3).
 - **Ryzyko:** `display_name` jest widoczne dla wszystkich zalogowanych; nazwy plików muszą być bez danych osobowych. Odrzucone detekcje zostawiają zaszyfrowane fragmenty w magazynie do retencji FR-13.
-- **Fraza do raportu tygodniowego:** Orkiestrator sesji RTX (`scripts/rtx_session.py`) jest gotowy na laptopie; pomiary na karcie jeszcze nie ruszyły.
+- **Fraza do raportu tygodniowego:** Zweryfikowano argumenty E0–E9 i poprawiono diagnostykę CUDA oraz brakujących danych przed sesją RTX.
 - **GPU (2026-12-14, RTX 3060 Ti 8 GB, profil `gpu`):** pomiary w tabeli „Pomiary”. FPS/VRAM tablic na RTX nadal n/d.
 
 ## Status modułów
@@ -155,11 +155,18 @@ Uwagi: VRAM YuNet w 4K w przebiegu głównym (50 MB) jest niewiarygodny jako kos
 
 ## Następne kroki
 
-1. Najpierw `PLAN_TYDZIEN5.md` sekcja 0, pozycje 1–5: praca B (audio, security/`delete_mappings`), pytania do prowadzącego. Na komputerze z RTX: `python scripts/rtx_session.py --dry-run`, potem `--quick`, potem E0–E8 (E9 gdy są wagi SCRFD).
+1. Najpierw `PLAN_TYDZIEN5.md` sekcja 0, pozycje 1–5: praca B (audio, security/`delete_mappings`), pytania do prowadzącego. Na RTX sprawdzić dostępność `scripts/download_fleurs.py`, powtórzyć `--dry-run`, wymusić E0 (`E0 --force`), potem `--quick` i E0–E8 (E9 gdy są wagi SCRFD).
 2. Potem tydzień 5 na `a/tydzien-5` według `PLAN_TYDZIEN5.md` sekcja 1: śledzenie, wyjątek reportera, zmiana głosu, retencja, CSV, ekran restore.
 3. Równolegle sekcja 0 pozycje 6–9 i 12: skuteczność, A4.2c, siła maski, NVDA, G2/G3. Nagranie ekranu: pozycja 10.
 
 ## Dziennik (najnowsze na górze)
+
+### 2026-12-21 · RTX: argumenty i diagnostyka E0
+
+- **[PROBLEM]** Zgłoszone sklejenia E6/E8: lokalnie polecenia były już listami, podgląd skracał ścieżki i nie cytował argumentów. Wyświetlanie przez `subprocess.list2cmdline`; `test_dry_run_all_arguments` przeszedł dla pełnego i szybkiego E0–E9. Do potwierdzenia na RTX.
+- **[PROBLEM]** Rozwiązany w testach: ogólna porada ORT przy dowolnym błędzie, dziedziczenie profilu `dev` i ucięte braki zbiorów. E0 wymusza `gpu`, pokazuje oddzielne ścieżki i naprawy; tylko `cuda_sesje` przy braku dostawcy sugeruje ORT. Przeszły `test_missing_cuda_provider`, `test_preflight_cpu_session_fails`, `test_doctor_leaves_ort_repair_to_cuda_step`, `test_e0_assets_console`, `test_missing_cuda_environment_is_readable`.
+- **[PROBLEM]** Otwarty: `scripts/download_fleurs.py` jest nieśledzony (`git status`), więc może go brakować na RTX. Pobierania danych i instalacji CUDA 12/13 z README nie uruchamiano.
+- Pliki: `scripts/rtx_session.py`, `scripts/rtx_preflight.py`, `scripts/doctor.py`, `tests/scripts/test_rtx_session.py`, `tests/scripts/test_rtx_session_e9.py`, `README.md`, `STATUS.md`. Profil `dev`, atrapy: pytest RTX/doctor 81 przeszło, 47 poza zakresem; Ruff i mypy skryptów OK.
 
 ### 2026-12-21 · rtx_podsumowanie.py: raport z sesji RTX
 

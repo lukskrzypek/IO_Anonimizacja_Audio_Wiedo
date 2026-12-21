@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
+import shlex
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import rtx_preflight as pre
@@ -322,6 +326,7 @@ def test_preflight_cpu_session_fails(monkeypatch, capsys):
 
     class FakeOrt:
         InferenceSession = FakeSession
+        get_available_providers = staticmethod(lambda: pre.PROVIDERS)
 
     class FakeCt2:
         @staticmethod
@@ -350,8 +355,117 @@ def test_preflight_cpu_session_fails(monkeypatch, capsys):
     captured = capsys.readouterr()
     text = captured.out + captured.err
     assert code != 0
-    assert "napraw:" in text
-    assert "onnxruntime-gpu" in text
+    assert "sesja bez CUDA" in text
+    assert "napraw:" not in text
+
+
+def test_missing_cuda_provider(monkeypatch, capsys):
+    ort = SimpleNamespace(get_available_providers=lambda: ["CPUExecutionProvider"])
+    monkeypatch.setitem(sys.modules, "onnxruntime", ort)
+    assert pre.main([]) == 1
+    text = capsys.readouterr().err
+    assert "pip uninstall -y onnxruntime onnxruntime-gpu" in text
+    assert 'pip install "onnxruntime-gpu[cuda,cudnn]<1.27"' in text
+    assert 'pip install "onnxruntime-gpu[cuda,cudnn]"' in text
+    assert "nvidia-cublas-cu12 nvidia-cudnn-cu12" in text
+    assert "pip install -e" in text and "faster-whisper" in text
+
+
+@pytest.mark.parametrize("quick", [False, True])
+def test_dry_run_all_arguments(tmp_path, monkeypatch, capsys, quick):
+    out = tmp_path / "wyniki RTX"
+    monkeypatch.setenv("SCRFD_ONNX", str(tmp_path / "wagi testowe.onnx"))
+    monkeypatch.setattr(rs, "PYTHON", str(tmp_path / "Python test" / "python.exe"))
+    args = ["--dry-run", "--only", ",".join(rs.STAGE_IDS), "--out-dir", str(out)]
+    assert rs.main(args + (["--quick"] if quick else [])) == 0
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith("  [")]
+    stages = rs.build_stages(out, tmp_path, "rtx3060ti", quick)
+    steps = [step for stage in stages for step in stage.kroki]
+    flags = {}
+    for step, line in zip(steps, lines, strict=True):
+        assert line.startswith(f"  [{step.name}]")
+        command = line.split("; ", 2)[2]
+        if step.kind == "builtin":
+            assert command == step.builtin
+            continue
+        argv = [token.strip('"') for token in shlex.split(command, posix=False)]
+        assert argv == (step.argv_quick if quick and step.argv_quick else step.argv)
+        script = Path(argv[1])
+        if script not in flags:
+            tree = ast.parse(script.read_text(encoding="utf-8-sig"))
+            flags[script] = {
+                arg.value
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "add_argument"
+                for arg in node.args
+                if isinstance(arg, ast.Constant)
+                and isinstance(arg.value, str)
+                and arg.value.startswith("--")
+            }
+        for token in argv[2:]:
+            if token.startswith("--"):
+                assert token in flags[script], (script, token)
+            else:
+                assert not any(flag in token for flag in flags[script]), token
+
+
+def test_doctor_leaves_ort_repair_to_cuda_step(monkeypatch, capsys):
+    import doctor
+
+    monkeypatch.setenv("RTX_SESSION", "1")
+    checks = [
+        doctor.Check(doctor.BRAK, "dostawcy onnxruntime (gpu)", "brak", "pip install onnxruntime"),
+        doctor.Check(doctor.BRAK, "model", "brak", rs.DOWNLOAD_GPU),
+    ]
+    monkeypatch.setattr(doctor, "run_checks", lambda profile: checks)
+    assert doctor.main(["--profile", "gpu"]) == 1
+    text = capsys.readouterr().out
+    assert "dostawcy onnxruntime" in text and "pip install" not in text
+    assert rs.DOWNLOAD_GPU in text
+
+
+def test_e0_assets_console(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("APP_PROFILE", "dev")
+    monkeypatch.setattr(rs, "_ROOT", tmp_path)
+    monkeypatch.setattr(rs, "ensure_pip_freeze", lambda *_: {})
+    monkeypatch.setattr(rs, "git_info", lambda *_: ("test", True))
+    monkeypatch.setattr(rs, "collect_versions", lambda: {})
+    monkeypatch.setattr(rs, "nvidia_smi_text", lambda: "")
+    stage = rs.build_stages(tmp_path, tmp_path, "test", False)[0]
+    assert stage.kroki[0].argv[1:] == [rs.script("doctor.py"), "--profile", "gpu"]
+    for step in stage.kroki:
+        if step.kind == "subprocess":
+            env = rs.child_env(step.argv)
+            assert env["APP_PROFILE"] == "gpu" and env["RTX_SESSION"] == "1"
+    stage.kroki = [s for s in stage.kroki if s.name in {"nvidia_smi", "zbiory"}]
+    assert (
+        rs.run_session(
+            stages=[stage],
+            out_dir=tmp_path,
+            workdir=tmp_path,
+            machine="test",
+            quick=False,
+            force=True,
+        )
+        == 1
+    )
+    text = capsys.readouterr().out
+    assert "onnxruntime" not in text
+    paths = rs.default_paths()
+    for key, command in (
+        ("video2", "Copy-Item"),
+        ("wider", "python scripts/import_public_dataset.py --dataset wider_face_val"),
+        ("pp4av", "python scripts/import_public_dataset.py --dataset pp4av"),
+        ("textocr", "python scripts/import_public_dataset.py --dataset textocr"),
+        ("plates", rs.DOWNLOAD_GPU),
+    ):
+        assert f"Brak: {paths[key]}\n  | napraw: {command}" in text
+    for lang in ("pl_pl", "en_us"):
+        tsv = paths["fleurs"] / lang / "test.tsv"
+        assert f"Brak: {tsv}\n  | napraw: python scripts/download_fleurs.py --yes" in text
+    assert text.count("model.bin\n  | napraw: ") == len(rs.E7_MODELS)
 
 
 def test_dry_run_unknown_without_history(tmp_path: Path, capsys, monkeypatch):

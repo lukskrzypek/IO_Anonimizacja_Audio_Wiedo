@@ -1,0 +1,24 @@
+[E0/doctor] START (log: doctor.log)
+[E0/doctor] BLAD 1 s | profil nieznany (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 1% | E0/doctor.json
+[E0/nvidia_smi] START (log: nvidia_smi.log)
+[E0/nvidia_smi] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/nvidia_smi.json
+[E0/cuda_sesje] START (log: cuda_sesje.log)
+[E0/cuda_sesje] BLAD 1 s | profil cpu (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 1% | E0/cuda_sesje.json
+[E0/ffmpeg_nv] START (log: ffmpeg_nv.log)
+[E0/ffmpeg_nv] OK 1 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/ffmpeg_nv.json
+[E0/dysk] START (log: dysk.log)
+[E0/dysk] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/dysk.json
+[E0/zbiory] START (log: zbiory.log)
+[E0/zbiory] BLAD 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/zbiory.json
+[E0/doctor] START (log: doctor.log)
+[E0/doctor] OK 1 s | profil nieznany (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 1% | E0/doctor.json
+[E0/nvidia_smi] START (log: nvidia_smi.log)
+[E0/nvidia_smi] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/nvidia_smi.json
+[E0/cuda_sesje] START (log: cuda_sesje.log)
+[E0/cuda_sesje] OK 11 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 3% | E0/cuda_sesje.json
+[E0/ffmpeg_nv] START (log: ffmpeg_nv.log)
+[E0/ffmpeg_nv] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/ffmpeg_nv.json
+[E0/dysk] START (log: dysk.log)
+[E0/dysk] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/dysk.json
+[E0/zbiory] START (log: zbiory.log)
+[E0/zbiory] BLAD 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/zbiory.json

@@ -1,0 +1,5 @@
+C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\.venv\Lib\site-packages\onnxruntime\capi\onnxruntime_inference_collection.py:197: UserWarning: Specified provider 'CUDAExecutionProvider' is not in available provider names.Available providers: 'AzureExecutionProvider, CPUExecutionProvider'
+  warnings.warn(
+twarze: sesja bez CUDA (get_providers()[0]=CPUExecutionProvider). To nie jest wynik GPU.
+napraw: pip uninstall -y onnxruntime; pip install --force-reinstall --no-deps onnxruntime-gpu; pip install nvidia-ml-py nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cublas nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand nvidia-cuda-nvrtc
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cpu","ort":{"face_detection_yunet_2023mar.onnx":["CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.32.0","ctranslate2":"4.9.2","python":"3.13.17"}}

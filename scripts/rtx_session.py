@@ -50,12 +50,6 @@ STAGE_NAMES = {
     "E8": "pelne nagrania",
     "E9": "SCRFD-10G",
 }
-CUDA_FIX = (
-    "pip uninstall -y onnxruntime; "
-    "pip install --force-reinstall --no-deps onnxruntime-gpu; "
-    "pip install nvidia-ml-py nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cublas "
-    "nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand nvidia-cuda-nvrtc"
-)
 THRESHOLDS = "0.05,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8"
 MIN_FREE_GB = 10.0
 VRAM_DELTA_MB = 30.0
@@ -77,9 +71,7 @@ SCRFD_HOWTO = (
     f"SHA-256 z docs/decyzje.md i ustaw zmienną {SCRFD_ENV} na ten plik."
 )
 E7_MODELS = ("base", "small", "medium", "large-v3")
-DOWNLOAD_WHISPER = (
-    "python scripts/download_models.py --profile gpu --whisper-extra base,medium,large-v3"
-)
+DOWNLOAD_GPU = "python scripts/download_models.py --profile gpu"
 
 Runner = Callable[..., "RunOutcome"]
 
@@ -425,11 +417,15 @@ def ensure_pip_freeze(out_dir: Path) -> dict[str, str]:
     return {"plik": path.name, "sha256": digest}
 
 
-def child_env() -> dict[str, str]:
+def child_env(argv: list[str]) -> dict[str, str]:
     register_nvidia_dlls()
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
-    env.setdefault("APP_PROFILE", "gpu")
+    if len(argv) > 1 and Path(argv[1]).name in {"doctor.py", "rtx_preflight.py"}:
+        env["APP_PROFILE"] = "gpu"
+        env["RTX_SESSION"] = "1"
+    else:
+        env.setdefault("APP_PROFILE", "gpu")
     return env
 
 
@@ -570,7 +566,7 @@ def run_subprocess(argv: list[str], log_path: Path, timeout: float | None = None
             text=True,
             encoding="utf-8",
             errors="replace",
-            env=child_env(),
+            env=child_env(argv),
         )
     except OSError as exc:
         sampler.stop()
@@ -638,7 +634,7 @@ def builtin_e0_nvidia(_step: Step, _ctx: dict[str, Any]) -> RunOutcome:
     ok = bool(text) and info.get("model")
     payload = json.dumps(info, ensure_ascii=False)
     code = 0 if ok else 1
-    msg = payload if ok else "nvidia-smi niedostępne albo brak karty NVIDIA.\nnapraw: " + CUDA_FIX
+    msg = payload if ok else "nvidia-smi niedostępne albo brak karty NVIDIA."
     return RunOutcome(code, msg + "\n", "", time.perf_counter() - started, [])
 
 
@@ -683,37 +679,33 @@ def builtin_e0_disk(_step: Step, ctx: dict[str, Any]) -> RunOutcome:
 
 
 def builtin_e0_assets(_step: Step, _ctx: dict[str, Any]) -> RunOutcome:
+    from download_models import WHISPER_REPOS
+
     started = time.perf_counter()
     paths = default_paths()
-    missing: list[str] = []
-    required = [
-        "video2",
-        "pp4av",
-        "wider",
-        "textocr",
-        "yunet",
-        "plates",
-        "text",
-    ]
-    for key in required:
-        if not paths[key].exists():
-            missing.append(key)
-    fleurs = paths["fleurs"]
-    for lang in ("pl_pl", "en_us"):
-        tsv = fleurs / lang / "test.tsv"
-        if not tsv.is_file():
-            missing.append(f"fleurs/{lang}")
-    for size in ("small", "medium", "large-v3"):
-        snaps = list(
-            (_ROOT / "models").glob(f"models--Systran--faster-whisper-{size}/snapshots/*/model.bin")
+    repairs = {
+        paths["video2"]: 'Copy-Item -LiteralPath "<plik od prowadzącego>" '
+        '-Destination "data/samples/video2.mp4"',
+        **{paths[key]: DOWNLOAD_GPU for key in ("yunet", "plates", "text")},
+    }
+    for key, folder in (("pp4av", "pp4av"), ("wider", "wider_face"), ("textocr", "textocr")):
+        index = paths[key]
+        repairs[index] = (
+            f"python scripts/import_public_dataset.py --dataset {index.parent.name} "
+            f"data/samples/public/{folder}"
         )
-        if not snaps:
-            missing.append(f"whisper-{size}")
+    for lang in ("pl_pl", "en_us"):
+        repairs[paths["fleurs"] / lang / "test.tsv"] = "python scripts/download_fleurs.py --yes"
+    for size in E7_MODELS:
+        repo, revision = WHISPER_REPOS[size]
+        cache = paths["models"] / f"models--{repo.replace('/', '--')}"
+        extra = "" if size == "small" else f" --whisper-extra {size}"
+        repairs[cache / "snapshots" / revision / "model.bin"] = DOWNLOAD_GPU + extra
+    missing = [
+        f"Brak: {path}\nnapraw: {fix}\n" for path, fix in repairs.items() if not path.is_file()
+    ]
     if missing:
-        msg = "Brak zbiorów lub modeli: " + ", ".join(missing) + "\n"
-        if any(item.startswith("whisper-") for item in missing):
-            msg += f"napraw: {DOWNLOAD_WHISPER}\n"
-        return RunOutcome(1, msg, "", time.perf_counter() - started, [])
+        return RunOutcome(1, "".join(missing), "", time.perf_counter() - started, [])
     return RunOutcome(0, "zbiory i modele: obecne\n", "", time.perf_counter() - started, [])
 
 
@@ -790,9 +782,7 @@ def builtin_e9_wagi(_step: Step, _ctx: dict[str, Any]) -> RunOutcome:
         )
     problem = cuda_env_problem()
     if problem is not None:
-        return fail(
-            f"E9: środowisko nie nadaje się do pomiaru na GPU: {problem}.\nnapraw: {CUDA_FIX}"
-        )
+        return fail(f"E9: środowisko nie nadaje się do pomiaru na GPU: {problem}.")
     info = {
         "plik": weights.name,
         "sha256": actual,
@@ -1408,11 +1398,7 @@ def dry_run(
             else:
                 total_known += eta
             argv = step.argv_quick if quick and step.argv_quick else step.argv
-            shown = (
-                " ".join(Path(a).name if i == 1 else a for i, a in enumerate(argv))
-                if argv
-                else step.builtin
-            )
+            shown = subprocess.list2cmdline(argv) if argv else step.builtin
             print(f"  [{step.name}] {state}; czas {format_eta(eta)}; {shown}")
     print(
         f"\nSzacunek znany: {format_eta(total_known) if total_known else 'nieznany'}; "
@@ -2272,8 +2258,6 @@ def run_session(
             if step.wymaga_profilu_gpu and profile != "gpu":
                 status = "blad"
                 warnings.append("profil faktyczny nie jest gpu")
-            if outcome.returncode != 0 and stage.id == "E0":
-                warnings.append("napraw: " + CUDA_FIX)
             record = {
                 "status": status,
                 "etap": stage.id,
@@ -2306,8 +2290,8 @@ def run_session(
             if warnings:
                 print("  ostrzeżenia: " + "; ".join(warnings))
             if outcome.returncode != 0:  # czytelny powód porażki bez zaglądania w log
-                tail = [ln for ln in outcome.stdout.splitlines() if ln.strip()][-6:]
-                for ln in tail:
+                lines = [ln for ln in outcome.stdout.splitlines() if ln.strip()]
+                for ln in lines if stage.id == "E0" else lines[-6:]:
                     print("  | " + ln)
             log_line(session_log, line)
             rows.append(line)
@@ -2319,7 +2303,6 @@ def run_session(
                 exit_code = 1
         if stage.id == "E0" and exit_code != 0:
             print("E0 nie przeszedł. Dalsze etapy wymagające CUDA nie ruszą.")
-            print("napraw: " + CUDA_FIX)
             print("\n".join(rows))
             return 1
         hook = HOOKS.get(stage.id)

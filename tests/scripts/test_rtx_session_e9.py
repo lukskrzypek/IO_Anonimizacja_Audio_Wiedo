@@ -99,7 +99,7 @@ def test_missing_cuda_environment_is_readable(tmp_path: Path, monkeypatch):
     outcome = _run_weights()
     assert outcome.returncode == 1
     assert "środowisko" in outcome.stdout and "CUDAExecutionProvider" in outcome.stdout
-    assert "napraw:" in outcome.stdout
+    assert "napraw:" not in outcome.stdout
 
 
 def test_good_weights_record_sha_and_license(tmp_path: Path, monkeypatch):

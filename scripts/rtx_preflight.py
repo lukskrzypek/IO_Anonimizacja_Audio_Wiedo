@@ -6,7 +6,7 @@
 Dla twarzy, tablic i tekstu tworzy ``InferenceSession`` z
 ``providers=['CUDAExecutionProvider','CPUExecutionProvider']``, wymaga
 ``session.get_providers()[0] == 'CUDAExecutionProvider'`` i wykonuje jedno wnioskowanie.
-Brak CUDA kończy się kodem != 0 i komendą naprawy. Nigdy nie raportuje cichego CPU jako sukcesu.
+Brak CUDA kończy się kodem != 0. Instalację ORT sugerujemy tylko przy braku dostawcy CUDA.
 """
 
 from __future__ import annotations
@@ -30,17 +30,19 @@ register_nvidia_dlls()
 install_probes()
 
 CUDA_FIX = (
-    "pip uninstall -y onnxruntime; "
-    "pip install --force-reinstall --no-deps onnxruntime-gpu; "
-    "pip install nvidia-ml-py nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cublas "
-    "nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand nvidia-cuda-nvrtc"
+    "napraw: usuń oba warianty ORT i wybierz tylko jeden stos CUDA:\n"
+    "pip uninstall -y onnxruntime onnxruntime-gpu\n"
+    'CUDA 12: pip install "onnxruntime-gpu[cuda,cudnn]<1.27"\n'
+    'CUDA 13 (wymaga obsługi CUDA 13 przez sterownik): pip install "onnxruntime-gpu[cuda,cudnn]"\n'
+    "Dla CTranslate2 przy CUDA 13: pip install nvidia-cublas-cu12 nvidia-cudnn-cu12\n"
+    "Potem nie uruchamiaj pip install -e ani nie instaluj faster-whisper: "
+    "mogą przywrócić zwykły onnxruntime."
 )
 PROVIDERS = ["CUDAExecutionProvider", "CPUExecutionProvider"]
 
 
 def _fail(message: str) -> int:
     print(message, file=sys.stderr)
-    print(f"napraw: {CUDA_FIX}", file=sys.stderr)
     return 1
 
 
@@ -108,6 +110,14 @@ def main(argv: list[str] | None = None) -> int:
     del argv
     emit_actual_profile("gpu")
     try:
+        try:
+            import onnxruntime as ort
+        except ModuleNotFoundError as exc:
+            if exc.name != "onnxruntime":
+                raise
+            return _fail(f"Brak onnxruntime i CUDAExecutionProvider.\n{CUDA_FIX}")
+        if "CUDAExecutionProvider" not in ort.get_available_providers():
+            return _fail(f"Brak CUDAExecutionProvider.\n{CUDA_FIX}")
         payload = run_checks()
     except RuntimeError as exc:
         return _fail(str(exc))

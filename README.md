@@ -39,14 +39,8 @@ pip install -e ".[dev,vision,audio,plates,cpu]"    # laptop (profil dev)
 pip install -e ".[dev,vision,audio,plates,gpu]"    # komputer z RTX (profil gpu)
 ```
 
-Tylko ścieżka RTX: `faster-whisper` dociąga CPU-owy `onnxruntime`, który psuje `onnxruntime-gpu`. Zaraz po instalacji:
-
-```powershell
-pip uninstall -y onnxruntime
-pip install --force-reinstall --no-deps onnxruntime-gpu==1.32.0
-```
-
-Na RTX potrzebny jest też sterownik NVIDIA z CUDA 12 i cuDNN 9 (niesprawdzone na GPU). Ścieżka `cpu` nie wymaga niczego więcej.
+Tylko RTX: po instalacji projektu i `faster-whisper` wybierz jeden wariant z sekcji
+[ONNX Runtime na RTX](#onnx-runtime-na-rtx). Ścieżka `cpu` nie wymaga tego kroku.
 
 **3. Modele** (jednorazowo, idempotentnie: ponowne uruchomienie niczego nie pobiera)
 
@@ -143,32 +137,39 @@ Maszyna z RTX (GPU):
 pip install -e ".[dev,vision,audio,plates,gpu]"
 ```
 
-### Procedura dla GPU (sprawdzona na RTX 3060 Ti, 2026-12-14)
+### ONNX Runtime na RTX
 
 `faster-whisper` deklaruje zależność od CPU-owego `onnxruntime` (VAD Silero). `pip` może więc
 zainstalować go obok `onnxruntime-gpu`. Oba pakiety zapisują ten sam katalog `onnxruntime/` i wzajemnie się psują.
-Po instalacji z extra `gpu` zostaw tylko wariant GPU:
+Po instalacji z extra `gpu` usuń oba warianty ORT, następnie wykonaj **tylko jeden**
+z dwóch wariantów poniżej. Komendy instalacyjne niesprawdzone na RTX w tej sesji.
 
 ```powershell
-pip uninstall -y onnxruntime
-pip install --force-reinstall --no-deps onnxruntime-gpu
-python -c "import onnxruntime as o; print(o.get_available_providers())"   # oczekiwane: CUDAExecutionProvider
+pip uninstall -y onnxruntime onnxruntime-gpu
 ```
+
+CUDA 12:
+
+```powershell
+pip install "onnxruntime-gpu[cuda,cudnn]<1.27"
+```
+
+CUDA 13 (tylko ze sterownikiem obsługującym CUDA 13; druga komenda jest dla CTranslate2):
+
+```powershell
+pip install "onnxruntime-gpu[cuda,cudnn]"
+pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
+```
+
+**Potem nie uruchamiaj `pip install -e` ani nie instaluj `faster-whisper`**:
+mogą ponownie zainstalować zwykły `onnxruntime`.
 
 Na CPU (sprawdzone, patrz `STATUS.md`) wystarcza extra `cpu`: `import onnxruntime` i VAD z `faster_whisper.vad`
 na syntetycznym sygnale.
 
 Sama obecność `CUDAExecutionProvider` na liście **nie wystarcza**: bez bibliotek CUDA ORT po cichu wraca na CPU, a
-`ctranslate2` zgłasza błąd dopiero przy pierwszej transkrypcji (`cublas64_12.dll`). Sprawdzone 2026-12-14
-(RTX 3060 Ti, sterownik 610.88, `onnxruntime-gpu` 1.32.0, `ctranslate2` 4.9.3) bez instalacji CUDA Toolkit, z kół pip:
-
-```powershell
-pip install nvidia-ml-py nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cublas nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand nvidia-cuda-nvrtc
-$sp = "$PWD\.venv\Lib\site-packages\nvidia"
-$env:PATH = "$sp\cu13\bin\x86_64;$sp\cublas\bin;$sp\cudnn\bin;$sp\cuda_nvrtc\bin;$env:PATH"
-```
-
-(CUDA 13 dla ORT, CUDA 12 dla `ctranslate2`.) Na tej maszynie `SSLKEYLOGFILE` wskazywał na potok AVG i blokował
+`ctranslate2` zgłasza błąd dopiero przy pierwszej transkrypcji (`cublas64_12.dll`).
+Na testowym RTX `SSLKEYLOGFILE` wskazywał na potok AVG i blokował
 pobieranie (`PermissionError`): `Remove-Item Env:SSLKEYLOGFILE` w bieżącej sesji. FFmpeg z WinGet bywa poza
 `PATH` w nowej sesji powłoki.
 
@@ -326,7 +327,9 @@ python scripts/rtx_session.py E3 --force
 `--dry-run` wypisuje kroki, pliki wejściowe, wolne miejsce i szacunek czasu z wcześniejszych sesji
 (albo `nieznany`). `--quick` skraca każdy etap do ok. 1 min i zapisuje w `quick/`, więc nie oznacza
 pełnych etapów jako zrobionych. Ukończony krok (`status: ok`) jest pomijany; `--force` liczy od nowa.
-Brak CUDA w E0 kończy się kodem != 0 i komendą naprawy.
+E0 wymusza `APP_PROFILE=gpu` i uruchamia `doctor.py --profile gpu`. Brak CUDA kończy się
+kodem != 0. Tylko `cuda_sesje` przy braku `CUDAExecutionProvider` sugeruje instalację ORT.
+`zbiory` wypisuje każdą brakującą ścieżkę wraz z osobną instrukcją naprawy.
 
 Etapy pomiarowe (po udanym E0), każdy zapisuje `<etap>/podsumowanie.json` i drukuje wnioski:
 
