@@ -264,7 +264,8 @@ class _Extractor:
             if name not in ENTRY_NAMES or name in self._seen:
                 raise _error(_MSG_UNSAFE, "backup_unsafe_entry")
             self._seen.add(name)
-            self._fh = (self._dir / name).open("xb")
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+            self._fh = os.fdopen(os.open(self._dir / name, flags, 0o600), "wb")
             self._state, self._need = "size", 8
         else:  # "size"
             (self._remaining,) = struct.unpack(">Q", field)
