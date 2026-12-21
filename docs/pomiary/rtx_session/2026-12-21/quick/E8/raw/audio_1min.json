@@ -1,0 +1,17 @@
+{
+  "profile": "gpu",
+  "loop_minutes": 1.0,
+  "runs": [
+    {
+      "run": 1,
+      "audio_s": 59.97,
+      "total_s": 3.95,
+      "asr_s": 3.92,
+      "mute_s": 0.01,
+      "rtf": 0.066,
+      "detections": 2,
+      "model": "small",
+      "device": "cuda"
+    }
+  ]
+}

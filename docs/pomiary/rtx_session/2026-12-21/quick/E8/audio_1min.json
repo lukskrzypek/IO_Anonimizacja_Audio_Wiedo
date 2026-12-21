@@ -1,0 +1,82 @@
+{
+  "status": "ok",
+  "etap": "E8",
+  "krok": "audio_1min",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "gpu",
+    "profil_faktyczny": "gpu",
+    "actual_profile": {
+      "zadany": "gpu",
+      "urzadzenie": "cuda",
+      "ort": {
+        "silero_vad_v6.onnx": [
+          "CPUExecutionProvider"
+        ]
+      },
+      "ctranslate2": {
+        "device": "cuda",
+        "compute_type": "float16",
+        "cuda_device_count": 1
+      },
+      "wersje": {
+        "onnxruntime": "1.26.0",
+        "ctranslate2": "4.9.2",
+        "python": "3.13.17"
+      }
+    },
+    "kontrola_krzyzowa": {
+      "wynik": "zgodne",
+      "liczba_probek": 6,
+      "vram_przyrost_mb": 850.0,
+      "vram_start_mb": 1009.0,
+      "vram_srednia_mb": 1408.5,
+      "gpu_util_srednia": 12.2,
+      "gpu_util_max": 38.0,
+      "cpu_srednia": 32.3,
+      "cpu_max": 38.9,
+      "vram_szczyt_mb": 1859.0
+    },
+    "ostrzezenia": [],
+    "commit": "7ec32a8",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.26.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 5.39,
+    "kod_wyjscia": 0,
+    "argv": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\bench_audio.py",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\data\\samples\\video2.mp4",
+      "--profile",
+      "gpu",
+      "--lang",
+      "en",
+      "--repeat",
+      "1",
+      "--loop-minutes",
+      "1",
+      "--out",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\quick\\E8\\raw\\audio_1min.json"
+    ],
+    "quick": true,
+    "artefakty": []
+  }
+}

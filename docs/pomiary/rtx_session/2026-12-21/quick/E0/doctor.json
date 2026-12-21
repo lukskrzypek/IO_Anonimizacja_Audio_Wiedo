@@ -1,5 +1,5 @@
 {
-  "status": "blad",
+  "status": "ok",
   "etap": "E0",
   "krok": "doctor",
   "meta": {
@@ -17,29 +17,28 @@
         "cuda_device_count": 1
       },
       "wersje": {
-        "onnxruntime": "1.32.0",
+        "onnxruntime": "1.26.0",
         "ctranslate2": "4.9.2",
         "python": "3.13.17"
       }
     },
     "kontrola_krzyzowa": {
       "wynik": "zgodne",
-      "liczba_probek": 2,
-      "vram_przyrost_mb": 4.0,
-      "vram_start_mb": 1068.0,
-      "vram_srednia_mb": 1070.0,
-      "gpu_util_srednia": 0.5,
-      "gpu_util_max": 1.0,
-      "cpu_srednia": 35.3,
-      "cpu_max": 35.3,
-      "vram_szczyt_mb": 1072.0
+      "liczba_probek": 3,
+      "vram_przyrost_mb": 1.0,
+      "vram_start_mb": 1157.0,
+      "vram_srednia_mb": 1157.7,
+      "gpu_util_srednia": 3.0,
+      "gpu_util_max": 7.0,
+      "cpu_srednia": 44.6,
+      "cpu_max": 50.7,
+      "vram_szczyt_mb": 1158.0
     },
     "ostrzezenia": [
-      "zadano gpu, proces zgłosił urządzenie brak",
-      "napraw: pip uninstall -y onnxruntime; pip install --force-reinstall --no-deps onnxruntime-gpu; pip install nvidia-ml-py nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cublas nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand nvidia-cuda-nvrtc"
+      "zadano gpu, proces zgłosił urządzenie brak"
     ],
-    "commit": "e987217",
-    "drzewo_czyste": false,
+    "commit": "7ec32a8",
+    "drzewo_czyste": true,
     "pip_freeze": {
       "plik": "pip_freeze.txt",
       "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
@@ -53,13 +52,13 @@
     },
     "wersje": {
       "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
-      "onnxruntime": "1.32.0",
+      "onnxruntime": "1.26.0",
       "ctranslate2": "4.9.2",
       "faster-whisper": "1.2.1",
       "python": "3.13.17"
     },
-    "czas_s": 1.07,
-    "kod_wyjscia": 1,
+    "czas_s": 1.26,
+    "kod_wyjscia": 0,
     "argv": [
       "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
       "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\doctor.py",

@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-21",
+  "profile": "gpu",
+  "meta": {
+    "device": "cuda",
+    "cuda_provider": true,
+    "nvml": true,
+    "gpu": "NVIDIA GeForce RTX 3060 Ti",
+    "total_vram_mb": 8192,
+    "python": "3.13.17",
+    "plate_model": null,
+    "whisper_model": "small",
+    "compute_type": null,
+    "input": null,
+    "codec_only": false,
+    "vram_only": false
+  },
+  "results": [
+    {
+      "sample": "720p",
+      "metric": "dekodowanie CPU",
+      "value": 254.2386527512138,
+      "unit": "kl./s",
+      "notes": "ffmpeg, H.264"
+    },
+    {
+      "sample": "720p",
+      "metric": "transkodowanie CPU (dek.+libx264)",
+      "value": 160.25392766690808,
+      "unit": "kl./s",
+      "notes": "preset veryfast"
+    },
+    {
+      "sample": "720p",
+      "metric": "≈ samo kodowanie libx264",
+      "value": 433.5038766307858,
+      "unit": "kl./s",
+      "notes": "różnica czasów, przybliżenie"
+    },
+    {
+      "sample": "720p",
+      "metric": "dekodowanie NVDEC",
+      "value": 166.8741777466446,
+      "unit": "kl./s",
+      "notes": "-hwaccel cuda"
+    },
+    {
+      "sample": "720p",
+      "metric": "transkodowanie GPU (dek.+NVENC)",
+      "value": 138.76691102003556,
+      "unit": "kl./s",
+      "notes": "h264_nvenc p4"
+    },
+    {
+      "sample": "720p",
+      "metric": "FPS twarze (YuNet)",
+      "value": 13.8467869617362,
+      "unit": "kl./s",
+      "notes": "cuda, 5 klatek, 72.2 ms/kl."
+    },
+    {
+      "sample": "720p",
+      "metric": "VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 52.0,
+      "unit": "MB",
+      "notes": "1352 MB łącznie na karcie"
+    },
+    {
+      "sample": "720p",
+      "metric": "FPS tablice (YOLOv9)",
+      "value": 4.6055023401774635,
+      "unit": "kl./s",
+      "notes": "CPU (UWAGA: CUDA zażądana, sesja ORT na nieznany: brak bibliotek CUDA?), 5 klatek, 217.1 ms/kl."
+    },
+    {
+      "sample": "720p",
+      "metric": "VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 150.0,
+      "unit": "MB",
+      "notes": "1502 MB łącznie na karcie"
+    },
+    {
+      "sample": "720p",
+      "metric": "FPS tekst (PP-OCRv3)",
+      "value": 19.27944238045058,
+      "unit": "kl./s",
+      "notes": "cuda, 5 klatek, 51.9 ms/kl."
+    },
+    {
+      "sample": "720p",
+      "metric": "VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 278.0,
+      "unit": "MB",
+      "notes": "1780 MB łącznie na karcie"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+E9: wagi SCRFD-10G zweryfikowane. {"plik": "det_10g.onnx", "sha256": "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91", "rozmiar_b": 16923827, "zrodlo": "https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip", "licencja": "wagi tylko do badań niekomercyjnych (insightface); kod MIT", "poza_repo": true}

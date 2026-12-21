@@ -406,9 +406,38 @@ def test_dry_run_all_arguments(tmp_path, monkeypatch, capsys, quick):
             }
         for token in argv[2:]:
             if token.startswith("--"):
+                assert "=" not in token, (script, token)
                 assert token in flags[script], (script, token)
             else:
-                assert not any(flag in token for flag in flags[script]), token
+                assert not any(flag in token for flag in flags[script]), (script, token)
+
+
+def test_e7_all_steps_use_shared_argv_builder(tmp_path: Path, capsys):
+    stages = rs.build_stages(tmp_path, tmp_path, "rtx3060ti", quick=False)
+    e7 = next(s for s in stages if s.id == "E7")
+    eval_steps = [s for s in e7.kroki if s.name != "modele"]
+    assert {s.name for s in eval_steps} == {
+        f"{lang}_{model}" for lang in ("pl", "en") for model in rs.E7_MODELS
+    }
+    paths = rs.default_paths()
+    for step in eval_steps:
+        lang, model = step.name.split("_", 1)
+        expected = rs.e7_eval_argv(
+            rs.PYTHON,
+            paths["fleurs"],
+            lang,
+            model,
+            tmp_path / "E7" / f"{step.name}.json",
+            quick=False,
+        )
+        assert step.argv == expected
+        idx = step.argv.index("--device")
+        assert step.argv[idx + 1] == "cuda"
+        assert "--devicecuda" not in step.argv
+    assert rs.dry_run([e7], tmp_path, tmp_path, quick=False, force=False) == 0
+    out = capsys.readouterr().out
+    assert "--devicecuda" not in out
+    assert out.count("--device cuda") == len(eval_steps)
 
 
 def test_doctor_leaves_ort_repair_to_cuda_step(monkeypatch, capsys):
@@ -463,9 +492,43 @@ def test_e0_assets_console(tmp_path, monkeypatch, capsys):
     ):
         assert f"Brak: {paths[key]}\n  | napraw: {command}" in text
     for lang in ("pl_pl", "en_us"):
-        tsv = paths["fleurs"] / lang / "test.tsv"
-        assert f"Brak: {tsv}\n  | napraw: python scripts/download_fleurs.py --yes" in text
+        direct = paths["fleurs"] / lang / "test.tsv"
+        nested = paths["fleurs"] / "data" / lang / "test.tsv"
+        parquet = paths["fleurs"] / "parquet-data" / lang / "test-*.parquet"
+        expected = f"{direct}, {nested}, {parquet}"
+        assert f"Brak: {expected}\n  | napraw: python scripts/download_fleurs.py --yes" in text
     assert text.count("model.bin\n  | napraw: ") == len(rs.E7_MODELS)
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        lambda root, lang: root / lang / "test.tsv",
+        lambda root, lang: root / "data" / lang / "test.tsv",
+        lambda root, lang: root / "parquet-data" / lang / "test-00000-of-00001.parquet",
+    ],
+)
+def test_e0_assets_accepts_each_fleurs_layout(tmp_path: Path, monkeypatch, layout):
+    from download_models import WHISPER_REPOS
+
+    monkeypatch.setattr(rs, "_ROOT", tmp_path)
+    paths = rs.default_paths()
+    for key in ("video2", "pp4av", "wider", "textocr", "yunet", "plates", "text"):
+        paths[key].parent.mkdir(parents=True, exist_ok=True)
+        paths[key].write_bytes(b"ok")
+    for size in rs.E7_MODELS:
+        repo, rev = WHISPER_REPOS[size]
+        cache = paths["models"] / f"models--{repo.replace('/', '--')}"
+        model_bin = cache / "snapshots" / rev / "model.bin"
+        model_bin.parent.mkdir(parents=True, exist_ok=True)
+        model_bin.write_bytes(b"ok")
+    for lang in ("pl_pl", "en_us"):
+        target = layout(paths["fleurs"], lang)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"ok")
+    outcome = rs.builtin_e0_assets(rs.Step("zbiory", []), {})
+    assert outcome.returncode == 0
+    assert "zbiory i modele: obecne" in outcome.stdout
 
 
 def test_dry_run_unknown_without_history(tmp_path: Path, capsys, monkeypatch):

@@ -1,0 +1,37 @@
+{
+  "data": "2026-12-21",
+  "maszyna": "rtx3060ti",
+  "profil": "gpu",
+  "commit": "7ec32a8",
+  "probka": "video2.mp4, zakres face,txt,audio",
+  "metryka": "czas zapisu i odzyskania, rozmiar blobow (po szyfrowaniu), PSNR masek",
+  "wynik": {
+    "czasy_s": {
+      "validate": 0.07,
+      "split": 0.86,
+      "video": 649.7,
+      "audio": 7.28,
+      "mux": 2.32,
+      "save_originals": 757.26
+    },
+    "odzyskiwanie_s": 107.57,
+    "bloby": {
+      "kawalki_obrazu": 2998,
+      "segmenty_audio": 2,
+      "obraz_MB": 191.12,
+      "audio_MB": 0.44,
+      "najwiekszy_blob_MB": 4.73
+    },
+    "psnr_db_obszary_masek": [
+      38.9,
+      39.0,
+      38.9,
+      39.0,
+      39.2
+    ],
+    "psnr_db_mediana": 39.0,
+    "ostrzezenia": []
+  },
+  "liczebnosc_proby": "1 przebieg, 1 klip; PSNR: 5 najdluzszych detekcji",
+  "uwagi": "Rozmiary 4K/30 min to ekstrapolacja z tego klipu, nie pomiar."
+}

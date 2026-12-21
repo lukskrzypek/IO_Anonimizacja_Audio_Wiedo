@@ -148,7 +148,9 @@ def _merge_profiles(payloads: list[dict[str, Any]]) -> dict[str, Any]:
             if value is not None:
                 ct2[key] = value
     devices: set[str] = set()
-    for providers in ort.values():
+    for name, providers in ort.items():
+        if name.lower().startswith("silero_vad"):
+            continue
         if providers:
             devices.add("cuda" if providers[0] == "CUDAExecutionProvider" else "cpu")
     if ct2.get("device"):
@@ -680,6 +682,7 @@ def builtin_e0_disk(_step: Step, ctx: dict[str, Any]) -> RunOutcome:
 
 def builtin_e0_assets(_step: Step, _ctx: dict[str, Any]) -> RunOutcome:
     from download_models import WHISPER_REPOS
+    from eval_wer_fleurs import fleurs_checked_paths_text, fleurs_exists
 
     started = time.perf_counter()
     paths = default_paths()
@@ -694,8 +697,6 @@ def builtin_e0_assets(_step: Step, _ctx: dict[str, Any]) -> RunOutcome:
             f"python scripts/import_public_dataset.py --dataset {index.parent.name} "
             f"data/samples/public/{folder}"
         )
-    for lang in ("pl_pl", "en_us"):
-        repairs[paths["fleurs"] / lang / "test.tsv"] = "python scripts/download_fleurs.py --yes"
     for size in E7_MODELS:
         repo, revision = WHISPER_REPOS[size]
         cache = paths["models"] / f"models--{repo.replace('/', '--')}"
@@ -704,6 +705,10 @@ def builtin_e0_assets(_step: Step, _ctx: dict[str, Any]) -> RunOutcome:
     missing = [
         f"Brak: {path}\nnapraw: {fix}\n" for path, fix in repairs.items() if not path.is_file()
     ]
+    for lang in ("pl_pl", "en_us"):
+        if not fleurs_exists(paths["fleurs"], lang):
+            checked = fleurs_checked_paths_text(paths["fleurs"], lang)
+            missing.append(f"Brak: {checked}\nnapraw: python scripts/download_fleurs.py --yes\n")
     if missing:
         return RunOutcome(1, "".join(missing), "", time.perf_counter() - started, [])
     return RunOutcome(0, "zbiory i modele: obecne\n", "", time.perf_counter() - started, [])
@@ -802,6 +807,36 @@ BUILTINS: dict[str, Callable[[Step, dict[str, Any]], RunOutcome]] = {
     "e0_disk": builtin_e0_disk,
     "e0_assets": builtin_e0_assets,
 }
+
+
+def e7_eval_argv(
+    py: str,
+    fleurs_dir: Path,
+    lang: str,
+    model: str,
+    dest: Path,
+    *,
+    quick: bool,
+) -> list[str]:
+    """Buduje listę argumentów dla każdego kroku ewaluacji WER (E7)."""
+    argv = [
+        py,
+        script("eval_wer_fleurs.py"),
+        "--fleurs-dir",
+        str(fleurs_dir),
+        "--lang",
+        lang,
+        "--model",
+        model,
+        "--compute-type",
+        "int8_float16",
+        "--device",
+        "cuda",
+    ]
+    if quick:
+        argv += ["--limit", "5"]
+    argv += ["--out", str(dest)]
+    return argv
 
 
 def build_stages(out_dir: Path, workdir: Path, machine: str, quick: bool) -> list[Stage]:
@@ -1176,23 +1211,7 @@ def build_stages(out_dir: Path, workdir: Path, machine: str, quick: bool) -> lis
             e7_steps.append(
                 Step(
                     f"{lang}_{model}",
-                    [
-                        py,
-                        script("eval_wer_fleurs.py"),
-                        "--fleurs-dir",
-                        str(paths["fleurs"]),
-                        "--lang",
-                        lang,
-                        "--model",
-                        model,
-                        "--compute-type",
-                        "int8_float16",
-                        "--device",
-                        "cuda",
-                        *(["--limit", "5"] if quick else []),
-                        "--out",
-                        str(dest),
-                    ],  # fmt: skip
+                    e7_eval_argv(py, paths["fleurs"], lang, model, dest, quick=quick),
                     artifacts=[str(dest)],
                 )
             )

@@ -1,0 +1,209 @@
+{
+  "date": "2026-12-21",
+  "profile": "gpu (CPU wymuszone)",
+  "meta": {
+    "device": "cpu",
+    "cuda_provider": true,
+    "nvml": true,
+    "gpu": "NVIDIA GeForce RTX 3060 Ti",
+    "total_vram_mb": 8192,
+    "python": "3.13.17",
+    "plate_model": null,
+    "whisper_model": "small",
+    "compute_type": null,
+    "input": null,
+    "codec_only": false,
+    "vram_only": false
+  },
+  "results": [
+    {
+      "sample": "720p",
+      "metric": "dekodowanie CPU",
+      "value": 357.4226969310957,
+      "unit": "kl./s",
+      "notes": "ffmpeg, H.264"
+    },
+    {
+      "sample": "720p",
+      "metric": "transkodowanie CPU (dek.+libx264)",
+      "value": 227.35270264105685,
+      "unit": "kl./s",
+      "notes": "preset veryfast"
+    },
+    {
+      "sample": "720p",
+      "metric": "≈ samo kodowanie libx264",
+      "value": 624.7483639565532,
+      "unit": "kl./s",
+      "notes": "różnica czasów, przybliżenie"
+    },
+    {
+      "sample": "720p",
+      "metric": "FPS twarze (YuNet)",
+      "value": 17.378983408547867,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 57.5 ms/kl."
+    },
+    {
+      "sample": "720p",
+      "metric": "VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1315 MB łącznie na karcie"
+    },
+    {
+      "sample": "720p",
+      "metric": "FPS tablice (YOLOv9)",
+      "value": 1.0577114385365194,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 945.4 ms/kl."
+    },
+    {
+      "sample": "720p",
+      "metric": "VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1315 MB łącznie na karcie"
+    },
+    {
+      "sample": "720p",
+      "metric": "FPS tekst (PP-OCRv3)",
+      "value": 5.502189210930853,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 181.7 ms/kl."
+    },
+    {
+      "sample": "720p",
+      "metric": "VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1315 MB łącznie na karcie"
+    },
+    {
+      "sample": "1080p",
+      "metric": "dekodowanie CPU",
+      "value": 218.0295939058327,
+      "unit": "kl./s",
+      "notes": "ffmpeg, H.264"
+    },
+    {
+      "sample": "1080p",
+      "metric": "transkodowanie CPU (dek.+libx264)",
+      "value": 105.3546747529029,
+      "unit": "kl./s",
+      "notes": "preset veryfast"
+    },
+    {
+      "sample": "1080p",
+      "metric": "≈ samo kodowanie libx264",
+      "value": 203.86468546100767,
+      "unit": "kl./s",
+      "notes": "różnica czasów, przybliżenie"
+    },
+    {
+      "sample": "1080p",
+      "metric": "FPS twarze (YuNet)",
+      "value": 7.928635933757286,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 126.1 ms/kl."
+    },
+    {
+      "sample": "1080p",
+      "metric": "VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 1.6875,
+      "unit": "MB",
+      "notes": "1316 MB łącznie na karcie"
+    },
+    {
+      "sample": "1080p",
+      "metric": "FPS tablice (YOLOv9)",
+      "value": 0.9302589818362375,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 1075.0 ms/kl."
+    },
+    {
+      "sample": "1080p",
+      "metric": "VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 1.25,
+      "unit": "MB",
+      "notes": "1318 MB łącznie na karcie"
+    },
+    {
+      "sample": "1080p",
+      "metric": "FPS tekst (PP-OCRv3)",
+      "value": 1.6512960452965246,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 605.6 ms/kl."
+    },
+    {
+      "sample": "1080p",
+      "metric": "VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1318 MB łącznie na karcie"
+    },
+    {
+      "sample": "4k",
+      "metric": "dekodowanie CPU",
+      "value": 169.40816123007977,
+      "unit": "kl./s",
+      "notes": "ffmpeg, H.264"
+    },
+    {
+      "sample": "4k",
+      "metric": "transkodowanie CPU (dek.+libx264)",
+      "value": 39.81063936271077,
+      "unit": "kl./s",
+      "notes": "preset veryfast"
+    },
+    {
+      "sample": "4k",
+      "metric": "≈ samo kodowanie libx264",
+      "value": 52.0399396119069,
+      "unit": "kl./s",
+      "notes": "różnica czasów, przybliżenie"
+    },
+    {
+      "sample": "4k",
+      "metric": "FPS twarze (YuNet)",
+      "value": 2.089579390815548,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 478.6 ms/kl."
+    },
+    {
+      "sample": "4k",
+      "metric": "VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1318 MB łącznie na karcie"
+    },
+    {
+      "sample": "4k",
+      "metric": "FPS tablice (YOLOv9)",
+      "value": 0.18775988873025615,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 5326.0 ms/kl."
+    },
+    {
+      "sample": "4k",
+      "metric": "VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 1.6875,
+      "unit": "MB",
+      "notes": "1319 MB łącznie na karcie"
+    },
+    {
+      "sample": "4k",
+      "metric": "FPS tekst (PP-OCRv3)",
+      "value": 0.3741377406513669,
+      "unit": "kl./s",
+      "notes": "cpu, 20 klatek, 2672.8 ms/kl."
+    },
+    {
+      "sample": "4k",
+      "metric": "VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start)",
+      "value": 0.0,
+      "unit": "MB",
+      "notes": "1308 MB łącznie na karcie"
+    }
+  ]
+}

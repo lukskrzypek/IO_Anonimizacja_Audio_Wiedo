@@ -1,0 +1,5 @@
+INFO open_image_models.detection.core.yolo_v9.inference Using ONNX Runtime with ['CUDAExecutionProvider', 'CPUExecutionProvider'] provider(s)
+Zbiór pp4av, split all: 20 obrazów, 0 już gotowych, detektory: face,plate, próg 0.05
+[20/20] 149 ms/obraz (z wczytaniem), pozostało ok. 0.0 min
+Zrobiono 20 obrazów w 3.0 s (średnio 122 ms/obraz bez wczytywania), błędy: 0, pominięte przy wznowieniu: 0. Wyniki: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\quick\E6\pp4av_off.jsonl
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{"face_detection_yunet_2023mar.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CUDAExecutionProvider","CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

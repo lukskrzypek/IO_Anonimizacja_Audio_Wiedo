@@ -1,0 +1,93 @@
+{
+  "status": "ok",
+  "etap": "E8",
+  "krok": "video2",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "gpu",
+    "profil_faktyczny": "gpu",
+    "actual_profile": {
+      "zadany": "gpu",
+      "urzadzenie": "cuda",
+      "ort": {
+        "text_detection_en_ppocrv3_2023may.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "face_detection_yunet_2023mar.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "yolo-v9-s-608-license-plates-end2end.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "silero_vad_v6.onnx": [
+          "CPUExecutionProvider"
+        ]
+      },
+      "ctranslate2": {
+        "device": "cuda",
+        "compute_type": "float16",
+        "cuda_device_count": 1
+      },
+      "wersje": {
+        "onnxruntime": "1.26.0",
+        "ctranslate2": "4.9.2",
+        "python": "3.13.17"
+      }
+    },
+    "kontrola_krzyzowa": {
+      "wynik": "zgodne",
+      "liczba_probek": 627,
+      "vram_przyrost_mb": 1085.0,
+      "vram_start_mb": 1044.0,
+      "vram_srednia_mb": 1911.7,
+      "gpu_util_srednia": 25.4,
+      "gpu_util_max": 58.0,
+      "cpu_srednia": 19.8,
+      "cpu_max": 37.3,
+      "vram_szczyt_mb": 2129.0
+    },
+    "ostrzezenia": [],
+    "commit": "7ec32a8",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.26.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 667.09,
+    "kod_wyjscia": 0,
+    "argv": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\measure_video_samples.py",
+      "--machine",
+      "rtx3060ti",
+      "--profile",
+      "gpu",
+      "--only",
+      "video2",
+      "--out-dir",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\E8\\raw",
+      "--output-dir",
+      "C:\\Users\\lukas\\AppData\\Local\\Temp\\rtx_session_e8"
+    ],
+    "quick": false,
+    "artefakty": []
+  }
+}

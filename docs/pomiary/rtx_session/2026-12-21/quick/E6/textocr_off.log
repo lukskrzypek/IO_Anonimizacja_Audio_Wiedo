@@ -1,0 +1,3 @@
+Zbiór textocr, split all: 20 obrazów, 20 już gotowych, detektory: text, próg 0.05
+Zrobiono 0 obrazów w 0.0 s (średnio 0 ms/obraz bez wczytywania), błędy: 0, pominięte przy wznowieniu: 20. Wyniki: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\quick\E6\textocr_off.jsonl
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"brak","ort":{},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

@@ -1,0 +1,38 @@
+{
+  "etap": "E3",
+  "data": "2026-12-21",
+  "linie": [
+    "E3 pipeline (RTF = czas / czas próbki):",
+    "   720p gpu: RTF 4.74, 138 s -> 654.1 s, 30 min -> 8532.0 s | GPU-Util śr/max 18.2/67.0%, CPU śr/max 35.8/68.6% | ograniczenie: niejednoznaczne",
+    "         etapy: validate 0.3 s, split 0.88 s, video 20.22 s, audio 1.62 s, mux 0.69 s",
+    "  Podsumowanie: etap (profil gpu) ograniczony przez: niejednoznaczne"
+  ],
+  "ostrzezenia": [],
+  "wiersze": [
+    {
+      "rozdzielczosc": "720p",
+      "profil": "gpu",
+      "rtf": 4.74,
+      "razem_s": 23.71,
+      "czas_probki_s": 5.0,
+      "etapy_s": {
+        "validate": 0.3,
+        "split": 0.88,
+        "video": 20.22,
+        "audio": 1.62,
+        "mux": 0.69
+      },
+      "szacunek_s": {
+        "138s": 654.1,
+        "1800s": 8532.0
+      },
+      "gpu_util_srednia": 18.2,
+      "gpu_util_max": 67.0,
+      "cpu_srednia": 35.8,
+      "cpu_max": 68.6,
+      "vram_szczyt_mb": 1797.0,
+      "ograniczenie": "niejednoznaczne"
+    }
+  ],
+  "ograniczenie_gpu": "niejednoznaczne"
+}

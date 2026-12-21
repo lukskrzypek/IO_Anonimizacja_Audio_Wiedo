@@ -26,18 +26,18 @@
       "wynik": "zgodne",
       "liczba_probek": 3,
       "vram_przyrost_mb": 12.0,
-      "vram_start_mb": 1066.0,
-      "vram_srednia_mb": 1070.0,
-      "gpu_util_srednia": 0.7,
-      "gpu_util_max": 1.0,
-      "cpu_srednia": 40.2,
-      "cpu_max": 48.1,
-      "vram_szczyt_mb": 1078.0
+      "vram_start_mb": 1019.0,
+      "vram_srednia_mb": 1027.0,
+      "gpu_util_srednia": 0.0,
+      "gpu_util_max": 0.0,
+      "cpu_srednia": 45.0,
+      "cpu_max": 50.0,
+      "vram_szczyt_mb": 1031.0
     },
     "ostrzezenia": [
       "zadano gpu, proces zgłosił urządzenie brak"
     ],
-    "commit": "e987217",
+    "commit": "7ec32a8",
     "drzewo_czyste": false,
     "pip_freeze": {
       "plik": "pip_freeze.txt",
@@ -57,7 +57,7 @@
       "faster-whisper": "1.2.1",
       "python": "3.13.17"
     },
-    "czas_s": 1.33,
+    "czas_s": 1.25,
     "kod_wyjscia": 0,
     "argv": [
       "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",

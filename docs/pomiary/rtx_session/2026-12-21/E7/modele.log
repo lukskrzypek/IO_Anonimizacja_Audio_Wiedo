@@ -1,0 +1,41 @@
+YuNet: ok (już było) -> C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models\face_detection_yunet_2023mar.onnx
+perf download_models step=YuNet took=0.0s
+Detektor tekstu: ok (już było) -> C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models\text_detection_en_ppocrv3_2023may.onnx
+perf download_models step=Detektor tekstu took=0.0s
+Tablice: ok (już było) -> C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models\yolo-v9-s-608-license-plates-end2end.onnx
+perf download_models step=Tablice took=0.1s
+Whisper small: ok (już było) -> C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models\models--Systran--faster-whisper-small\snapshots\536b0662742c02347bc0e980a01041f333bce120
+perf download_models step=Whisper small took=0.5s
+Whisper base: ok (już było) -> C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models\models--Systran--faster-whisper-base\snapshots\ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66
+perf download_models step=Whisper base took=0.1s
+Whisper medium: ok (już było) -> C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models\models--Systran--faster-whisper-medium\snapshots\08e178d48790749d25932bbc082711ddcfdfbc4f
+perf download_models step=Whisper medium took=4.6s
+Whisper large-v3: ok (już było) -> C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models\models--Systran--faster-whisper-large-v3\snapshots\edaa852ec7e145841d8ffdb056a99866b5f0a478
+perf download_models step=Whisper large-v3 took=9.5s
+
+Podsumowanie (profil gpu, katalog C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models):
+  [OK] YuNet: ok (już było)
+  [OK] Detektor tekstu: ok (już było)
+  [OK] Tablice: ok (już było)
+  [OK] Whisper small: ok (już było)
+  [OK] Whisper base: ok (już było)
+  [OK] Whisper medium: ok (już było)
+  [OK] Whisper large-v3: ok (już było)
+
+Licencje:
+- YuNet (OpenCV Zoo): MIT. UWAGA: wagi trenowano na WIDER FACE (CC-BY-NC-ND-4.0); status prawny wag jest niejasny (otwarty [PROBLEM], docs/decyzje.md).
+  tekst: https://github.com/opencv/opencv_zoo/blob/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/LICENSE
+- Detektor tekstu PP-OCRv3 (opencv_zoo): Apache-2.0; dane treningowe PP-OCR niepotwierdzone (docs/decyzje.md).
+  tekst: https://github.com/opencv/opencv_zoo/blob/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/text_detection_ppocr/LICENSE
+- Whisper (OpenAI) i konwersje Systran/faster-whisper-*: MIT wg karty modelu na Hugging Face; nie potwierdzono licencji danych treningowych (docs/decyzje.md).
+  * Systran/faster-whisper-base @ ebe41f70d5b6, model.bin 138 MB, licencja MIT wg karty modelu
+  * Systran/faster-whisper-large-v3 @ edaa852ec7e1, model.bin 2944 MB, licencja MIT wg karty modelu
+  * Systran/faster-whisper-medium @ 08e178d48790, model.bin 1457 MB, licencja MIT wg karty modelu
+  * Systran/faster-whisper-small @ 536b0662742c, model.bin 461 MB, licencja MIT wg karty modelu
+- Wagi tablic (open-image-models): pakiet MIT; wagi pochodne YOLOv9 (GPL-3.0, dozwolone w projekcie akademickim); licencji wag i danych treningowych autorzy nie podają: niepotwierdzone (docs/decyzje.md).
+
+Ustaw zmienne środowiskowe (w każdej nowej sesji PowerShell):
+  $env:APP_PROFILE = 'gpu'
+  ANON_AUDIO_MODEL_DIR jest opcjonalna: bez niej audio używa C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models (gdy katalog istnieje).
+  $env:ANON_AUDIO_MODEL_DIR = 'C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models'   # tylko przy innej ścieżce
+Ścieżki modeli wideo (YuNet, tekst, tablice) są w config/profiles.yaml (względem katalogu repo), osobnych zmiennych nie wymagają.

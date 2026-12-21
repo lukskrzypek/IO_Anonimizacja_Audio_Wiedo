@@ -1,0 +1,52 @@
+{
+  "profile": "gpu",
+  "device": "cuda",
+  "konfiguracje": "baseline,profil",
+  "uwagi": "ms na klatkę (twarze+tablice), N = co ile klatek pełny przebieg; VRAM = szczyt całej karty (pynvml)",
+  "wynik": [
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 720,
+      "n": 1,
+      "klatki": 8,
+      "ms_mediana": 37.74,
+      "ms_p95": 38.72,
+      "ms_srednia": 36.99,
+      "vram_szczyt_mb": 1505.5,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 720,
+      "n": 5,
+      "klatki": 8,
+      "ms_mediana": 29.62,
+      "ms_p95": 34.26,
+      "ms_srednia": 30.32,
+      "vram_szczyt_mb": 1490.4,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 720,
+      "n": 1,
+      "klatki": 8,
+      "ms_mediana": 292.1,
+      "ms_p95": 345.46,
+      "ms_srednia": 299.3,
+      "vram_szczyt_mb": 1501.9,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 720,
+      "n": 5,
+      "klatki": 8,
+      "ms_mediana": 42.46,
+      "ms_p95": 315.45,
+      "ms_srednia": 109.58,
+      "vram_szczyt_mb": 1507.0,
+      "vram_przyrost_mb": 5.2
+    }
+  ]
+}

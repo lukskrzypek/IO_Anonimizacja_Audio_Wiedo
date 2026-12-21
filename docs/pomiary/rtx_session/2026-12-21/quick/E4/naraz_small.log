@@ -1,0 +1,14 @@
+Próbka 720p:
+Scenariusze VRAM (detektor + whisper small), próbka 720p:
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{"face_detection_yunet_2023mar.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"text_detection_en_ppocrv3_2023may.onnx":["CUDAExecutionProvider","CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{},"ctranslate2":{"device":"cuda","compute_type":"int8_float16","cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}
+    720p | VRAM naraz (dwa procesy) (szczyt ponad start) | 1148.7 MB mieści się; szczyt na karcie 2454 MB; karta NVIDIA GeForce RTX 3060 Ti, 8192 MB
+
+Tabela do STATUS.md (sekcja Pomiary):
+
+| data | profil | próbka | metryka | wynik | uwagi |
+|---|---|---|---|---|---|
+| 2026-12-21 | gpu | 720p | VRAM naraz (dwa procesy) (szczyt ponad start) | 1148.7 MB | mieści się; szczyt na karcie 2454 MB; karta NVIDIA GeForce RTX 3060 Ti, 8192 MB |
+
+Zapisano: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\quick\E4\raw\naraz_small.json
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{"face_detection_yunet_2023mar.onnx":["CUDAExecutionProvider","CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

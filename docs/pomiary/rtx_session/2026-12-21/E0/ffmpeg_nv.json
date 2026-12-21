@@ -21,7 +21,7 @@
       "vram_szczyt_mb": null
     },
     "ostrzezenia": [],
-    "commit": "e987217",
+    "commit": "7ec32a8",
     "drzewo_czyste": false,
     "pip_freeze": {
       "plik": "pip_freeze.txt",
@@ -41,7 +41,7 @@
       "faster-whisper": "1.2.1",
       "python": "3.13.17"
     },
-    "czas_s": 0.11,
+    "czas_s": 0.1,
     "kod_wyjscia": 0,
     "argv": [],
     "quick": false,

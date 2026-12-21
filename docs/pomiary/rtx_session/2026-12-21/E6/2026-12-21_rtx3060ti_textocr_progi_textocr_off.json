@@ -1,0 +1,518 @@
+{
+  "data": "2026-12-21",
+  "maszyna": "rtx3060ti",
+  "profil": "gpu",
+  "commit": "7ec32a8",
+  "probka": "zbior publiczny textocr, podzial dev/test (ziarno 42), obrazy jako 1-klatkowe klipy; przebieg: {'dataset': 'textocr', 'profile': 'gpu', 'detectors': ['text'], 'min_conf': 0.05, 'tiles': 'off'}",
+  "metryka": "precision i recall dla IoU >= 0.5 w funkcji progu ufnosci, osobno dev i test, per typ i per podgrupa",
+  "wynik": {
+    "dev": {
+      "obrazy_ocenione": 2187,
+      "obrazy_w_indeksie": 2187,
+      "bledy_odczytu": 0,
+      "obiekty_oznaczone": {
+        "text": 102146
+      },
+      "czas_ms_na_obraz": {
+        "text": {
+          "mean": 93.7,
+          "median": 95.6
+        }
+      },
+      "progi": {
+        "0.05": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          }
+        ],
+        "0.1": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          }
+        ],
+        "0.2": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          }
+        ],
+        "0.3": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          }
+        ],
+        "0.4": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 35322,
+            "trafienia": 14617,
+            "falszywe": 20705,
+            "pominiete": 87529,
+            "precision": 0.4138,
+            "recall": 0.1431,
+            "f1": 0.2127
+          }
+        ],
+        "0.5": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 35278,
+            "trafienia": 14617,
+            "falszywe": 20661,
+            "pominiete": 87529,
+            "precision": 0.4143,
+            "recall": 0.1431,
+            "f1": 0.2127
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 35278,
+            "trafienia": 14617,
+            "falszywe": 20661,
+            "pominiete": 87529,
+            "precision": 0.4143,
+            "recall": 0.1431,
+            "f1": 0.2127
+          }
+        ],
+        "0.6": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 35051,
+            "trafienia": 14616,
+            "falszywe": 20435,
+            "pominiete": 87530,
+            "precision": 0.417,
+            "recall": 0.1431,
+            "f1": 0.2131
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 35051,
+            "trafienia": 14616,
+            "falszywe": 20435,
+            "pominiete": 87530,
+            "precision": 0.417,
+            "recall": 0.1431,
+            "f1": 0.2131
+          }
+        ],
+        "0.7": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 34439,
+            "trafienia": 14607,
+            "falszywe": 19832,
+            "pominiete": 87539,
+            "precision": 0.4241,
+            "recall": 0.143,
+            "f1": 0.2139
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 34439,
+            "trafienia": 14607,
+            "falszywe": 19832,
+            "pominiete": 87539,
+            "precision": 0.4241,
+            "recall": 0.143,
+            "f1": 0.2139
+          }
+        ],
+        "0.8": [
+          {
+            "typ": "text",
+            "oznaczenia": 102146,
+            "wykrycia": 33095,
+            "trafienia": 14553,
+            "falszywe": 18542,
+            "pominiete": 87593,
+            "precision": 0.4397,
+            "recall": 0.1425,
+            "f1": 0.2152
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 102146,
+            "wykrycia": 33095,
+            "trafienia": 14553,
+            "falszywe": 18542,
+            "pominiete": 87593,
+            "precision": 0.4397,
+            "recall": 0.1425,
+            "f1": 0.2152
+          }
+        ]
+      },
+      "podgrupy_przy_wybranym_progu": {
+        "val": {
+          "obrazy": 2187,
+          "wiersze": [
+            {
+              "typ": "text",
+              "oznaczenia": 102146,
+              "wykrycia": 33095,
+              "trafienia": 14553,
+              "falszywe": 18542,
+              "pominiete": 87593,
+              "precision": 0.4397,
+              "recall": 0.1425,
+              "f1": 0.2152
+            }
+          ]
+        }
+      }
+    },
+    "test": {
+      "obrazy_ocenione": 937,
+      "obrazy_w_indeksie": 937,
+      "bledy_odczytu": 0,
+      "obiekty_oznaczone": {
+        "text": 47839
+      },
+      "czas_ms_na_obraz": {
+        "text": {
+          "mean": 91.9,
+          "median": 95.6
+        }
+      },
+      "progi": {
+        "0.05": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          }
+        ],
+        "0.1": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          }
+        ],
+        "0.2": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          }
+        ],
+        "0.3": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          }
+        ],
+        "0.4": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 15705,
+            "trafienia": 6393,
+            "falszywe": 9312,
+            "pominiete": 41446,
+            "precision": 0.4071,
+            "recall": 0.1336,
+            "f1": 0.2012
+          }
+        ],
+        "0.5": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 15687,
+            "trafienia": 6393,
+            "falszywe": 9294,
+            "pominiete": 41446,
+            "precision": 0.4075,
+            "recall": 0.1336,
+            "f1": 0.2013
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 15687,
+            "trafienia": 6393,
+            "falszywe": 9294,
+            "pominiete": 41446,
+            "precision": 0.4075,
+            "recall": 0.1336,
+            "f1": 0.2013
+          }
+        ],
+        "0.6": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 15585,
+            "trafienia": 6393,
+            "falszywe": 9192,
+            "pominiete": 41446,
+            "precision": 0.4102,
+            "recall": 0.1336,
+            "f1": 0.2016
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 15585,
+            "trafienia": 6393,
+            "falszywe": 9192,
+            "pominiete": 41446,
+            "precision": 0.4102,
+            "recall": 0.1336,
+            "f1": 0.2016
+          }
+        ],
+        "0.7": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 15344,
+            "trafienia": 6391,
+            "falszywe": 8953,
+            "pominiete": 41448,
+            "precision": 0.4165,
+            "recall": 0.1336,
+            "f1": 0.2023
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 15344,
+            "trafienia": 6391,
+            "falszywe": 8953,
+            "pominiete": 41448,
+            "precision": 0.4165,
+            "recall": 0.1336,
+            "f1": 0.2023
+          }
+        ],
+        "0.8": [
+          {
+            "typ": "text",
+            "oznaczenia": 47839,
+            "wykrycia": 14741,
+            "trafienia": 6371,
+            "falszywe": 8370,
+            "pominiete": 41468,
+            "precision": 0.4322,
+            "recall": 0.1332,
+            "f1": 0.2036
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 47839,
+            "wykrycia": 14741,
+            "trafienia": 6371,
+            "falszywe": 8370,
+            "pominiete": 41468,
+            "precision": 0.4322,
+            "recall": 0.1332,
+            "f1": 0.2036
+          }
+        ]
+      },
+      "podgrupy_przy_wybranym_progu": {
+        "val": {
+          "obrazy": 937,
+          "wiersze": [
+            {
+              "typ": "text",
+              "oznaczenia": 47839,
+              "wykrycia": 14741,
+              "trafienia": 6371,
+              "falszywe": 8370,
+              "pominiete": 41468,
+              "precision": 0.4322,
+              "recall": 0.1332,
+              "f1": 0.2036
+            }
+          ]
+        }
+      }
+    }
+  },
+  "progi_wybrane_na_dev": {
+    "text": 0.8
+  },
+  "liczebnosc_proby": {
+    "dev": 2187,
+    "test": 937
+  },
+  "uwagi": "prog do tabel podgrup wybrany na dev (maks. F1), test bez strojenia; oceniane tylko typy oznaczane w zbiorze"
+}

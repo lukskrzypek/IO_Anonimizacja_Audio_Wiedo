@@ -66,3 +66,41 @@ def test_cpu_session_is_not_reported_as_cuda(monkeypatch):
     payload = mc.actual_profile_payload("gpu")
     assert payload["urzadzenie"] == "cpu"
     assert payload["urzadzenie"] != "cuda"
+
+
+def test_silero_vad_cpu_does_not_taint_cuda_profile():
+    mc._ORT.clear()
+    mc._ORT["face_detection_yunet_2023mar.onnx"] = [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider",
+    ]
+    mc._ORT["silero_vad_v6.onnx"] = ["CPUExecutionProvider"]
+    mc._CT2["device"] = "cuda"
+    payload = mc.actual_profile_payload("gpu")
+    assert payload["urzadzenie"] == "cuda"
+    assert "silero_vad_v6.onnx" in payload["ort"]
+
+
+def test_audio_settings_reads_app_profile(monkeypatch):
+    from audio.settings import AudioSettings
+
+    monkeypatch.delenv("ANON_AUDIO_PROFILE", raising=False)
+    monkeypatch.setenv("APP_PROFILE", "gpu")
+    assert AudioSettings.from_env().profile == "gpu"
+    monkeypatch.setenv("ANON_AUDIO_PROFILE", "dev")
+    assert AudioSettings.from_env().profile == "dev"
+
+
+def test_register_nvidia_dlls_is_idempotent(tmp_path, monkeypatch):
+    dll = tmp_path / "nvidia" / "cublas" / "bin" / "cublas64_12.dll"
+    dll.parent.mkdir(parents=True, exist_ok=True)
+    dll.write_bytes(b"")
+    monkeypatch.setattr(mc.sys, "path", [str(tmp_path)])
+    monkeypatch.setenv("PATH", r"C:\Windows\System32")
+    mc._REGISTERED_DLL_DIRS.clear()
+    mc.register_nvidia_dlls()
+    first = mc.os.environ["PATH"]
+    for _ in range(50):
+        mc.register_nvidia_dlls()
+    assert mc.os.environ["PATH"] == first
+    assert first.count(str(dll.parent)) == 1

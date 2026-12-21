@@ -1,0 +1,96 @@
+{
+  "status": "ok",
+  "etap": "E6",
+  "krok": "pp4av_off",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "gpu",
+    "profil_faktyczny": "gpu",
+    "actual_profile": {
+      "zadany": "gpu",
+      "urzadzenie": "cuda",
+      "ort": {
+        "face_detection_yunet_2023mar.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "yolo-v9-s-608-license-plates-end2end.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ]
+      },
+      "ctranslate2": {
+        "device": null,
+        "compute_type": null,
+        "cuda_device_count": 1
+      },
+      "wersje": {
+        "onnxruntime": "1.26.0",
+        "ctranslate2": "4.9.2",
+        "python": "3.13.17"
+      }
+    },
+    "kontrola_krzyzowa": {
+      "wynik": "zgodne",
+      "liczba_probek": 219,
+      "vram_przyrost_mb": 336.0,
+      "vram_start_mb": 1016.0,
+      "vram_srednia_mb": 1332.4,
+      "gpu_util_srednia": 30.6,
+      "gpu_util_max": 59.0,
+      "cpu_srednia": 18.2,
+      "cpu_max": 34.9,
+      "vram_szczyt_mb": 1352.0
+    },
+    "ostrzezenia": [],
+    "commit": "7ec32a8",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.26.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 231.91,
+    "kod_wyjscia": 0,
+    "argv": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\run_detectors.py",
+      "--index",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\data\\samples\\public\\converted\\pp4av\\index.json",
+      "--split",
+      "all",
+      "--profile",
+      "gpu",
+      "--device",
+      "cuda",
+      "--detectors",
+      "face,plate",
+      "--min-conf",
+      "0.05",
+      "--tiles",
+      "off",
+      "--progress-every",
+      "25",
+      "--output",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\E6\\pp4av_off.jsonl"
+    ],
+    "quick": false,
+    "artefakty": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\E6\\pp4av_off.jsonl"
+    ]
+  }
+}

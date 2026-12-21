@@ -1,0 +1,130 @@
+{
+  "status": "ok",
+  "etap": "E1",
+  "krok": "gpu",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "gpu",
+    "profil_faktyczny": "gpu",
+    "actual_profile": {
+      "zadany": "gpu",
+      "urzadzenie": "cuda",
+      "ort": {
+        "face_detection_yunet_2023mar.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "yolo-v9-s-608-license-plates-end2end.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "text_detection_en_ppocrv3_2023may.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ]
+      },
+      "ctranslate2": {
+        "device": null,
+        "compute_type": null,
+        "cuda_device_count": 1
+      },
+      "wersje": {
+        "onnxruntime": "1.26.0",
+        "ctranslate2": "4.9.2",
+        "python": "3.13.17"
+      }
+    },
+    "kontrola_krzyzowa": {
+      "wynik": "zgodne",
+      "liczba_probek": 12,
+      "vram_przyrost_mb": 603.0,
+      "vram_start_mb": 1009.0,
+      "vram_srednia_mb": 1198.8,
+      "gpu_util_srednia": 5.4,
+      "gpu_util_max": 32.0,
+      "cpu_srednia": 49.2,
+      "cpu_max": 70.7,
+      "vram_szczyt_mb": 1612.0
+    },
+    "ostrzezenia": [
+      "ALARM E1: 720p twarze (YuNet): GPU 1.17x < 2x CPU",
+      "ALARM E1: 720p tablice (YOLOv9): sesja GPU zgłosiła CPU"
+    ],
+    "commit": "7ec32a8",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.26.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 11.41,
+    "kod_wyjscia": 0,
+    "argv": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\bench_gpu.py",
+      "--profile",
+      "gpu",
+      "--samples",
+      "720p",
+      "--frames",
+      "5",
+      "--no-whisper",
+      "--output",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\quick\\E1\\bench_gpu.json"
+    ],
+    "quick": true,
+    "artefakty": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\quick\\E1\\bench_gpu.json"
+    ]
+  },
+  "alarmy": [
+    "720p twarze (YuNet): GPU 1.17x < 2x CPU",
+    "720p tablice (YOLOv9): sesja GPU zgłosiła CPU"
+  ],
+  "porownanie_gpu_cpu": [
+    {
+      "probka": "720p",
+      "model": "twarze (YuNet)",
+      "fps_gpu": 13.85,
+      "fps_cpu": 11.86,
+      "przyspieszenie": 1.17,
+      "vram_gpu_mb": 52.0,
+      "alarm": true,
+      "powod": "GPU 1.17x < 2x CPU"
+    },
+    {
+      "probka": "720p",
+      "model": "tablice (YOLOv9)",
+      "fps_gpu": 4.61,
+      "fps_cpu": 1.08,
+      "przyspieszenie": 4.25,
+      "vram_gpu_mb": 150.0,
+      "alarm": true,
+      "powod": "sesja GPU zgłosiła CPU"
+    },
+    {
+      "probka": "720p",
+      "model": "tekst (PP-OCRv3)",
+      "fps_gpu": 19.28,
+      "fps_cpu": 6.07,
+      "przyspieszenie": 3.18,
+      "vram_gpu_mb": 278.0,
+      "alarm": false,
+      "powod": ""
+    }
+  ]
+}

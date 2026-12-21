@@ -1,0 +1,19 @@
+FLEURS (en_us): użyto formatu tsv+tar.gz (C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\data\samples\public\fleurs\en_us\test.tsv)
+Traceback (most recent call last):
+  File "C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\scripts\eval_wer_fleurs.py", line 362, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\scripts\eval_wer_fleurs.py", line 294, in main
+    hyp, elapsed = transcribe(model, wav, args.lang)
+                   ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\scripts\eval_wer_fleurs.py", line 240, in transcribe
+    segments, _info = model.transcribe(audio_input, language=lang, beam_size=1)
+                      ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\.venv\Lib\site-packages\faster_whisper\transcribe.py", line 876, in transcribe
+    audio = decode_audio(audio, sampling_rate=sampling_rate)
+  File "C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\.venv\Lib\site-packages\faster_whisper\audio.py", line 46, in decode_audio
+    with av.open(input_file, mode="r", metadata_errors="ignore") as container:
+         ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "generated/av/container/core.py", line 482, in av.container.core.open
+TypeError: open() got an unexpected keyword argument 'metadata_errors'
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{},"ctranslate2":{"device":"cuda","compute_type":"int8_float16","cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

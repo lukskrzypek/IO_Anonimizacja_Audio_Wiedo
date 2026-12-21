@@ -33,11 +33,15 @@ _CT2: dict[str, Any] = {
 }
 
 
+_REGISTERED_DLL_DIRS: set[str] = set()
+
+
 def register_nvidia_dlls() -> list[str]:
     """Dodaje katalogi DLL z pakietów ``nvidia-*`` (pip) do PATH i ścieżek ładowania (Windows).
 
     Bez tego onnxruntime-gpu i ctranslate2 nie znajdują cublas/cudnn i spadają na CPU albo
-    kończą się błędem. PATH dziedziczą procesy robocze.
+    kończą się błędem. PATH dziedziczą procesy robocze. Idempotentne: wielokrotne wywołanie
+    nie powiela wpisów w ``PATH`` (limit 32767 znaków na Windows).
     """
     added: list[str] = []
     for base in sys.path:
@@ -48,10 +52,20 @@ def register_nvidia_dlls() -> list[str]:
             folder = str(dll.parent)
             if folder not in added:
                 added.append(folder)
+    current_path = os.environ.get("PATH", "")
+    existing = {os.path.normcase(p) for p in current_path.split(os.pathsep) if p}
+    to_prepend: list[str] = []
     for folder in added:
-        os.environ["PATH"] = folder + os.pathsep + os.environ.get("PATH", "")
-        if hasattr(os, "add_dll_directory"):
+        key = os.path.normcase(folder)
+        if key not in existing:
+            to_prepend.append(folder)
+            existing.add(key)
+        if hasattr(os, "add_dll_directory") and key not in _REGISTERED_DLL_DIRS:
             os.add_dll_directory(folder)
+            _REGISTERED_DLL_DIRS.add(key)
+    if to_prepend:
+        prefix = os.pathsep.join(to_prepend)
+        os.environ["PATH"] = prefix + (os.pathsep + current_path if current_path else "")
     return added
 
 
@@ -202,9 +216,16 @@ def _versions() -> dict[str, str | None]:
     return versions
 
 
+def _is_aux_cpu_session(model_name: str) -> bool:
+    """Pomocnicze sesje CPU (np. Silero VAD z faster-whisper) nie oznaczają fallbacku GPU."""
+    return model_name.lower().startswith("silero_vad")
+
+
 def _device_label() -> str:
     devices: set[str] = set()
-    for providers in _ORT.values():
+    for name, providers in _ORT.items():
+        if _is_aux_cpu_session(name):
+            continue
         if providers and providers[0] == "CUDAExecutionProvider":
             devices.add("cuda")
         elif providers:
@@ -384,41 +405,15 @@ def make_clip(
 
 
 def loop_audio(source: Path, minutes: float, workdir: Path) -> Path:
-    """Zapętla nagranie ffmpeg ``-stream_loop`` do zadanej długości w minutach."""
+    """Zapętla nagranie ffmpeg ``-stream_loop`` do zadanej długości w minutach (WAV/MP3)."""
     executable = shutil.which("ffmpeg")
     if executable is None:
         raise RuntimeError("Nie znaleziono ffmpeg na PATH.")
     workdir.mkdir(parents=True, exist_ok=True)
-    dest = workdir / f"{source.stem}_loop_{int(minutes)}min{source.suffix or '.wav'}"
     seconds = max(1.0, float(minutes) * 60.0)
-    command = [
-        executable,
-        "-y",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-stream_loop",
-        "-1",
-        "-i",
-        str(source),
-        "-t",
-        str(seconds),
-        "-c",
-        "copy",
-        str(dest),
-    ]
-    done = subprocess.run(
-        command,
-        capture_output=True,
-        check=False,
-        timeout=600,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if done.returncode != 0 or not dest.is_file():
-        # copy może nie zadziałać przy zmianie kontenera: przekoduj na wav
-        dest = workdir / f"{source.stem}_loop_{int(minutes)}min.wav"
+    suffix = source.suffix.lower()
+    if suffix in {".wav", ".mp3"}:
+        dest = workdir / f"{source.stem}_loop_{int(minutes)}min{suffix}"
         command = [
             executable,
             "-y",
@@ -431,10 +426,8 @@ def loop_audio(source: Path, minutes: float, workdir: Path) -> Path:
             str(source),
             "-t",
             str(seconds),
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
+            "-c",
+            "copy",
             str(dest),
         ]
         done = subprocess.run(
@@ -446,6 +439,37 @@ def loop_audio(source: Path, minutes: float, workdir: Path) -> Path:
             encoding="utf-8",
             errors="replace",
         )
-        if done.returncode != 0 or not dest.is_file():
-            raise RuntimeError("Nie udało się zapętlić nagrania ffmpeg.")
+        if done.returncode == 0 and dest.is_file():
+            return dest
+    dest = workdir / f"{source.stem}_loop_{int(minutes)}min.wav"
+    command = [
+        executable,
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-stream_loop",
+        "-1",
+        "-i",
+        str(source),
+        "-t",
+        str(seconds),
+        "-vn",
+        "-ac",
+        "1",
+        "-ar",
+        "16000",
+        str(dest),
+    ]
+    done = subprocess.run(
+        command,
+        capture_output=True,
+        check=False,
+        timeout=600,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if done.returncode != 0 or not dest.is_file():
+        raise RuntimeError("Nie udało się zapętlić nagrania ffmpeg.")
     return dest

@@ -1,0 +1,27 @@
+ATRAPA detektora tablic: brak wag yolo-v9-t-640-license-plates-end2end.onnx, zwracam puste wyniki (tablice NIE są wykrywane).
+{
+  "etapy_s": {
+    "validate": 0.34,
+    "split": 1.03,
+    "video": 154.51,
+    "audio": 8.28,
+    "mux": 0.91
+  },
+  "razem_s": 165.07,
+  "czas_probki_s": 20.0,
+  "wspolczynnik_do_czasu_rzeczywistego": 8.25,
+  "detekcje": {
+    "face": 65,
+    "text": 213,
+    "speech_pii": 1
+  },
+  "ostrzezenia": [
+    "plates_inactive"
+  ],
+  "moduly_prawdziwe": {
+    "video": true,
+    "audio": true
+  }
+}
+Zapisano C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\E3\raw\2026-12-21_rtx3060ti_pipeline_4k_dev.json
+ACTUAL_PROFILE {"zadany":"dev","urzadzenie":"cpu","ort":{"text_detection_en_ppocrv3_2023may.onnx":["CPUExecutionProvider"],"face_detection_yunet_2023mar.onnx":["CPUExecutionProvider"],"silero_vad_v6.onnx":["CPUExecutionProvider"]},"ctranslate2":{"device":"cpu","compute_type":"int8","cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

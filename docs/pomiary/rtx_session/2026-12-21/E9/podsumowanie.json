@@ -1,0 +1,307 @@
+{
+  "etap": "E9",
+  "data": "2026-12-21",
+  "linie": [
+    "E9 koszt detektorów twarzy (RTX, ms/obraz mediana; VRAM szczyt ponad start):",
+    "  yunet a 720p: 8.14 ms (śr. 8.45), kafelki 0, VRAM 175 MiB",
+    "  yunet a 1080p: 8.31 ms (śr. 8.74), kafelki 0, VRAM 175 MiB",
+    "  yunet a 4K: 7.26 ms (śr. 7.32), kafelki 0, VRAM 175 MiB",
+    "  yunet c 720p: 57.62 ms (śr. 59.15), kafelki 6, VRAM 54 MiB",
+    "  yunet c 1080p: 72.74 ms (śr. 75.3), kafelki 8, VRAM 54 MiB",
+    "  yunet c 4K: 360.83 ms (śr. 361.55), kafelki 40, VRAM 54 MiB",
+    "  scrfd10g a 720p: 13.87 ms (śr. 13.21), kafelki 0, VRAM 142 MiB",
+    "  scrfd10g a 1080p: 9.78 ms (śr. 10.05), kafelki 0, VRAM 142 MiB",
+    "  scrfd10g a 4K: 9.99 ms (śr. 10.03), kafelki 0, VRAM 142 MiB",
+    "  scrfd10g b 720p: 20.23 ms (śr. 20.39), kafelki 0, VRAM 2947 MiB",
+    "  scrfd10g b 1080p: 44.79 ms (śr. 44.41), kafelki 0, VRAM 2947 MiB",
+    "  scrfd10g b 4K: 154.05 ms (śr. 153.69), kafelki 0, VRAM 2947 MiB",
+    "  scrfd10g c 720p: 77.88 ms (śr. 78.3), kafelki 6, VRAM 142 MiB",
+    "  scrfd10g c 1080p: 99.1 ms (śr. 100.67), kafelki 8, VRAM 142 MiB",
+    "  scrfd10g c 4K: 416.64 ms (śr. 419.28), kafelki 40, VRAM 142 MiB",
+    "  budżet 1080p ≤ 100 ms, yunet_a: tak (8.31 ms)",
+    "  budżet 1080p ≤ 100 ms, yunet_c: tak (72.74 ms)",
+    "  budżet 1080p ≤ 100 ms, scrfd10g_a: tak (9.78 ms)",
+    "  budżet 1080p ≤ 100 ms, scrfd10g_b: tak (44.79 ms)",
+    "  budżet 1080p ≤ 100 ms, scrfd10g_c: tak (99.1 ms)"
+  ],
+  "ostrzezenia": [
+    "E9: wagi SCRFD tylko do badań niekomercyjnych (nie wdrażać bez licencji)"
+  ],
+  "wiersze": [
+    {
+      "model": "yunet",
+      "variant": "a",
+      "resolution": "720p",
+      "tiles": 0,
+      "faces": 20,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 8.14,
+      "mean_ms": 8.45,
+      "min_ms": 7.28,
+      "max_ms": 11.24,
+      "vram_peak_delta_mib": 175
+    },
+    {
+      "model": "yunet",
+      "variant": "a",
+      "resolution": "1080p",
+      "tiles": 0,
+      "faces": 9,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 8.31,
+      "mean_ms": 8.74,
+      "min_ms": 7.64,
+      "max_ms": 11.75,
+      "vram_peak_delta_mib": 175
+    },
+    {
+      "model": "yunet",
+      "variant": "a",
+      "resolution": "4K",
+      "tiles": 0,
+      "faces": 12,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 7.26,
+      "mean_ms": 7.32,
+      "min_ms": 6.93,
+      "max_ms": 8.41,
+      "vram_peak_delta_mib": 175
+    },
+    {
+      "model": "yunet",
+      "variant": "c",
+      "resolution": "720p",
+      "tiles": 6,
+      "faces": 40,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 57.62,
+      "mean_ms": 59.15,
+      "min_ms": 52.78,
+      "max_ms": 75.54,
+      "vram_peak_delta_mib": 54
+    },
+    {
+      "model": "yunet",
+      "variant": "c",
+      "resolution": "1080p",
+      "tiles": 8,
+      "faces": 15,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 72.74,
+      "mean_ms": 75.3,
+      "min_ms": 65.33,
+      "max_ms": 98.63,
+      "vram_peak_delta_mib": 54
+    },
+    {
+      "model": "yunet",
+      "variant": "c",
+      "resolution": "4K",
+      "tiles": 40,
+      "faces": 60,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 360.83,
+      "mean_ms": 361.55,
+      "min_ms": 340.01,
+      "max_ms": 402.42,
+      "vram_peak_delta_mib": 54
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "a",
+      "resolution": "720p",
+      "tiles": 0,
+      "faces": 6,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 13.87,
+      "mean_ms": 13.21,
+      "min_ms": 9.68,
+      "max_ms": 17.41,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "a",
+      "resolution": "1080p",
+      "tiles": 0,
+      "faces": 15,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 9.78,
+      "mean_ms": 10.05,
+      "min_ms": 9.29,
+      "max_ms": 12.78,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "a",
+      "resolution": "4K",
+      "tiles": 0,
+      "faces": 13,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 9.99,
+      "mean_ms": 10.03,
+      "min_ms": 9.35,
+      "max_ms": 11.03,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "b",
+      "resolution": "720p",
+      "tiles": 0,
+      "faces": 56,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 20.23,
+      "mean_ms": 20.39,
+      "min_ms": 19.41,
+      "max_ms": 22.61,
+      "vram_peak_delta_mib": 2947
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "b",
+      "resolution": "1080p",
+      "tiles": 0,
+      "faces": 98,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 44.79,
+      "mean_ms": 44.41,
+      "min_ms": 41.13,
+      "max_ms": 46.49,
+      "vram_peak_delta_mib": 2947
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "b",
+      "resolution": "4K",
+      "tiles": 0,
+      "faces": 161,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 154.05,
+      "mean_ms": 153.69,
+      "min_ms": 142.55,
+      "max_ms": 164.68,
+      "vram_peak_delta_mib": 2947
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "c",
+      "resolution": "720p",
+      "tiles": 6,
+      "faces": 80,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 77.88,
+      "mean_ms": 78.3,
+      "min_ms": 73.14,
+      "max_ms": 87.47,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "c",
+      "resolution": "1080p",
+      "tiles": 8,
+      "faces": 142,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 99.1,
+      "mean_ms": 100.67,
+      "min_ms": 93.67,
+      "max_ms": 117.51,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "c",
+      "resolution": "4K",
+      "tiles": 40,
+      "faces": 249,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 416.64,
+      "mean_ms": 419.28,
+      "min_ms": 401.29,
+      "max_ms": 455.84,
+      "vram_peak_delta_mib": 142
+    }
+  ],
+  "budzet_1080p": {
+    "yunet_a": {
+      "mediana_ms": 8.31,
+      "budzet_ms": 100.0,
+      "w_budzecie": "tak"
+    },
+    "yunet_c": {
+      "mediana_ms": 72.74,
+      "budzet_ms": 100.0,
+      "w_budzecie": "tak"
+    },
+    "scrfd10g_a": {
+      "mediana_ms": 9.78,
+      "budzet_ms": 100.0,
+      "w_budzecie": "tak"
+    },
+    "scrfd10g_b": {
+      "mediana_ms": 44.79,
+      "budzet_ms": 100.0,
+      "w_budzecie": "tak"
+    },
+    "scrfd10g_c": {
+      "mediana_ms": 99.1,
+      "budzet_ms": 100.0,
+      "w_budzecie": "tak"
+    }
+  },
+  "wagi": {
+    "plik": "det_10g.onnx",
+    "sha256": "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",
+    "rozmiar_b": 16923827,
+    "zrodlo": "https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip",
+    "licencja": "wagi tylko do badań niekomercyjnych (insightface); kod MIT",
+    "poza_repo": true
+  }
+}

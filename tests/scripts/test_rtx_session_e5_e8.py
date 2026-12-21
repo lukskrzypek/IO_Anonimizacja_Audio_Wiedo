@@ -157,15 +157,16 @@ def test_eval_wer_fleurs_resumes_per_item(tmp_path: Path, monkeypatch):
     (lang_dir / "test.tsv").write_text(
         "1\ta.wav\tAla ma kota\tala ma kota\n2\tb.wav\tPies\tpies\n", encoding="utf-8"
     )
-    calls: list[str] = []
+    calls: list[int] = []
 
     class FakeModel:  # ATRAPA
         def __init__(self, *_a: Any, **_k: Any) -> None:
             pass
 
-        def transcribe(self, path: str, **_k: Any) -> tuple[list[Any], None]:
-            calls.append(Path(path).name)
-            return [types.SimpleNamespace(text="ala ma kota" if "a.wav" in path else "pies")], None
+        def transcribe(self, audio: Any, **_k: Any) -> tuple[list[Any], None]:
+            idx = len(calls)
+            calls.append(len(audio))
+            return [types.SimpleNamespace(text="ala ma kota" if idx == 0 else "pies")], None
 
     monkeypatch.setitem(
         sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel)
@@ -176,9 +177,129 @@ def test_eval_wer_fleurs_resumes_per_item(tmp_path: Path, monkeypatch):
         "--out", str(out), "--model-dir", str(tmp_path),
     ]  # fmt: skip
     assert ew.main(args) == 0
-    assert calls == ["a.wav", "b.wav"]
+    assert len(calls) == 2
     assert ew.main(args) == 0
-    assert calls == ["a.wav", "b.wav"]  # wznowienie: nic nie liczone drugi raz
+    assert len(calls) == 2  # wznowienie: nic nie liczone drugi raz
+
+
+def _write_tar_wav(tar_path: Path, member_name: str, wav_path: Path) -> None:
+    import tarfile
+
+    tar_path.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(tar_path, "w:gz") as archive:
+        archive.add(wav_path, arcname=member_name)
+
+
+def test_eval_wer_fleurs_layouts_and_priority(tmp_path: Path, monkeypatch, capsys):
+    class FakeModel:  # ATRAPA
+        def __init__(self, *_a: Any, **_k: Any) -> None:
+            pass
+
+        def transcribe(self, _path: str, **_k: Any) -> tuple[list[Any], None]:
+            return [types.SimpleNamespace(text="ala ma kota")], None
+
+    monkeypatch.setitem(
+        sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel)
+    )
+
+    sample_wav = tmp_path / "src.wav"
+    _write_wav(sample_wav)
+    wav_bytes = sample_wav.read_bytes()
+
+    class FakeTable:
+        def to_pylist(self) -> list[dict[str, Any]]:
+            return [
+                {
+                    "id": 7,
+                    "raw_transcription": "Ala ma kota.",
+                    "transcription": "ala ma kota",
+                    "audio": {"bytes": wav_bytes, "path": "p.wav"},
+                }
+            ]
+
+    fake_pq = types.SimpleNamespace(read_table=lambda _p: FakeTable())
+    fake_pa = types.SimpleNamespace(parquet=fake_pq)
+    monkeypatch.setitem(sys.modules, "pyarrow", fake_pa)
+    monkeypatch.setitem(sys.modules, "pyarrow.parquet", fake_pq)
+
+    # 1) układ HF: data/<lang>/test.tsv + data/<lang>/audio/test.tar.gz
+    d_tar = tmp_path / "hf_tar"
+    tsv = d_tar / "data" / "pl_pl" / "test.tsv"
+    tsv.parent.mkdir(parents=True, exist_ok=True)
+    tsv.write_text("1\ta.wav\tAla ma kota.\tala ma kota\n", encoding="utf-8")
+    _write_tar_wav(d_tar / "data" / "pl_pl" / "audio" / "test.tar.gz", "test/a.wav", sample_wav)
+    out_tar = tmp_path / "out_tar.json"
+    assert (
+        ew.main(
+            [
+                "--fleurs-dir", str(d_tar), "--lang", "pl", "--device", "cpu",
+                "--out", str(out_tar), "--model-dir", str(tmp_path),
+            ]
+        )
+        == 0
+    )  # fmt: skip
+    assert "użyto formatu tsv+tar.gz" in capsys.readouterr().out
+    assert json.loads(out_tar.read_text(encoding="utf-8"))["format"] == "tsv+tar.gz"
+
+    # 2) układ parquet: parquet-data/<lang>/test-*.parquet
+    d_pq = tmp_path / "hf_pq"
+    pq_file = d_pq / "parquet-data" / "pl_pl" / "test-00000-of-00001.parquet"
+    pq_file.parent.mkdir(parents=True, exist_ok=True)
+    pq_file.write_bytes(b"atrapa")
+    out_pq = tmp_path / "out_pq.json"
+    assert (
+        ew.main(
+            [
+                "--fleurs-dir", str(d_pq), "--lang", "pl", "--device", "cpu",
+                "--out", str(out_pq), "--model-dir", str(tmp_path),
+            ]
+        )
+        == 0
+    )  # fmt: skip
+    assert "użyto formatu parquet" in capsys.readouterr().out
+    assert json.loads(out_pq.read_text(encoding="utf-8"))["format"] == "parquet"
+
+    # 3) priorytet: gdy obecne oba (tsv+tar.gz i parquet), wybiera tsv+tar.gz
+    pq_both = d_tar / "parquet-data" / "pl_pl" / "test-00000-of-00001.parquet"
+    pq_both.parent.mkdir(parents=True, exist_ok=True)
+    pq_both.write_bytes(b"atrapa")
+    out_both = tmp_path / "out_both.json"
+    assert (
+        ew.main(
+            [
+                "--fleurs-dir", str(d_tar), "--lang", "pl", "--device", "cpu",
+                "--out", str(out_both), "--model-dir", str(tmp_path),
+            ]
+        )
+        == 0
+    )  # fmt: skip
+    assert "użyto formatu tsv+tar.gz" in capsys.readouterr().out
+
+    # 4) brak żadnego układu: komunikat wymienia wszystkie sprawdzone ścieżki
+    d_empty = tmp_path / "empty_fleurs"
+    with pytest.raises(SystemExit) as exc:
+        ew.detect_fleurs_source(d_empty, "pl_pl")
+    msg = str(exc.value)
+    for candidate in ew.fleurs_candidates(d_empty, "pl_pl"):
+        assert str(candidate) in msg
+
+
+def test_read_wav_16k_supports_ieee_float32(tmp_path: Path):
+    import struct
+
+    import numpy as np
+
+    samples = np.zeros(16000, dtype="<f4")
+    data = samples.tobytes()
+    fmt_chunk = struct.pack("<HHIIHH", 3, 1, 16000, 64000, 4, 32)
+    body = b"WAVEfmt " + struct.pack("<I", len(fmt_chunk)) + fmt_chunk
+    body += b"data" + struct.pack("<I", len(data)) + data
+    wav = tmp_path / "fleurs_float32.wav"
+    wav.write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
+    audio, duration = ew._read_wav_16k(wav)
+    assert isinstance(audio, np.ndarray)
+    assert audio.shape == (16000,)
+    assert duration == pytest.approx(1.0)
 
 
 def test_download_models_covers_whisper_sizes_with_pinned_hashes():

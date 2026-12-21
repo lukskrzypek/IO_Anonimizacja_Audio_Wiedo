@@ -1,0 +1,26 @@
+baseline 720p N=1: mediana 27.98 ms, p95 29.98 ms, VRAM szczyt 1513.1
+baseline 720p N=3: mediana 28.72 ms, p95 32.87 ms, VRAM szczyt 1513.2
+baseline 720p N=5: mediana 29.02 ms, p95 38.16 ms, VRAM szczyt 1517.7
+baseline 720p N=10: mediana 29.73 ms, p95 38.34 ms, VRAM szczyt 1518.7
+profil 720p N=1: mediana 206.6 ms, p95 227.41 ms, VRAM szczyt 1521.4
+profil 720p N=3: mediana 34.43 ms, p95 248.89 ms, VRAM szczyt 1518.4
+profil 720p N=5: mediana 30.82 ms, p95 217.06 ms, VRAM szczyt 1518.4
+profil 720p N=10: mediana 29.1 ms, p95 202.87 ms, VRAM szczyt 1518.4
+baseline 1080p N=1: mediana 30.45 ms, p95 46.1 ms, VRAM szczyt 1515.6
+baseline 1080p N=3: mediana 29.99 ms, p95 36.12 ms, VRAM szczyt 1515.6
+baseline 1080p N=5: mediana 30.12 ms, p95 39.11 ms, VRAM szczyt 1515.6
+baseline 1080p N=10: mediana 29.68 ms, p95 35.23 ms, VRAM szczyt 1515.4
+profil 1080p N=1: mediana 266.92 ms, p95 304.52 ms, VRAM szczyt 1514.2
+profil 1080p N=3: mediana 31.58 ms, p95 289.68 ms, VRAM szczyt 1519.6
+profil 1080p N=5: mediana 30.95 ms, p95 275.65 ms, VRAM szczyt 1521.5
+profil 1080p N=10: mediana 30.11 ms, p95 272.88 ms, VRAM szczyt 1521.6
+baseline 2160p N=1: mediana 30.43 ms, p95 41.71 ms, VRAM szczyt 1518.7
+baseline 2160p N=3: mediana 31.01 ms, p95 39.74 ms, VRAM szczyt 1518.7
+baseline 2160p N=5: mediana 30.37 ms, p95 33.71 ms, VRAM szczyt 1518.7
+baseline 2160p N=10: mediana 31.81 ms, p95 35.47 ms, VRAM szczyt 1518.7
+profil 2160p N=1: mediana 1235.89 ms, p95 1320.15 ms, VRAM szczyt 1521.6
+profil 2160p N=3: mediana 31.53 ms, p95 1277.61 ms, VRAM szczyt 1521.6
+profil 2160p N=5: mediana 31.26 ms, p95 1262.79 ms, VRAM szczyt 1520.6
+profil 2160p N=10: mediana 31.0 ms, p95 1229.01 ms, VRAM szczyt 1515.4
+Zapisano C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\E5\kafelki_n.json
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{"face_detection_yunet_2023mar.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CUDAExecutionProvider","CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

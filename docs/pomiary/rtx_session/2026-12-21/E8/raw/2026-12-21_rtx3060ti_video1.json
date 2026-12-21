@@ -1,0 +1,33 @@
+{
+  "data": "2026-12-21",
+  "maszyna": "rtx3060ti",
+  "profil": "gpu",
+  "commit": "7ec32a8",
+  "probka": "data/samples/video1.mp4 (128.9 s kontener, 1920x1080, h264), zakres face,txt,audio, jezyk en",
+  "metryka": "sekundy na etap pipeline (perf), przebieg zimny albo cieply w tej samej sesji",
+  "wynik": {
+    "etapy_s": {
+      "validate": 0.07,
+      "split": 1.16,
+      "video": 192.48,
+      "audio": 6.95,
+      "mux": 2.18
+    },
+    "razem_s": 202.84,
+    "czas_sciany_s": 203.0,
+    "wspolczynnik_do_czasu_rzeczywistego": 1.57,
+    "detekcje": {
+      "face": 67,
+      "plate": 93,
+      "text": 391
+    },
+    "warnings": [],
+    "rozmiar_wyniku_bajty": 34303159,
+    "moduly_prawdziwe": {
+      "video": true,
+      "audio": true
+    }
+  },
+  "liczebnosc_proby": "1 przebieg, 1 nagranie",
+  "uwagi": "Pojedynczy przebieg na laptopie CPU, profil dev, bez zmiany detektorow i progow. Lista detekcji i plik wynikowy sa poza repo."
+}

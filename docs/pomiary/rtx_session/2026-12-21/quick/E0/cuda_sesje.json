@@ -1,17 +1,26 @@
 {
-  "status": "blad",
+  "status": "ok",
   "etap": "E0",
   "krok": "cuda_sesje",
   "meta": {
     "data": "2026-12-21",
     "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
     "profil_zadany": "gpu",
-    "profil_faktyczny": "cpu",
+    "profil_faktyczny": "gpu",
     "actual_profile": {
       "zadany": "gpu",
-      "urzadzenie": "cpu",
+      "urzadzenie": "cuda",
       "ort": {
         "face_detection_yunet_2023mar.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "yolo-v9-s-608-license-plates-end2end.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "text_detection_en_ppocrv3_2023may.onnx": [
+          "CUDAExecutionProvider",
           "CPUExecutionProvider"
         ]
       },
@@ -21,30 +30,26 @@
         "cuda_device_count": 1
       },
       "wersje": {
-        "onnxruntime": "1.32.0",
+        "onnxruntime": "1.26.0",
         "ctranslate2": "4.9.2",
         "python": "3.13.17"
       }
     },
     "kontrola_krzyzowa": {
       "wynik": "zgodne",
-      "liczba_probek": 2,
-      "vram_przyrost_mb": 0.0,
-      "vram_start_mb": 1069.0,
-      "vram_srednia_mb": 1069.0,
-      "gpu_util_srednia": 0.5,
-      "gpu_util_max": 1.0,
-      "cpu_srednia": 26.4,
-      "cpu_max": 26.4,
-      "vram_szczyt_mb": 1069.0
+      "liczba_probek": 5,
+      "vram_przyrost_mb": 266.0,
+      "vram_start_mb": 1155.0,
+      "vram_srednia_mb": 1264.0,
+      "gpu_util_srednia": 2.6,
+      "gpu_util_max": 7.0,
+      "cpu_srednia": 34.8,
+      "cpu_max": 38.2,
+      "vram_szczyt_mb": 1421.0
     },
-    "ostrzezenia": [
-      "zadano gpu, proces zgłosił urządzenie cpu",
-      "profil faktyczny nie jest gpu",
-      "napraw: pip uninstall -y onnxruntime; pip install --force-reinstall --no-deps onnxruntime-gpu; pip install nvidia-ml-py nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cublas nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand nvidia-cuda-nvrtc"
-    ],
-    "commit": "e987217",
-    "drzewo_czyste": false,
+    "ostrzezenia": [],
+    "commit": "7ec32a8",
+    "drzewo_czyste": true,
     "pip_freeze": {
       "plik": "pip_freeze.txt",
       "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
@@ -58,13 +63,13 @@
     },
     "wersje": {
       "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
-      "onnxruntime": "1.32.0",
+      "onnxruntime": "1.26.0",
       "ctranslate2": "4.9.2",
       "faster-whisper": "1.2.1",
       "python": "3.13.17"
     },
-    "czas_s": 0.81,
-    "kod_wyjscia": 1,
+    "czas_s": 3.58,
+    "kod_wyjscia": 0,
     "argv": [
       "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
       "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\rtx_preflight.py"

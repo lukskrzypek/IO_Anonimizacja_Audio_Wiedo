@@ -1,0 +1,17 @@
+profil: 280 obrazów, gotowych 0
+[20/280] 423 ms/obraz (z wczytaniem), pozostało ok. 1.8 min
+[40/280] 396 ms/obraz (z wczytaniem), pozostało ok. 1.6 min
+[60/280] 346 ms/obraz (z wczytaniem), pozostało ok. 1.3 min
+[80/280] 325 ms/obraz (z wczytaniem), pozostało ok. 1.1 min
+[100/280] 322 ms/obraz (z wczytaniem), pozostało ok. 1.0 min
+[120/280] 317 ms/obraz (z wczytaniem), pozostało ok. 0.8 min
+[140/280] 318 ms/obraz (z wczytaniem), pozostało ok. 0.7 min
+[160/280] 378 ms/obraz (z wczytaniem), pozostało ok. 0.8 min
+[180/280] 370 ms/obraz (z wczytaniem), pozostało ok. 0.6 min
+[200/280] 365 ms/obraz (z wczytaniem), pozostało ok. 0.5 min
+[220/280] 354 ms/obraz (z wczytaniem), pozostało ok. 0.4 min
+[240/280] 345 ms/obraz (z wczytaniem), pozostało ok. 0.2 min
+[260/280] 344 ms/obraz (z wczytaniem), pozostało ok. 0.1 min
+[280/280] 345 ms/obraz (z wczytaniem), pozostało ok. 0.0 min
+Zrobiono 280 obrazów w 96.6 s, błędy: 0
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{"face_detection_yunet_2023mar.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CUDAExecutionProvider","CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

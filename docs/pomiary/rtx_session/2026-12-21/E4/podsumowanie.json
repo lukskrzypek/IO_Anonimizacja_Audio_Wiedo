@@ -1,0 +1,52 @@
+{
+  "etap": "E4",
+  "data": "2026-12-21",
+  "linie": [
+    "E4 VRAM (YuNet + tablice + tekst + Whisper int8_float16):",
+    "  whisper small, dwa procesy naraz: szczyt 2974 MB, mieści się w 8 GB: tak",
+    "  whisper small, sekwencyjnie: szczyt 2172 MB, mieści się w 8 GB: tak",
+    "  whisper medium, dwa procesy naraz: szczyt 3449 MB, mieści się w 8 GB: tak",
+    "  whisper medium, sekwencyjnie: szczyt 2640 MB, mieści się w 8 GB: tak",
+    "  whisper large-v3, dwa procesy naraz: szczyt 4543 MB, mieści się w 8 GB: tak",
+    "  whisper large-v3, sekwencyjnie: szczyt 3699 MB, mieści się w 8 GB: tak"
+  ],
+  "ostrzezenia": [],
+  "wiersze": [
+    {
+      "model_whisper": "small",
+      "tryb": "dwa procesy naraz",
+      "vram_szczyt_mb": 2974.0,
+      "miesci_sie_8gb": "tak"
+    },
+    {
+      "model_whisper": "small",
+      "tryb": "sekwencyjnie",
+      "vram_szczyt_mb": 2172.0,
+      "miesci_sie_8gb": "tak"
+    },
+    {
+      "model_whisper": "medium",
+      "tryb": "dwa procesy naraz",
+      "vram_szczyt_mb": 3449.0,
+      "miesci_sie_8gb": "tak"
+    },
+    {
+      "model_whisper": "medium",
+      "tryb": "sekwencyjnie",
+      "vram_szczyt_mb": 2640.0,
+      "miesci_sie_8gb": "tak"
+    },
+    {
+      "model_whisper": "large-v3",
+      "tryb": "dwa procesy naraz",
+      "vram_szczyt_mb": 4543.0,
+      "miesci_sie_8gb": "tak"
+    },
+    {
+      "model_whisper": "large-v3",
+      "tryb": "sekwencyjnie",
+      "vram_szczyt_mb": 3699.0,
+      "miesci_sie_8gb": "tak"
+    }
+  ]
+}

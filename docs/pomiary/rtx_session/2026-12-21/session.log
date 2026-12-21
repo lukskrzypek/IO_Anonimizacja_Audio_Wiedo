@@ -22,3 +22,783 @@
 [E0/dysk] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/dysk.json
 [E0/zbiory] START (log: zbiory.log)
 [E0/zbiory] BLAD 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/zbiory.json
+[E0/doctor] START (log: doctor.log)
+[E0/doctor] OK 1 s | profil nieznany (zgodne) | VRAM szczyt 1.2 GB | GPU-Util max 0% | E0/doctor.json
+[E0/nvidia_smi] START (log: nvidia_smi.log)
+[E0/nvidia_smi] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/nvidia_smi.json
+[E0/cuda_sesje] START (log: cuda_sesje.log)
+[E0/cuda_sesje] OK 4 s | profil gpu (zgodne) | VRAM szczyt 1.4 GB | GPU-Util max 8% | E0/cuda_sesje.json
+[E0/ffmpeg_nv] START (log: ffmpeg_nv.log)
+[E0/ffmpeg_nv] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/ffmpeg_nv.json
+[E0/dysk] START (log: dysk.log)
+[E0/dysk] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/dysk.json
+[E0/zbiory] START (log: zbiory.log)
+[E0/zbiory] BLAD 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/zbiory.json
+[E0/doctor] START (log: doctor.log)
+[E0/doctor] OK 1 s | profil nieznany (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 7% | E0/doctor.json
+[E0/nvidia_smi] POMINIETY (wznowienie)
+[E0/cuda_sesje] START (log: cuda_sesje.log)
+[E0/cuda_sesje] OK 4 s | profil gpu (zgodne) | VRAM szczyt 1.4 GB | GPU-Util max 7% | E0/cuda_sesje.json
+[E0/ffmpeg_nv] POMINIETY (wznowienie)
+[E0/dysk] POMINIETY (wznowienie)
+[E0/zbiory] START (log: zbiory.log)
+[E0/zbiory] BLAD 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/zbiory.json
+[E0/doctor] START (log: doctor.log)
+[E0/doctor] OK 1 s | profil nieznany (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 1% | E0/doctor.json
+[E0/nvidia_smi] START (log: nvidia_smi.log)
+[E0/nvidia_smi] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/nvidia_smi.json
+[E0/cuda_sesje] START (log: cuda_sesje.log)
+[E0/cuda_sesje] OK 8 s | profil gpu (zgodne) | VRAM szczyt 1.2 GB | GPU-Util max 1% | E0/cuda_sesje.json
+[E0/ffmpeg_nv] START (log: ffmpeg_nv.log)
+[E0/ffmpeg_nv] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/ffmpeg_nv.json
+[E0/dysk] START (log: dysk.log)
+[E0/dysk] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/dysk.json
+[E0/zbiory] START (log: zbiory.log)
+[E0/zbiory] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/zbiory.json
+[E0/doctor] POMINIETY (wznowienie)
+[E0/nvidia_smi] POMINIETY (wznowienie)
+[E0/cuda_sesje] POMINIETY (wznowienie)
+[E0/ffmpeg_nv] POMINIETY (wznowienie)
+[E0/dysk] POMINIETY (wznowienie)
+[E0/zbiory] START (log: zbiory.log)
+[E0/zbiory] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/zbiory.json
+[E1/gpu] START (log: gpu.log)
+[E1/gpu] OK 11 s | profil gpu (zgodne) | VRAM szczyt 1.6 GB | GPU-Util max 32% | E1/gpu.json
+[E1/cpu] START (log: cpu.log)
+[E1/cpu] OK 12 s | profil cpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 16% | E1/cpu.json
+E1 GPU kontra CPU (kl./s):
+    720p twarze (YuNet): GPU 13.85, CPU 11.86, x1.17, VRAM 52 MB  <-- ALARM
+    720p tablice (YOLOv9): GPU 4.61, CPU 1.08, x4.25, VRAM 150 MB  <-- ALARM
+    720p tekst (PP-OCRv3): GPU 19.28, CPU 6.07, x3.18, VRAM 278 MB
+ALARM E1: 720p twarze (YuNet): GPU 1.17x < 2x CPU
+ALARM E1: 720p tablice (YOLOv9): sesja GPU zgłosiła CPU
+[E2/codec] START (log: codec.log)
+[E2/codec] OK 4 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 12% | E2/codec.json
+E2 ffmpeg (fps całego fragmentu, GPU kontra CPU):
+  720p (zmniejszenie): dekodowanie cuvid 219.91 vs CPU 327.85 (x0.67); kodowanie nvenc 192.17 vs x264 216.95 (x0.89)
+[E3/720p_gpu] START (log: 720p_gpu.log)
+[E3/720p_gpu] BLAD 33 s | profil nieznany (niezgodne) | VRAM szczyt 1.7 GB | GPU-Util max 46% | E3/720p_gpu.json
+E3 pipeline (RTF = czas / czas próbki):
+   720p gpu: RTF 6.06, 138 s -> 836.3 s, 30 min -> 10908.0 s | GPU-Util śr/max 14.8/46.0%, CPU śr/max 52.4/79.6% | ograniczenie: niejednoznaczne
+         etapy: validate 0.36 s, split 1.14 s, video 21.56 s, audio 6.45 s, mux 0.78 s
+  Podsumowanie: etap (profil gpu) ograniczony przez: niejednoznaczne
+[E4/naraz_small] START (log: naraz_small.log)
+[E4/naraz_small] OK 15 s | profil gpu (zgodne) | VRAM szczyt 2.2 GB | GPU-Util max 79% | E4/naraz_small.json
+[E4/sekw_small] START (log: sekw_small.log)
+[E4/sekw_small] OK 15 s | profil gpu (zgodne) | VRAM szczyt 1.9 GB | GPU-Util max 44% | E4/sekw_small.json
+E4 VRAM (YuNet + tablice + tekst + Whisper int8_float16):
+  whisper small, dwa procesy naraz: szczyt 2454 MB, mieści się w 8 GB: tak
+  whisper small, sekwencyjnie: szczyt 2122 MB, mieści się w 8 GB: tak
+[E5/bench_n] START (log: bench_n.log)
+[E5/bench_n] OK 12 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 40% | E5/bench_n.json
+[E5/pp4av_baseline] START (log: pp4av_baseline.log)
+[E5/pp4av_baseline] OK 5 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 12% | E5/pp4av_baseline.json
+[E5/pp4av_profil] START (log: pp4av_profil.log)
+[E5/pp4av_profil] OK 11 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 38% | E5/pp4av_profil.json
+E5 kafelki (ms na obraz: mediana / p95; VRAM szczyt karty):
+  baseline 720p N=1: 37.74 / 38.72 ms, VRAM 1506 MB
+  baseline 720p N=5: 29.62 / 34.26 ms, VRAM 1490 MB
+  profil 720p N=1: 292.1 / 345.46 ms, VRAM 1502 MB
+  profil 720p N=5: 42.46 / 315.45 ms, VRAM 1507 MB
+  narzut kafelków 720p N=1: x7.74
+  narzut kafelków 720p N=5: x1.43
+[E6/pp4av_off] START (log: pp4av_off.log)
+[E6/pp4av_off] OK 4 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 26% | E6/pp4av_off.json
+[E6/pp4av_off_protocol] START (log: pp4av_off_protocol.log)
+[E6/pp4av_off_protocol] OK 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/pp4av_off_protocol.json
+[E6/pp4av_off_progi] START (log: pp4av_off_progi.log)
+[E6/pp4av_off_progi] OK 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/pp4av_off_progi.json
+[E6/pp4av_profile] START (log: pp4av_profile.log)
+[E6/pp4av_profile] OK 11 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 32% | E6/pp4av_profile.json
+[E6/pp4av_profile_protocol] START (log: pp4av_profile_protocol.log)
+[E6/pp4av_profile_protocol] OK 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 3% | E6/pp4av_profile_protocol.json
+[E6/pp4av_profile_progi] START (log: pp4av_profile_progi.log)
+[E6/pp4av_profile_progi] OK 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 5% | E6/pp4av_profile_progi.json
+[E6/wider_face_val_off] START (log: wider_face_val_off.log)
+[E6/wider_face_val_off] OK 3 s | profil gpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 9% | E6/wider_face_val_off.json
+[E6/wider_face_val_off_protocol] START (log: wider_face_val_off_protocol.log)
+[E6/wider_face_val_off_protocol] OK 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/wider_face_val_off_protocol.json
+[E6/wider_face_val_off_progi] START (log: wider_face_val_off_progi.log)
+[E6/wider_face_val_off_progi] OK 2 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 4% | E6/wider_face_val_off_progi.json
+[E6/wider_face_val_profile] START (log: wider_face_val_profile.log)
+[E6/wider_face_val_profile] OK 4 s | profil gpu (zgodne) | VRAM szczyt 1.2 GB | GPU-Util max 7% | E6/wider_face_val_profile.json
+[E6/wider_face_val_profile_protocol] START (log: wider_face_val_profile_protocol.log)
+[E6/wider_face_val_profile_protocol] OK 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 1% | E6/wider_face_val_profile_protocol.json
+[E6/wider_face_val_profile_progi] START (log: wider_face_val_profile_progi.log)
+[E6/wider_face_val_profile_progi] OK 2 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 6% | E6/wider_face_val_profile_progi.json
+[E6/textocr_off] START (log: textocr_off.log)
+[E6/textocr_off] BLAD 1 s | profil nieznany (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 11% | E6/textocr_off.json
+[E6/textocr_off_protocol] START (log: textocr_off_protocol.log)
+[E6/textocr_off_protocol] BLAD 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 11% | E6/textocr_off_protocol.json
+[E6/textocr_off_progi] START (log: textocr_off_progi.log)
+[E6/textocr_off_progi] OK 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 6% | E6/textocr_off_progi.json
+[E6/textocr_profile] START (log: textocr_profile.log)
+[E6/textocr_profile] BLAD 1 s | profil nieznany (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 7% | E6/textocr_profile.json
+[E6/textocr_profile_protocol] START (log: textocr_profile_protocol.log)
+[E6/textocr_profile_protocol] BLAD 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 7% | E6/textocr_profile_protocol.json
+[E6/textocr_profile_progi] START (log: textocr_profile_progi.log)
+[E6/textocr_profile_progi] OK 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 7% | E6/textocr_profile_progi.json
+E6 ewaluacje (obrazy w JSONL, próg zapisu 0,05):
+  pp4av_off: 20 obrazów w JSONL
+  pp4av_profile: 20 obrazów w JSONL
+  wider_face_val_off: 20 obrazów w JSONL
+  wider_face_val_profile: 20 obrazów w JSONL
+  textocr_off: 20 obrazów w JSONL
+  textocr_profile: 20 obrazów w JSONL
+  tabela protokołu: 150 wierszy (E6/tabela.md)
+  progi wybrane na dev pp4av_off: {'face': 0.4, 'plate': 0.2}
+  progi wybrane na dev pp4av_profile: {'face': 0.4, 'plate': 0.4}
+  progi wybrane na dev wider_face_val_off: {'face': 0.4}
+  progi wybrane na dev wider_face_val_profile: {'face': 0.4}
+  progi wybrane na dev textocr_off: {'text': 0.05}
+  progi wybrane na dev textocr_profile: {'text': 0.05}
+E6: brak wyników protokołu dla textocr_off
+E6: brak wyników protokołu dla textocr_profile
+[E7/pl_base] START (log: pl_base.log)
+[E7/pl_base] BLAD 5 s | profil nieznany (niezgodne) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E7/pl_base.json
+[E7/en_base] START (log: en_base.log)
+[E7/en_base] BLAD 5 s | profil gpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 1% | E7/en_base.json
+E7 WER FLEURS (test, int8_float16):
+  pl base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+[E8/video2] START (log: video2.log)
+[E8/video2] BLAD 44 s | profil nieznany (niezgodne) | VRAM szczyt 1.7 GB | GPU-Util max 55% | E8/video2.json
+[E8/audio_1min] START (log: audio_1min.log)
+[E8/audio_1min] BLAD 2 s | profil nieznany (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 7% | E8/audio_1min.json
+E8 pełne nagrania:
+  video2: razem 39.93 s, RTF 3.99, detekcje {'face': 66, 'text': 23, 'plate': 25, 'speech_pii': 1}, warnings 0 {}
+    etapy: validate 0.37 s, split 1.06 s, video 36.1 s, audio 1.54 s, mux 0.86 s
+  warnings łącznie: 0, typy {}
+[E0/doctor] POMINIETY (wznowienie)
+[E0/nvidia_smi] POMINIETY (wznowienie)
+[E0/cuda_sesje] POMINIETY (wznowienie)
+[E0/ffmpeg_nv] POMINIETY (wznowienie)
+[E0/dysk] POMINIETY (wznowienie)
+[E0/zbiory] POMINIETY (wznowienie)
+[E1/gpu] POMINIETY (wznowienie)
+[E1/cpu] POMINIETY (wznowienie)
+E1 GPU kontra CPU (kl./s):
+    720p twarze (YuNet): GPU 13.85, CPU 11.86, x1.17, VRAM 52 MB  <-- ALARM
+    720p tablice (YOLOv9): GPU 4.61, CPU 1.08, x4.25, VRAM 150 MB  <-- ALARM
+    720p tekst (PP-OCRv3): GPU 19.28, CPU 6.07, x3.18, VRAM 278 MB
+ALARM E1: 720p twarze (YuNet): GPU 1.17x < 2x CPU
+ALARM E1: 720p tablice (YOLOv9): sesja GPU zgłosiła CPU
+[E2/codec] POMINIETY (wznowienie)
+E2 ffmpeg (fps całego fragmentu, GPU kontra CPU):
+  720p (zmniejszenie): dekodowanie cuvid 219.91 vs CPU 327.85 (x0.67); kodowanie nvenc 192.17 vs x264 216.95 (x0.89)
+[E3/720p_gpu] START (log: 720p_gpu.log)
+[E3/720p_gpu] OK 27 s | profil gpu (zgodne) | VRAM szczyt 1.8 GB | GPU-Util max 67% | E3/720p_gpu.json
+E3 pipeline (RTF = czas / czas próbki):
+   720p gpu: RTF 4.74, 138 s -> 654.1 s, 30 min -> 8532.0 s | GPU-Util śr/max 18.2/67.0%, CPU śr/max 35.8/68.6% | ograniczenie: niejednoznaczne
+         etapy: validate 0.3 s, split 0.88 s, video 20.22 s, audio 1.62 s, mux 0.69 s
+  Podsumowanie: etap (profil gpu) ograniczony przez: niejednoznaczne
+[E4/naraz_small] POMINIETY (wznowienie)
+[E4/sekw_small] POMINIETY (wznowienie)
+E4 VRAM (YuNet + tablice + tekst + Whisper int8_float16):
+  whisper small, dwa procesy naraz: szczyt 2454 MB, mieści się w 8 GB: tak
+  whisper small, sekwencyjnie: szczyt 2122 MB, mieści się w 8 GB: tak
+[E5/bench_n] POMINIETY (wznowienie)
+[E5/pp4av_baseline] POMINIETY (wznowienie)
+[E5/pp4av_profil] POMINIETY (wznowienie)
+E5 kafelki (ms na obraz: mediana / p95; VRAM szczyt karty):
+  baseline 720p N=1: 37.74 / 38.72 ms, VRAM 1506 MB
+  baseline 720p N=5: 29.62 / 34.26 ms, VRAM 1490 MB
+  profil 720p N=1: 292.1 / 345.46 ms, VRAM 1502 MB
+  profil 720p N=5: 42.46 / 315.45 ms, VRAM 1507 MB
+  narzut kafelków 720p N=1: x7.74
+  narzut kafelków 720p N=5: x1.43
+[E6/pp4av_off] POMINIETY (wznowienie)
+[E6/pp4av_off_protocol] POMINIETY (wznowienie)
+[E6/pp4av_off_progi] POMINIETY (wznowienie)
+[E6/pp4av_profile] POMINIETY (wznowienie)
+[E6/pp4av_profile_protocol] POMINIETY (wznowienie)
+[E6/pp4av_profile_progi] POMINIETY (wznowienie)
+[E6/wider_face_val_off] POMINIETY (wznowienie)
+[E6/wider_face_val_off_protocol] POMINIETY (wznowienie)
+[E6/wider_face_val_off_progi] POMINIETY (wznowienie)
+[E6/wider_face_val_profile] POMINIETY (wznowienie)
+[E6/wider_face_val_profile_protocol] POMINIETY (wznowienie)
+[E6/wider_face_val_profile_progi] POMINIETY (wznowienie)
+[E6/textocr_off] START (log: textocr_off.log)
+[E6/textocr_off] BLAD 1 s | profil nieznany (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/textocr_off.json
+[E6/textocr_off_protocol] START (log: textocr_off_protocol.log)
+[E6/textocr_off_protocol] BLAD 2 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/textocr_off_protocol.json
+[E6/textocr_off_progi] POMINIETY (wznowienie)
+[E6/textocr_profile] START (log: textocr_profile.log)
+[E6/textocr_profile] BLAD 1 s | profil nieznany (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/textocr_profile.json
+[E6/textocr_profile_protocol] START (log: textocr_profile_protocol.log)
+[E6/textocr_profile_protocol] BLAD 1 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/textocr_profile_protocol.json
+[E6/textocr_profile_progi] POMINIETY (wznowienie)
+E6 ewaluacje (obrazy w JSONL, próg zapisu 0,05):
+  pp4av_off: 20 obrazów w JSONL
+  pp4av_profile: 20 obrazów w JSONL
+  wider_face_val_off: 20 obrazów w JSONL
+  wider_face_val_profile: 20 obrazów w JSONL
+  textocr_off: 20 obrazów w JSONL
+  textocr_profile: 20 obrazów w JSONL
+  tabela protokołu: 150 wierszy (E6/tabela.md)
+  progi wybrane na dev pp4av_off: {'face': 0.4, 'plate': 0.2}
+  progi wybrane na dev pp4av_profile: {'face': 0.4, 'plate': 0.4}
+  progi wybrane na dev wider_face_val_off: {'face': 0.4}
+  progi wybrane na dev wider_face_val_profile: {'face': 0.4}
+  progi wybrane na dev textocr_off: {'text': 0.05}
+  progi wybrane na dev textocr_profile: {'text': 0.05}
+E6: brak wyników protokołu dla textocr_off
+E6: brak wyników protokołu dla textocr_profile
+[E7/pl_base] START (log: pl_base.log)
+[E7/pl_base] BLAD 5 s | profil gpu (zgodne) | VRAM szczyt 1.2 GB | GPU-Util max 7% | E7/pl_base.json
+[E7/en_base] START (log: en_base.log)
+[E7/en_base] BLAD 4 s | profil gpu (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 7% | E7/en_base.json
+E7 WER FLEURS (test, int8_float16):
+  pl base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+[E8/video2] START (log: video2.log)
+[E8/video2] OK 42 s | profil gpu (zgodne) | VRAM szczyt 1.8 GB | GPU-Util max 46% | E8/video2.json
+[E8/audio_1min] START (log: audio_1min.log)
+[E8/audio_1min] OK 5 s | profil gpu (zgodne) | VRAM szczyt 1.8 GB | GPU-Util max 38% | E8/audio_1min.json
+E8 pełne nagrania:
+  video2: razem 38.98 s, RTF 3.9, detekcje {'face': 66, 'text': 23, 'plate': 25, 'speech_pii': 1}, warnings 0 {}
+    etapy: validate 0.3 s, split 1.03 s, video 35.03 s, audio 1.87 s, mux 0.74 s
+  audio 59.97 s: czas 3.95 s, ASR 3.92 s, RTF 0.066
+  warnings łącznie: 0, typy {}
+[E0/doctor] START (log: doctor.log)
+[E0/doctor] OK 1 s | profil nieznany (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E0/doctor.json
+[E0/nvidia_smi] START (log: nvidia_smi.log)
+[E0/nvidia_smi] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/nvidia_smi.json
+[E0/cuda_sesje] START (log: cuda_sesje.log)
+[E0/cuda_sesje] OK 4 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 3% | E0/cuda_sesje.json
+[E0/ffmpeg_nv] START (log: ffmpeg_nv.log)
+[E0/ffmpeg_nv] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/ffmpeg_nv.json
+[E0/dysk] START (log: dysk.log)
+[E0/dysk] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/dysk.json
+[E0/zbiory] START (log: zbiory.log)
+[E0/zbiory] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E0/zbiory.json
+[E1/gpu] START (log: gpu.log)
+[E1/gpu] OK 109 s | profil gpu (zgodne) | VRAM szczyt 1.8 GB | GPU-Util max 79% | E1/gpu.json
+[E1/cpu] START (log: cpu.log)
+[E1/cpu] OK 283 s | profil cpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 16% | E1/cpu.json
+E1 GPU kontra CPU (kl./s):
+    720p twarze (YuNet): GPU 16.34, CPU 17.38, x0.94, VRAM 62 MB  <-- ALARM
+    720p tablice (YOLOv9): GPU 4.87, CPU 1.06, x4.61, VRAM 150 MB
+    720p tekst (PP-OCRv3): GPU 18.22, CPU 5.5, x3.31, VRAM 278 MB
+   1080p twarze (YuNet): GPU 11.85, CPU 7.93, x1.49, VRAM 50 MB  <-- ALARM
+   1080p tablice (YOLOv9): GPU 3.99, CPU 0.93, x4.29, VRAM 144 MB
+   1080p tekst (PP-OCRv3): GPU 2.02, CPU 1.65, x1.22, VRAM 530 MB  <-- ALARM
+      4k twarze (YuNet): GPU 2.12, CPU 2.09, x1.01, VRAM 54 MB  <-- ALARM
+      4k tablice (YOLOv9): GPU 0.7, CPU 0.19, x3.74, VRAM 149 MB
+      4k tekst (PP-OCRv3): GPU 1.26, CPU 0.37, x3.36, VRAM 530 MB
+ALARM E1: 720p twarze (YuNet): GPU 0.94x < 2x CPU
+ALARM E1: 1080p twarze (YuNet): GPU 1.49x < 2x CPU
+ALARM E1: 1080p tekst (PP-OCRv3): GPU 1.22x < 2x CPU
+ALARM E1: 4k twarze (YuNet): GPU 1.01x < 2x CPU
+[E2/codec] START (log: codec.log)
+[E2/codec] OK 75 s | profil n/d (n/d) | VRAM szczyt 1.5 GB | GPU-Util max 24% | E2/codec.json
+E2 ffmpeg (fps całego fragmentu, GPU kontra CPU):
+  720p (zmniejszenie): dekodowanie cuvid 653.32 vs CPU 883.84 (x0.74); kodowanie nvenc 469.86 vs x264 250.57 (x1.88)
+  1080p (brak): dekodowanie cuvid 463.36 vs CPU 549.43 (x0.84); kodowanie nvenc 283.67 vs x264 126.27 (x2.25)
+  2160p (powiekszenie (syntetyczne)): dekodowanie cuvid 177.2 vs CPU 191.01 (x0.93); kodowanie nvenc 86.81 vs x264 32.71 (x2.65)
+2160p: skalowanie syntetyczne (powiększenie)
+[E3/720p_gpu] START (log: 720p_gpu.log)
+[E3/720p_gpu] OK 86 s | profil gpu (zgodne) | VRAM szczyt 1.8 GB | GPU-Util max 51% | E3/720p_gpu.json
+[E3/720p_dev] START (log: 720p_dev.log)
+[E3/720p_dev] OK 43 s | profil dev (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 10% | E3/720p_dev.json
+[E3/1080p_gpu] START (log: 1080p_gpu.log)
+[E3/1080p_gpu] OK 124 s | profil gpu (zgodne) | VRAM szczyt 2.0 GB | GPU-Util max 77% | E3/1080p_gpu.json
+[E3/1080p_dev] START (log: 1080p_dev.log)
+[E3/1080p_dev] OK 53 s | profil dev (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 9% | E3/1080p_dev.json
+[E3/4k_gpu] START (log: 4k_gpu.log)
+[E3/4k_gpu] OK 320 s | profil gpu (zgodne) | VRAM szczyt 2.3 GB | GPU-Util max 53% | E3/4k_gpu.json
+[E3/4k_dev] START (log: 4k_dev.log)
+[E3/4k_dev] OK 184 s | profil dev (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 6% | E3/4k_dev.json
+E3 pipeline (RTF = czas / czas próbki):
+   720p gpu: RTF 3.96, 138 s -> 546.5 s, 30 min -> 7128.0 s | GPU-Util śr/max 26.1/51.0%, CPU śr/max 48.9/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.38 s, split 1.12 s, video 74.28 s, audio 2.5 s, mux 0.92 s
+   720p dev: RTF 1.89, 138 s -> 260.8 s, 30 min -> 3402.0 s | GPU-Util śr/max 0.7/10.0%, CPU śr/max 77.9/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.32 s, split 0.95 s, video 25.44 s, audio 10.04 s, mux 1.09 s
+  1080p gpu: RTF 5.78, 138 s -> 797.6 s, 30 min -> 10404.0 s | GPU-Util śr/max 22.7/77.0%, CPU śr/max 32.0/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.44 s, split 1.21 s, video 108.77 s, audio 2.12 s, mux 3.14 s
+  1080p dev: RTF 2.29, 138 s -> 316.0 s, 30 min -> 4122.0 s | GPU-Util śr/max 0.2/9.0%, CPU śr/max 77.5/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.36 s, split 1.07 s, video 35.05 s, audio 8.5 s, mux 0.92 s
+     4k gpu: RTF 15.03, 138 s -> 2074.1 s, 30 min -> 27054.0 s | GPU-Util śr/max 24.8/53.0%, CPU śr/max 25.4/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.41 s, split 1.0 s, video 296.57 s, audio 1.86 s, mux 0.83 s
+     4k dev: RTF 8.25, 138 s -> 1138.5 s, 30 min -> 14850.0 s | GPU-Util śr/max 0.1/6.0%, CPU śr/max 74.0/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.34 s, split 1.03 s, video 154.51 s, audio 8.28 s, mux 0.91 s
+  Podsumowanie: etap (profil gpu) ograniczony przez: niejednoznaczne
+[E4/naraz_small] START (log: naraz_small.log)
+[E4/naraz_small] OK 19 s | profil gpu (zgodne) | VRAM szczyt 2.7 GB | GPU-Util max 84% | E4/naraz_small.json
+[E4/sekw_small] START (log: sekw_small.log)
+[E4/sekw_small] OK 24 s | profil gpu (zgodne) | VRAM szczyt 2.0 GB | GPU-Util max 49% | E4/sekw_small.json
+[E4/naraz_medium] START (log: naraz_medium.log)
+[E4/naraz_medium] OK 52 s | profil gpu (zgodne) | VRAM szczyt 3.0 GB | GPU-Util max 43% | E4/naraz_medium.json
+[E4/sekw_medium] START (log: sekw_medium.log)
+[E4/sekw_medium] OK 20 s | profil gpu (zgodne) | VRAM szczyt 2.2 GB | GPU-Util max 35% | E4/sekw_medium.json
+[E4/naraz_large-v3] START (log: naraz_large-v3.log)
+[E4/naraz_large-v3] OK 179 s | profil gpu (zgodne) | VRAM szczyt 4.2 GB | GPU-Util max 37% | E4/naraz_large-v3.json
+[E4/sekw_large-v3] START (log: sekw_large-v3.log)
+[E4/sekw_large-v3] OK 23 s | profil gpu (zgodne) | VRAM szczyt 2.7 GB | GPU-Util max 77% | E4/sekw_large-v3.json
+E4 VRAM (YuNet + tablice + tekst + Whisper int8_float16):
+  whisper small, dwa procesy naraz: szczyt 2974 MB, mieści się w 8 GB: tak
+  whisper small, sekwencyjnie: szczyt 2172 MB, mieści się w 8 GB: tak
+  whisper medium, dwa procesy naraz: szczyt 3449 MB, mieści się w 8 GB: tak
+  whisper medium, sekwencyjnie: szczyt 2640 MB, mieści się w 8 GB: tak
+  whisper large-v3, dwa procesy naraz: szczyt 4543 MB, mieści się w 8 GB: tak
+  whisper large-v3, sekwencyjnie: szczyt 3699 MB, mieści się w 8 GB: tak
+[E5/bench_n] START (log: bench_n.log)
+[E5/bench_n] OK 220 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 46% | E5/bench_n.json
+[E5/pp4av_baseline] START (log: pp4av_baseline.log)
+[E5/pp4av_baseline] OK 20 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 40% | E5/pp4av_baseline.json
+[E5/pp4av_profil] START (log: pp4av_profil.log)
+[E5/pp4av_profil] OK 99 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 48% | E5/pp4av_profil.json
+E5 kafelki (ms na obraz: mediana / p95; VRAM szczyt karty):
+  baseline 720p N=1: 27.98 / 29.98 ms, VRAM 1513 MB
+  baseline 720p N=3: 28.72 / 32.87 ms, VRAM 1513 MB
+  baseline 720p N=5: 29.02 / 38.16 ms, VRAM 1518 MB
+  baseline 720p N=10: 29.73 / 38.34 ms, VRAM 1519 MB
+  profil 720p N=1: 206.6 / 227.41 ms, VRAM 1521 MB
+  profil 720p N=3: 34.43 / 248.89 ms, VRAM 1518 MB
+  profil 720p N=5: 30.82 / 217.06 ms, VRAM 1518 MB
+  profil 720p N=10: 29.1 / 202.87 ms, VRAM 1518 MB
+  baseline 1080p N=1: 30.45 / 46.1 ms, VRAM 1516 MB
+  baseline 1080p N=3: 29.99 / 36.12 ms, VRAM 1516 MB
+  baseline 1080p N=5: 30.12 / 39.11 ms, VRAM 1516 MB
+  baseline 1080p N=10: 29.68 / 35.23 ms, VRAM 1515 MB
+  profil 1080p N=1: 266.92 / 304.52 ms, VRAM 1514 MB
+  profil 1080p N=3: 31.58 / 289.68 ms, VRAM 1520 MB
+  profil 1080p N=5: 30.95 / 275.65 ms, VRAM 1522 MB
+  profil 1080p N=10: 30.11 / 272.88 ms, VRAM 1522 MB
+  baseline 2160p N=1: 30.43 / 41.71 ms, VRAM 1519 MB
+  baseline 2160p N=3: 31.01 / 39.74 ms, VRAM 1519 MB
+  baseline 2160p N=5: 30.37 / 33.71 ms, VRAM 1519 MB
+  baseline 2160p N=10: 31.81 / 35.47 ms, VRAM 1519 MB
+  profil 2160p N=1: 1235.89 / 1320.15 ms, VRAM 1522 MB
+  profil 2160p N=3: 31.53 / 1277.61 ms, VRAM 1522 MB
+  profil 2160p N=5: 31.26 / 1262.79 ms, VRAM 1521 MB
+  profil 2160p N=10: 31.0 / 1229.01 ms, VRAM 1515 MB
+  narzut kafelków 720p N=1: x7.38
+  narzut kafelków 720p N=3: x1.2
+  narzut kafelków 720p N=5: x1.06
+  narzut kafelków 720p N=10: x0.98
+  narzut kafelków 1080p N=1: x8.77
+  narzut kafelków 1080p N=3: x1.05
+  narzut kafelków 1080p N=5: x1.03
+  narzut kafelków 1080p N=10: x1.01
+  narzut kafelków 2160p N=1: x40.61
+  narzut kafelków 2160p N=3: x1.02
+  narzut kafelków 2160p N=5: x1.03
+  narzut kafelków 2160p N=10: x0.97
+[E6/pp4av_off] START (log: pp4av_off.log)
+[E6/pp4av_off] OK 232 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 59% | E6/pp4av_off.json
+[E6/pp4av_off_protocol] START (log: pp4av_off_protocol.log)
+[E6/pp4av_off_protocol] OK 4 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 29% | E6/pp4av_off_protocol.json
+[E6/pp4av_off_progi] START (log: pp4av_off_progi.log)
+[E6/pp4av_off_progi] OK 3 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/pp4av_off_progi.json
+[E6/pp4av_profile] START (log: pp4av_profile.log)
+[E6/pp4av_profile] OK 880 s | profil gpu (zgodne) | VRAM szczyt 1.4 GB | GPU-Util max 55% | E6/pp4av_profile.json
+[E6/pp4av_profile_protocol] START (log: pp4av_profile_protocol.log)
+[E6/pp4av_profile_protocol] OK 3 s | profil n/d (n/d) | VRAM szczyt 1.1 GB | GPU-Util max 23% | E6/pp4av_profile_protocol.json
+[E6/pp4av_profile_progi] START (log: pp4av_profile_progi.log)
+[E6/pp4av_profile_progi] OK 4 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/pp4av_profile_progi.json
+[E6/wider_face_val_off] START (log: wider_face_val_off.log)
+[E6/wider_face_val_off] OK 66 s | profil gpu (zgodne) | VRAM szczyt 1.2 GB | GPU-Util max 50% | E6/wider_face_val_off.json
+[E6/wider_face_val_off_protocol] START (log: wider_face_val_off_protocol.log)
+[E6/wider_face_val_off_protocol] OK 6 s | profil n/d (n/d) | VRAM szczyt 1.1 GB | GPU-Util max 0% | E6/wider_face_val_off_protocol.json
+[E6/wider_face_val_off_progi] START (log: wider_face_val_off_progi.log)
+[E6/wider_face_val_off_progi] OK 41 s | profil n/d (n/d) | VRAM szczyt 1.1 GB | GPU-Util max 5% | E6/wider_face_val_off_progi.json
+[E6/wider_face_val_profile] START (log: wider_face_val_profile.log)
+[E6/wider_face_val_profile] OK 57 s | profil gpu (zgodne) | VRAM szczyt 1.2 GB | GPU-Util max 48% | E6/wider_face_val_profile.json
+[E6/wider_face_val_profile_protocol] START (log: wider_face_val_profile_protocol.log)
+[E6/wider_face_val_profile_protocol] OK 5 s | profil n/d (n/d) | VRAM szczyt 1.1 GB | GPU-Util max 1% | E6/wider_face_val_profile_protocol.json
+[E6/wider_face_val_profile_progi] START (log: wider_face_val_profile_progi.log)
+[E6/wider_face_val_profile_progi] OK 44 s | profil n/d (n/d) | VRAM szczyt 1.1 GB | GPU-Util max 1% | E6/wider_face_val_profile_progi.json
+[E6/textocr_off] START (log: textocr_off.log)
+[E6/textocr_off] OK 336 s | profil gpu (zgodne) | VRAM szczyt 2.2 GB | GPU-Util max 71% | E6/textocr_off.json
+[E6/textocr_off_protocol] START (log: textocr_off_protocol.log)
+[E6/textocr_off_protocol] OK 19 s | profil n/d (n/d) | VRAM szczyt 1.1 GB | GPU-Util max 0% | E6/textocr_off_protocol.json
+[E6/textocr_off_progi] START (log: textocr_off_progi.log)
+[E6/textocr_off_progi] OK 49 s | profil n/d (n/d) | VRAM szczyt 1.1 GB | GPU-Util max 0% | E6/textocr_off_progi.json
+[E6/textocr_profile] START (log: textocr_profile.log)
+[E6/textocr_profile] OK 308 s | profil gpu (zgodne) | VRAM szczyt 2.2 GB | GPU-Util max 68% | E6/textocr_profile.json
+[E6/textocr_profile_protocol] START (log: textocr_profile_protocol.log)
+[E6/textocr_profile_protocol] OK 11 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 2% | E6/textocr_profile_protocol.json
+[E6/textocr_profile_progi] START (log: textocr_profile_progi.log)
+[E6/textocr_profile_progi] BLAD 0 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 0% | E6/textocr_profile_progi.json
+E6 ewaluacje (obrazy w JSONL, próg zapisu 0,05):
+  pp4av_off: 3203 obrazów w JSONL
+  pp4av_profile: 3203 obrazów w JSONL
+  wider_face_val_off: 3226 obrazów w JSONL
+  wider_face_val_profile: 3226 obrazów w JSONL
+  textocr_off: 3124 obrazów w JSONL
+  textocr_profile: 3124 obrazów w JSONL
+  tabela protokołu: 198 wierszy (E6/tabela.md)
+  progi wybrane na dev pp4av_off: {'face': 0.3, 'plate': 0.1}
+  progi wybrane na dev pp4av_profile: {'face': 0.4, 'plate': 0.4}
+  progi wybrane na dev wider_face_val_off: {'face': 0.5}
+  progi wybrane na dev wider_face_val_profile: {'face': 0.5}
+  progi wybrane na dev textocr_off: {'text': 0.8}
+[E7/modele] START (log: modele.log)
+[E0/doctor] POMINIETY (wznowienie)
+[E0/nvidia_smi] POMINIETY (wznowienie)
+[E0/cuda_sesje] POMINIETY (wznowienie)
+[E0/ffmpeg_nv] POMINIETY (wznowienie)
+[E0/dysk] POMINIETY (wznowienie)
+[E0/zbiory] POMINIETY (wznowienie)
+[E1/gpu] POMINIETY (wznowienie)
+[E1/cpu] POMINIETY (wznowienie)
+E1 GPU kontra CPU (kl./s):
+    720p twarze (YuNet): GPU 16.34, CPU 17.38, x0.94, VRAM 62 MB  <-- ALARM
+    720p tablice (YOLOv9): GPU 4.87, CPU 1.06, x4.61, VRAM 150 MB
+    720p tekst (PP-OCRv3): GPU 18.22, CPU 5.5, x3.31, VRAM 278 MB
+   1080p twarze (YuNet): GPU 11.85, CPU 7.93, x1.49, VRAM 50 MB  <-- ALARM
+   1080p tablice (YOLOv9): GPU 3.99, CPU 0.93, x4.29, VRAM 144 MB
+   1080p tekst (PP-OCRv3): GPU 2.02, CPU 1.65, x1.22, VRAM 530 MB  <-- ALARM
+      4k twarze (YuNet): GPU 2.12, CPU 2.09, x1.01, VRAM 54 MB  <-- ALARM
+      4k tablice (YOLOv9): GPU 0.7, CPU 0.19, x3.74, VRAM 149 MB
+      4k tekst (PP-OCRv3): GPU 1.26, CPU 0.37, x3.36, VRAM 530 MB
+ALARM E1: 720p twarze (YuNet): GPU 0.94x < 2x CPU
+ALARM E1: 1080p twarze (YuNet): GPU 1.49x < 2x CPU
+ALARM E1: 1080p tekst (PP-OCRv3): GPU 1.22x < 2x CPU
+ALARM E1: 4k twarze (YuNet): GPU 1.01x < 2x CPU
+[E2/codec] POMINIETY (wznowienie)
+E2 ffmpeg (fps całego fragmentu, GPU kontra CPU):
+  720p (zmniejszenie): dekodowanie cuvid 653.32 vs CPU 883.84 (x0.74); kodowanie nvenc 469.86 vs x264 250.57 (x1.88)
+  1080p (brak): dekodowanie cuvid 463.36 vs CPU 549.43 (x0.84); kodowanie nvenc 283.67 vs x264 126.27 (x2.25)
+  2160p (powiekszenie (syntetyczne)): dekodowanie cuvid 177.2 vs CPU 191.01 (x0.93); kodowanie nvenc 86.81 vs x264 32.71 (x2.65)
+2160p: skalowanie syntetyczne (powiększenie)
+[E3/720p_gpu] POMINIETY (wznowienie)
+[E3/720p_dev] POMINIETY (wznowienie)
+[E3/1080p_gpu] POMINIETY (wznowienie)
+[E3/1080p_dev] POMINIETY (wznowienie)
+[E3/4k_gpu] POMINIETY (wznowienie)
+[E3/4k_dev] POMINIETY (wznowienie)
+E3 pipeline (RTF = czas / czas próbki):
+   720p gpu: RTF 3.96, 138 s -> 546.5 s, 30 min -> 7128.0 s | GPU-Util śr/max 26.1/51.0%, CPU śr/max 48.9/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.38 s, split 1.12 s, video 74.28 s, audio 2.5 s, mux 0.92 s
+   720p dev: RTF 1.89, 138 s -> 260.8 s, 30 min -> 3402.0 s | GPU-Util śr/max 0.7/10.0%, CPU śr/max 77.9/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.32 s, split 0.95 s, video 25.44 s, audio 10.04 s, mux 1.09 s
+  1080p gpu: RTF 5.78, 138 s -> 797.6 s, 30 min -> 10404.0 s | GPU-Util śr/max 22.7/77.0%, CPU śr/max 32.0/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.44 s, split 1.21 s, video 108.77 s, audio 2.12 s, mux 3.14 s
+  1080p dev: RTF 2.29, 138 s -> 316.0 s, 30 min -> 4122.0 s | GPU-Util śr/max 0.2/9.0%, CPU śr/max 77.5/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.36 s, split 1.07 s, video 35.05 s, audio 8.5 s, mux 0.92 s
+     4k gpu: RTF 15.03, 138 s -> 2074.1 s, 30 min -> 27054.0 s | GPU-Util śr/max 24.8/53.0%, CPU śr/max 25.4/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.41 s, split 1.0 s, video 296.57 s, audio 1.86 s, mux 0.83 s
+     4k dev: RTF 8.25, 138 s -> 1138.5 s, 30 min -> 14850.0 s | GPU-Util śr/max 0.1/6.0%, CPU śr/max 74.0/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.34 s, split 1.03 s, video 154.51 s, audio 8.28 s, mux 0.91 s
+  Podsumowanie: etap (profil gpu) ograniczony przez: niejednoznaczne
+[E4/naraz_small] POMINIETY (wznowienie)
+[E4/sekw_small] POMINIETY (wznowienie)
+[E4/naraz_medium] POMINIETY (wznowienie)
+[E4/sekw_medium] POMINIETY (wznowienie)
+[E4/naraz_large-v3] POMINIETY (wznowienie)
+[E4/sekw_large-v3] POMINIETY (wznowienie)
+E4 VRAM (YuNet + tablice + tekst + Whisper int8_float16):
+  whisper small, dwa procesy naraz: szczyt 2974 MB, mieści się w 8 GB: tak
+  whisper small, sekwencyjnie: szczyt 2172 MB, mieści się w 8 GB: tak
+  whisper medium, dwa procesy naraz: szczyt 3449 MB, mieści się w 8 GB: tak
+  whisper medium, sekwencyjnie: szczyt 2640 MB, mieści się w 8 GB: tak
+  whisper large-v3, dwa procesy naraz: szczyt 4543 MB, mieści się w 8 GB: tak
+  whisper large-v3, sekwencyjnie: szczyt 3699 MB, mieści się w 8 GB: tak
+[E5/bench_n] POMINIETY (wznowienie)
+[E5/pp4av_baseline] POMINIETY (wznowienie)
+[E5/pp4av_profil] POMINIETY (wznowienie)
+E5 kafelki (ms na obraz: mediana / p95; VRAM szczyt karty):
+  baseline 720p N=1: 27.98 / 29.98 ms, VRAM 1513 MB
+  baseline 720p N=3: 28.72 / 32.87 ms, VRAM 1513 MB
+  baseline 720p N=5: 29.02 / 38.16 ms, VRAM 1518 MB
+  baseline 720p N=10: 29.73 / 38.34 ms, VRAM 1519 MB
+  profil 720p N=1: 206.6 / 227.41 ms, VRAM 1521 MB
+  profil 720p N=3: 34.43 / 248.89 ms, VRAM 1518 MB
+  profil 720p N=5: 30.82 / 217.06 ms, VRAM 1518 MB
+  profil 720p N=10: 29.1 / 202.87 ms, VRAM 1518 MB
+  baseline 1080p N=1: 30.45 / 46.1 ms, VRAM 1516 MB
+  baseline 1080p N=3: 29.99 / 36.12 ms, VRAM 1516 MB
+  baseline 1080p N=5: 30.12 / 39.11 ms, VRAM 1516 MB
+  baseline 1080p N=10: 29.68 / 35.23 ms, VRAM 1515 MB
+  profil 1080p N=1: 266.92 / 304.52 ms, VRAM 1514 MB
+  profil 1080p N=3: 31.58 / 289.68 ms, VRAM 1520 MB
+  profil 1080p N=5: 30.95 / 275.65 ms, VRAM 1522 MB
+  profil 1080p N=10: 30.11 / 272.88 ms, VRAM 1522 MB
+  baseline 2160p N=1: 30.43 / 41.71 ms, VRAM 1519 MB
+  baseline 2160p N=3: 31.01 / 39.74 ms, VRAM 1519 MB
+  baseline 2160p N=5: 30.37 / 33.71 ms, VRAM 1519 MB
+  baseline 2160p N=10: 31.81 / 35.47 ms, VRAM 1519 MB
+  profil 2160p N=1: 1235.89 / 1320.15 ms, VRAM 1522 MB
+  profil 2160p N=3: 31.53 / 1277.61 ms, VRAM 1522 MB
+  profil 2160p N=5: 31.26 / 1262.79 ms, VRAM 1521 MB
+  profil 2160p N=10: 31.0 / 1229.01 ms, VRAM 1515 MB
+  narzut kafelków 720p N=1: x7.38
+  narzut kafelków 720p N=3: x1.2
+  narzut kafelków 720p N=5: x1.06
+  narzut kafelków 720p N=10: x0.98
+  narzut kafelków 1080p N=1: x8.77
+  narzut kafelków 1080p N=3: x1.05
+  narzut kafelków 1080p N=5: x1.03
+  narzut kafelków 1080p N=10: x1.01
+  narzut kafelków 2160p N=1: x40.61
+  narzut kafelków 2160p N=3: x1.02
+  narzut kafelków 2160p N=5: x1.03
+  narzut kafelków 2160p N=10: x0.97
+[E6/pp4av_off] POMINIETY (wznowienie)
+[E6/pp4av_off_protocol] POMINIETY (wznowienie)
+[E6/pp4av_off_progi] POMINIETY (wznowienie)
+[E6/pp4av_profile] POMINIETY (wznowienie)
+[E6/pp4av_profile_protocol] POMINIETY (wznowienie)
+[E6/pp4av_profile_progi] POMINIETY (wznowienie)
+[E6/wider_face_val_off] POMINIETY (wznowienie)
+[E6/wider_face_val_off_protocol] POMINIETY (wznowienie)
+[E6/wider_face_val_off_progi] POMINIETY (wznowienie)
+[E6/wider_face_val_profile] POMINIETY (wznowienie)
+[E6/wider_face_val_profile_protocol] POMINIETY (wznowienie)
+[E6/wider_face_val_profile_progi] POMINIETY (wznowienie)
+[E6/textocr_off] POMINIETY (wznowienie)
+[E6/textocr_off_protocol] POMINIETY (wznowienie)
+[E6/textocr_off_progi] POMINIETY (wznowienie)
+[E6/textocr_profile] POMINIETY (wznowienie)
+[E6/textocr_profile_protocol] POMINIETY (wznowienie)
+[E6/textocr_profile_progi] START (log: textocr_profile_progi.log)
+[E6/textocr_profile_progi] OK 46 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 11% | E6/textocr_profile_progi.json
+E6 ewaluacje (obrazy w JSONL, próg zapisu 0,05):
+  pp4av_off: 3203 obrazów w JSONL
+  pp4av_profile: 3203 obrazów w JSONL
+  wider_face_val_off: 3226 obrazów w JSONL
+  wider_face_val_profile: 3226 obrazów w JSONL
+  textocr_off: 3124 obrazów w JSONL
+  textocr_profile: 3124 obrazów w JSONL
+  tabela protokołu: 198 wierszy (E6/tabela.md)
+  progi wybrane na dev pp4av_off: {'face': 0.3, 'plate': 0.1}
+  progi wybrane na dev pp4av_profile: {'face': 0.4, 'plate': 0.4}
+  progi wybrane na dev wider_face_val_off: {'face': 0.5}
+  progi wybrane na dev wider_face_val_profile: {'face': 0.5}
+  progi wybrane na dev textocr_off: {'text': 0.8}
+  progi wybrane na dev textocr_profile: {'text': 0.8}
+[E7/modele] START (log: modele.log)
+[E7/modele] OK 15 s | profil n/d (n/d) | VRAM szczyt 1.0 GB | GPU-Util max 4% | E7/modele.json
+[E7/pl_base] START (log: pl_base.log)
+[E7/pl_base] BLAD 5 s | profil gpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 1% | E7/pl_base.json
+[E7/pl_small] START (log: pl_small.log)
+[E7/pl_small] BLAD 5 s | profil gpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 0% | E7/pl_small.json
+[E7/pl_medium] START (log: pl_medium.log)
+[E7/pl_medium] BLAD 7 s | profil gpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 6% | E7/pl_medium.json
+[E7/pl_large-v3] START (log: pl_large-v3.log)
+[E7/pl_large-v3] BLAD 10 s | profil gpu (zgodne) | VRAM szczyt 2.9 GB | GPU-Util max 6% | E7/pl_large-v3.json
+[E7/en_base] START (log: en_base.log)
+[E7/en_base] BLAD 4 s | profil gpu (zgodne) | VRAM szczyt 1.0 GB | GPU-Util max 7% | E7/en_base.json
+[E7/en_small] START (log: en_small.log)
+[E7/en_small] BLAD 5 s | profil gpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 7% | E7/en_small.json
+[E7/en_medium] START (log: en_medium.log)
+[E7/en_medium] BLAD 7 s | profil gpu (zgodne) | VRAM szczyt 2.1 GB | GPU-Util max 38% | E7/en_medium.json
+[E7/en_large-v3] START (log: en_large-v3.log)
+[E7/en_large-v3] BLAD 10 s | profil gpu (zgodne) | VRAM szczyt 1.1 GB | GPU-Util max 38% | E7/en_large-v3.json
+E7 WER FLEURS (test, int8_float16):
+  pl base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  pl small: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  pl medium: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  pl large-v3: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en small: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en medium: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en large-v3: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+[E8/video2] START (log: video2.log)
+[E0/doctor] POMINIETY (wznowienie)
+[E0/nvidia_smi] POMINIETY (wznowienie)
+[E0/cuda_sesje] POMINIETY (wznowienie)
+[E0/ffmpeg_nv] POMINIETY (wznowienie)
+[E0/dysk] POMINIETY (wznowienie)
+[E0/zbiory] POMINIETY (wznowienie)
+[E1/gpu] POMINIETY (wznowienie)
+[E1/cpu] POMINIETY (wznowienie)
+E1 GPU kontra CPU (kl./s):
+    720p twarze (YuNet): GPU 16.34, CPU 17.38, x0.94, VRAM 62 MB  <-- ALARM
+    720p tablice (YOLOv9): GPU 4.87, CPU 1.06, x4.61, VRAM 150 MB
+    720p tekst (PP-OCRv3): GPU 18.22, CPU 5.5, x3.31, VRAM 278 MB
+   1080p twarze (YuNet): GPU 11.85, CPU 7.93, x1.49, VRAM 50 MB  <-- ALARM
+   1080p tablice (YOLOv9): GPU 3.99, CPU 0.93, x4.29, VRAM 144 MB
+   1080p tekst (PP-OCRv3): GPU 2.02, CPU 1.65, x1.22, VRAM 530 MB  <-- ALARM
+      4k twarze (YuNet): GPU 2.12, CPU 2.09, x1.01, VRAM 54 MB  <-- ALARM
+      4k tablice (YOLOv9): GPU 0.7, CPU 0.19, x3.74, VRAM 149 MB
+      4k tekst (PP-OCRv3): GPU 1.26, CPU 0.37, x3.36, VRAM 530 MB
+ALARM E1: 720p twarze (YuNet): GPU 0.94x < 2x CPU
+ALARM E1: 1080p twarze (YuNet): GPU 1.49x < 2x CPU
+ALARM E1: 1080p tekst (PP-OCRv3): GPU 1.22x < 2x CPU
+ALARM E1: 4k twarze (YuNet): GPU 1.01x < 2x CPU
+[E2/codec] POMINIETY (wznowienie)
+E2 ffmpeg (fps całego fragmentu, GPU kontra CPU):
+  720p (zmniejszenie): dekodowanie cuvid 653.32 vs CPU 883.84 (x0.74); kodowanie nvenc 469.86 vs x264 250.57 (x1.88)
+  1080p (brak): dekodowanie cuvid 463.36 vs CPU 549.43 (x0.84); kodowanie nvenc 283.67 vs x264 126.27 (x2.25)
+  2160p (powiekszenie (syntetyczne)): dekodowanie cuvid 177.2 vs CPU 191.01 (x0.93); kodowanie nvenc 86.81 vs x264 32.71 (x2.65)
+2160p: skalowanie syntetyczne (powiększenie)
+[E3/720p_gpu] POMINIETY (wznowienie)
+[E3/720p_dev] POMINIETY (wznowienie)
+[E3/1080p_gpu] POMINIETY (wznowienie)
+[E3/1080p_dev] POMINIETY (wznowienie)
+[E3/4k_gpu] POMINIETY (wznowienie)
+[E3/4k_dev] POMINIETY (wznowienie)
+E3 pipeline (RTF = czas / czas próbki):
+   720p gpu: RTF 3.96, 138 s -> 546.5 s, 30 min -> 7128.0 s | GPU-Util śr/max 26.1/51.0%, CPU śr/max 48.9/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.38 s, split 1.12 s, video 74.28 s, audio 2.5 s, mux 0.92 s
+   720p dev: RTF 1.89, 138 s -> 260.8 s, 30 min -> 3402.0 s | GPU-Util śr/max 0.7/10.0%, CPU śr/max 77.9/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.32 s, split 0.95 s, video 25.44 s, audio 10.04 s, mux 1.09 s
+  1080p gpu: RTF 5.78, 138 s -> 797.6 s, 30 min -> 10404.0 s | GPU-Util śr/max 22.7/77.0%, CPU śr/max 32.0/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.44 s, split 1.21 s, video 108.77 s, audio 2.12 s, mux 3.14 s
+  1080p dev: RTF 2.29, 138 s -> 316.0 s, 30 min -> 4122.0 s | GPU-Util śr/max 0.2/9.0%, CPU śr/max 77.5/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.36 s, split 1.07 s, video 35.05 s, audio 8.5 s, mux 0.92 s
+     4k gpu: RTF 15.03, 138 s -> 2074.1 s, 30 min -> 27054.0 s | GPU-Util śr/max 24.8/53.0%, CPU śr/max 25.4/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.41 s, split 1.0 s, video 296.57 s, audio 1.86 s, mux 0.83 s
+     4k dev: RTF 8.25, 138 s -> 1138.5 s, 30 min -> 14850.0 s | GPU-Util śr/max 0.1/6.0%, CPU śr/max 74.0/100.0% | ograniczenie: niejednoznaczne
+         etapy: validate 0.34 s, split 1.03 s, video 154.51 s, audio 8.28 s, mux 0.91 s
+  Podsumowanie: etap (profil gpu) ograniczony przez: niejednoznaczne
+[E4/naraz_small] POMINIETY (wznowienie)
+[E4/sekw_small] POMINIETY (wznowienie)
+[E4/naraz_medium] POMINIETY (wznowienie)
+[E4/sekw_medium] POMINIETY (wznowienie)
+[E4/naraz_large-v3] POMINIETY (wznowienie)
+[E4/sekw_large-v3] POMINIETY (wznowienie)
+E4 VRAM (YuNet + tablice + tekst + Whisper int8_float16):
+  whisper small, dwa procesy naraz: szczyt 2974 MB, mieści się w 8 GB: tak
+  whisper small, sekwencyjnie: szczyt 2172 MB, mieści się w 8 GB: tak
+  whisper medium, dwa procesy naraz: szczyt 3449 MB, mieści się w 8 GB: tak
+  whisper medium, sekwencyjnie: szczyt 2640 MB, mieści się w 8 GB: tak
+  whisper large-v3, dwa procesy naraz: szczyt 4543 MB, mieści się w 8 GB: tak
+  whisper large-v3, sekwencyjnie: szczyt 3699 MB, mieści się w 8 GB: tak
+[E5/bench_n] POMINIETY (wznowienie)
+[E5/pp4av_baseline] POMINIETY (wznowienie)
+[E5/pp4av_profil] POMINIETY (wznowienie)
+E5 kafelki (ms na obraz: mediana / p95; VRAM szczyt karty):
+  baseline 720p N=1: 27.98 / 29.98 ms, VRAM 1513 MB
+  baseline 720p N=3: 28.72 / 32.87 ms, VRAM 1513 MB
+  baseline 720p N=5: 29.02 / 38.16 ms, VRAM 1518 MB
+  baseline 720p N=10: 29.73 / 38.34 ms, VRAM 1519 MB
+  profil 720p N=1: 206.6 / 227.41 ms, VRAM 1521 MB
+  profil 720p N=3: 34.43 / 248.89 ms, VRAM 1518 MB
+  profil 720p N=5: 30.82 / 217.06 ms, VRAM 1518 MB
+  profil 720p N=10: 29.1 / 202.87 ms, VRAM 1518 MB
+  baseline 1080p N=1: 30.45 / 46.1 ms, VRAM 1516 MB
+  baseline 1080p N=3: 29.99 / 36.12 ms, VRAM 1516 MB
+  baseline 1080p N=5: 30.12 / 39.11 ms, VRAM 1516 MB
+  baseline 1080p N=10: 29.68 / 35.23 ms, VRAM 1515 MB
+  profil 1080p N=1: 266.92 / 304.52 ms, VRAM 1514 MB
+  profil 1080p N=3: 31.58 / 289.68 ms, VRAM 1520 MB
+  profil 1080p N=5: 30.95 / 275.65 ms, VRAM 1522 MB
+  profil 1080p N=10: 30.11 / 272.88 ms, VRAM 1522 MB
+  baseline 2160p N=1: 30.43 / 41.71 ms, VRAM 1519 MB
+  baseline 2160p N=3: 31.01 / 39.74 ms, VRAM 1519 MB
+  baseline 2160p N=5: 30.37 / 33.71 ms, VRAM 1519 MB
+  baseline 2160p N=10: 31.81 / 35.47 ms, VRAM 1519 MB
+  profil 2160p N=1: 1235.89 / 1320.15 ms, VRAM 1522 MB
+  profil 2160p N=3: 31.53 / 1277.61 ms, VRAM 1522 MB
+  profil 2160p N=5: 31.26 / 1262.79 ms, VRAM 1521 MB
+  profil 2160p N=10: 31.0 / 1229.01 ms, VRAM 1515 MB
+  narzut kafelków 720p N=1: x7.38
+  narzut kafelków 720p N=3: x1.2
+  narzut kafelków 720p N=5: x1.06
+  narzut kafelków 720p N=10: x0.98
+  narzut kafelków 1080p N=1: x8.77
+  narzut kafelków 1080p N=3: x1.05
+  narzut kafelków 1080p N=5: x1.03
+  narzut kafelków 1080p N=10: x1.01
+  narzut kafelków 2160p N=1: x40.61
+  narzut kafelków 2160p N=3: x1.02
+  narzut kafelków 2160p N=5: x1.03
+  narzut kafelków 2160p N=10: x0.97
+[E6/pp4av_off] POMINIETY (wznowienie)
+[E6/pp4av_off_protocol] POMINIETY (wznowienie)
+[E6/pp4av_off_progi] POMINIETY (wznowienie)
+[E6/pp4av_profile] POMINIETY (wznowienie)
+[E6/pp4av_profile_protocol] POMINIETY (wznowienie)
+[E6/pp4av_profile_progi] POMINIETY (wznowienie)
+[E6/wider_face_val_off] POMINIETY (wznowienie)
+[E6/wider_face_val_off_protocol] POMINIETY (wznowienie)
+[E6/wider_face_val_off_progi] POMINIETY (wznowienie)
+[E6/wider_face_val_profile] POMINIETY (wznowienie)
+[E6/wider_face_val_profile_protocol] POMINIETY (wznowienie)
+[E6/wider_face_val_profile_progi] POMINIETY (wznowienie)
+[E6/textocr_off] POMINIETY (wznowienie)
+[E6/textocr_off_protocol] POMINIETY (wznowienie)
+[E6/textocr_off_progi] POMINIETY (wznowienie)
+[E6/textocr_profile] POMINIETY (wznowienie)
+[E6/textocr_profile_protocol] POMINIETY (wznowienie)
+[E6/textocr_profile_progi] POMINIETY (wznowienie)
+E6 ewaluacje (obrazy w JSONL, próg zapisu 0,05):
+  pp4av_off: 3203 obrazów w JSONL
+  pp4av_profile: 3203 obrazów w JSONL
+  wider_face_val_off: 3226 obrazów w JSONL
+  wider_face_val_profile: 3226 obrazów w JSONL
+  textocr_off: 3124 obrazów w JSONL
+  textocr_profile: 3124 obrazów w JSONL
+  tabela protokołu: 198 wierszy (E6/tabela.md)
+  progi wybrane na dev pp4av_off: {'face': 0.3, 'plate': 0.1}
+  progi wybrane na dev pp4av_profile: {'face': 0.4, 'plate': 0.4}
+  progi wybrane na dev wider_face_val_off: {'face': 0.5}
+  progi wybrane na dev wider_face_val_profile: {'face': 0.5}
+  progi wybrane na dev textocr_off: {'text': 0.8}
+  progi wybrane na dev textocr_profile: {'text': 0.8}
+[E7/modele] POMINIETY (wznowienie)
+[E7/pl_base] START (log: pl_base.log)
+[E7/pl_base] OK 155 s | profil gpu (zgodne) | VRAM szczyt 1.3 GB | GPU-Util max 45% | E7/pl_base.json
+[E7/pl_small] START (log: pl_small.log)
+[E7/pl_small] OK 288 s | profil gpu (zgodne) | VRAM szczyt 1.6 GB | GPU-Util max 63% | E7/pl_small.json
+[E7/pl_medium] START (log: pl_medium.log)
+[E7/pl_medium] OK 563 s | profil gpu (zgodne) | VRAM szczyt 2.3 GB | GPU-Util max 96% | E7/pl_medium.json
+[E7/pl_large-v3] START (log: pl_large-v3.log)
+[E7/pl_large-v3] OK 736 s | profil gpu (zgodne) | VRAM szczyt 3.4 GB | GPU-Util max 100% | E7/pl_large-v3.json
+[E7/en_base] START (log: en_base.log)
+[E7/en_base] OK 101 s | profil gpu (zgodne) | VRAM szczyt 1.4 GB | GPU-Util max 47% | E7/en_base.json
+[E7/en_small] START (log: en_small.log)
+[E7/en_small] OK 170 s | profil gpu (zgodne) | VRAM szczyt 1.6 GB | GPU-Util max 61% | E7/en_small.json
+[E7/en_medium] START (log: en_medium.log)
+[E7/en_medium] OK 328 s | profil gpu (zgodne) | VRAM szczyt 2.3 GB | GPU-Util max 96% | E7/en_medium.json
+[E7/en_large-v3] START (log: en_large-v3.log)
+[E7/en_large-v3] OK 442 s | profil gpu (zgodne) | VRAM szczyt 3.4 GB | GPU-Util max 100% | E7/en_large-v3.json
+E7 WER FLEURS (test, int8_float16):
+  pl base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  pl small: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  pl medium: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  pl large-v3: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en small: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en medium: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+  en large-v3: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d
+[E8/video2] START (log: video2.log)
+[E8/video2] OK 667 s | profil gpu (zgodne) | VRAM szczyt 2.1 GB | GPU-Util max 58% | E8/video2.json
+[E8/video1] START (log: video1.log)
+[E8/video1] OK 205 s | profil gpu (zgodne) | VRAM szczyt 2.1 GB | GPU-Util max 81% | E8/video1.json
+[E8/restore] START (log: restore.log)
+[E8/restore] OK 1561 s | profil gpu (zgodne) | VRAM szczyt 2.1 GB | GPU-Util max 54% | E8/restore.json
+[E8/audio_30min] START (log: audio_30min.log)
+[E8/audio_30min] OK 74 s | profil gpu (zgodne) | VRAM szczyt 2.1 GB | GPU-Util max 63% | E8/audio_30min.json
+E8 pełne nagrania:
+  video2: razem 665.19 s, RTF 4.8, detekcje {'face': 442, 'plate': 356, 'text': 2172, 'speech_pii': 2}, warnings 0 {}
+    etapy: validate 0.09 s, split 0.93 s, video 655.9 s, audio 5.97 s, mux 2.3 s
+  video1: razem 202.84 s, RTF 1.57, detekcje {'face': 67, 'plate': 93, 'text': 391}, warnings 0 {}
+    etapy: validate 0.07 s, split 1.16 s, video 192.48 s, audio 6.95 s, mux 2.18 s
+  restore_original: 107.57 s, warnings 0 {}
+  audio 1799.57 s: czas 71.08 s, ASR 70.92 s, RTF 0.039
+  warnings łącznie: 0, typy {}
+[E9/wagi] START (log: wagi.log)
+[E9/wagi] BLAD 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E9/wagi.json
+[E9/bench] POMINIETY | wymagany krok nie przeszedł: wagi
+[E9/wagi] START (log: wagi.log)
+[E9/wagi] OK 0 s | profil n/d (n/d) | VRAM szczyt n/d | GPU-Util max n/d | E9/wagi.json
+[E9/bench] START (log: bench.log)
+[E9/bench] OK 51 s | profil gpu (zgodne) | VRAM szczyt 4.3 GB | GPU-Util max 64% | E9/bench.json
+E9 koszt detektorów twarzy (RTX, ms/obraz mediana; VRAM szczyt ponad start):
+  yunet a 720p: 8.14 ms (śr. 8.45), kafelki 0, VRAM 175 MiB
+  yunet a 1080p: 8.31 ms (śr. 8.74), kafelki 0, VRAM 175 MiB
+  yunet a 4K: 7.26 ms (śr. 7.32), kafelki 0, VRAM 175 MiB
+  yunet c 720p: 57.62 ms (śr. 59.15), kafelki 6, VRAM 54 MiB
+  yunet c 1080p: 72.74 ms (śr. 75.3), kafelki 8, VRAM 54 MiB
+  yunet c 4K: 360.83 ms (śr. 361.55), kafelki 40, VRAM 54 MiB
+  scrfd10g a 720p: 13.87 ms (śr. 13.21), kafelki 0, VRAM 142 MiB
+  scrfd10g a 1080p: 9.78 ms (śr. 10.05), kafelki 0, VRAM 142 MiB
+  scrfd10g a 4K: 9.99 ms (śr. 10.03), kafelki 0, VRAM 142 MiB
+  scrfd10g b 720p: 20.23 ms (śr. 20.39), kafelki 0, VRAM 2947 MiB
+  scrfd10g b 1080p: 44.79 ms (śr. 44.41), kafelki 0, VRAM 2947 MiB
+  scrfd10g b 4K: 154.05 ms (śr. 153.69), kafelki 0, VRAM 2947 MiB
+  scrfd10g c 720p: 77.88 ms (śr. 78.3), kafelki 6, VRAM 142 MiB
+  scrfd10g c 1080p: 99.1 ms (śr. 100.67), kafelki 8, VRAM 142 MiB
+  scrfd10g c 4K: 416.64 ms (śr. 419.28), kafelki 40, VRAM 142 MiB
+  budżet 1080p ≤ 100 ms, yunet_a: tak (8.31 ms)
+  budżet 1080p ≤ 100 ms, yunet_c: tak (72.74 ms)
+  budżet 1080p ≤ 100 ms, scrfd10g_a: tak (9.78 ms)
+  budżet 1080p ≤ 100 ms, scrfd10g_b: tak (44.79 ms)
+  budżet 1080p ≤ 100 ms, scrfd10g_c: tak (99.1 ms)
+E9: wagi SCRFD tylko do badań niekomercyjnych (nie wdrażać bez licencji)

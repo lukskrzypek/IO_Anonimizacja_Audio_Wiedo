@@ -1,0 +1,83 @@
+{
+  "status": "blad",
+  "etap": "E7",
+  "krok": "pl_base",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "gpu",
+    "profil_faktyczny": "gpu",
+    "actual_profile": {
+      "zadany": "gpu",
+      "urzadzenie": "cuda",
+      "ort": {},
+      "ctranslate2": {
+        "device": "cuda",
+        "compute_type": "int8_float16",
+        "cuda_device_count": 1
+      },
+      "wersje": {
+        "onnxruntime": "1.26.0",
+        "ctranslate2": "4.9.2",
+        "python": "3.13.17"
+      }
+    },
+    "kontrola_krzyzowa": {
+      "wynik": "zgodne",
+      "liczba_probek": 6,
+      "vram_przyrost_mb": 218.0,
+      "vram_start_mb": 1015.0,
+      "vram_srednia_mb": 1054.5,
+      "gpu_util_srednia": 1.8,
+      "gpu_util_max": 7.0,
+      "cpu_srednia": 33.6,
+      "cpu_max": 38.0,
+      "vram_szczyt_mb": 1233.0
+    },
+    "ostrzezenia": [],
+    "commit": "7ec32a8",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.26.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 4.64,
+    "kod_wyjscia": 1,
+    "argv": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\eval_wer_fleurs.py",
+      "--fleurs-dir",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\data\\samples\\public\\fleurs",
+      "--lang",
+      "pl",
+      "--model",
+      "base",
+      "--compute-type",
+      "int8_float16",
+      "--device",
+      "cuda",
+      "--limit",
+      "5",
+      "--out",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\quick\\E7\\pl_base.json"
+    ],
+    "quick": true,
+    "artefakty": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\quick\\E7\\pl_base.json"
+    ]
+  }
+}

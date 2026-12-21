@@ -1,0 +1,253 @@
+{
+  "date": "2026-12-21",
+  "machine": "rtx3060ti",
+  "profile": "gpu",
+  "device": "cuda",
+  "min_conf": 0.05,
+  "warmup": 5,
+  "repeat": 30,
+  "source_frame": "pierwszy obraz z twarzą ze zbioru, przeskalowany do rozmiaru (cv2.resize)",
+  "vram_note": "szczyt z nvidia-smi dla całego GPU minus stan przed wczytaniem modelu; arena ORT zawyża wartość",
+  "rows": [
+    {
+      "model": "yunet",
+      "variant": "a",
+      "resolution": "720p",
+      "tiles": 0,
+      "faces": 20,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 8.14,
+      "mean_ms": 8.45,
+      "min_ms": 7.28,
+      "max_ms": 11.24,
+      "vram_peak_delta_mib": 175
+    },
+    {
+      "model": "yunet",
+      "variant": "a",
+      "resolution": "1080p",
+      "tiles": 0,
+      "faces": 9,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 8.31,
+      "mean_ms": 8.74,
+      "min_ms": 7.64,
+      "max_ms": 11.75,
+      "vram_peak_delta_mib": 175
+    },
+    {
+      "model": "yunet",
+      "variant": "a",
+      "resolution": "4K",
+      "tiles": 0,
+      "faces": 12,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 7.26,
+      "mean_ms": 7.32,
+      "min_ms": 6.93,
+      "max_ms": 8.41,
+      "vram_peak_delta_mib": 175
+    },
+    {
+      "model": "yunet",
+      "variant": "c",
+      "resolution": "720p",
+      "tiles": 6,
+      "faces": 40,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 57.62,
+      "mean_ms": 59.15,
+      "min_ms": 52.78,
+      "max_ms": 75.54,
+      "vram_peak_delta_mib": 54
+    },
+    {
+      "model": "yunet",
+      "variant": "c",
+      "resolution": "1080p",
+      "tiles": 8,
+      "faces": 15,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 72.74,
+      "mean_ms": 75.3,
+      "min_ms": 65.33,
+      "max_ms": 98.63,
+      "vram_peak_delta_mib": 54
+    },
+    {
+      "model": "yunet",
+      "variant": "c",
+      "resolution": "4K",
+      "tiles": 40,
+      "faces": 60,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 360.83,
+      "mean_ms": 361.55,
+      "min_ms": 340.01,
+      "max_ms": 402.42,
+      "vram_peak_delta_mib": 54
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "a",
+      "resolution": "720p",
+      "tiles": 0,
+      "faces": 6,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 13.87,
+      "mean_ms": 13.21,
+      "min_ms": 9.68,
+      "max_ms": 17.41,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "a",
+      "resolution": "1080p",
+      "tiles": 0,
+      "faces": 15,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 9.78,
+      "mean_ms": 10.05,
+      "min_ms": 9.29,
+      "max_ms": 12.78,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "a",
+      "resolution": "4K",
+      "tiles": 0,
+      "faces": 13,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 9.99,
+      "mean_ms": 10.03,
+      "min_ms": 9.35,
+      "max_ms": 11.03,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "b",
+      "resolution": "720p",
+      "tiles": 0,
+      "faces": 56,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 20.23,
+      "mean_ms": 20.39,
+      "min_ms": 19.41,
+      "max_ms": 22.61,
+      "vram_peak_delta_mib": 2947
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "b",
+      "resolution": "1080p",
+      "tiles": 0,
+      "faces": 98,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 44.79,
+      "mean_ms": 44.41,
+      "min_ms": 41.13,
+      "max_ms": 46.49,
+      "vram_peak_delta_mib": 2947
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "b",
+      "resolution": "4K",
+      "tiles": 0,
+      "faces": 161,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 154.05,
+      "mean_ms": 153.69,
+      "min_ms": 142.55,
+      "max_ms": 164.68,
+      "vram_peak_delta_mib": 2947
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "c",
+      "resolution": "720p",
+      "tiles": 6,
+      "faces": 80,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 77.88,
+      "mean_ms": 78.3,
+      "min_ms": 73.14,
+      "max_ms": 87.47,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "c",
+      "resolution": "1080p",
+      "tiles": 8,
+      "faces": 142,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 99.1,
+      "mean_ms": 100.67,
+      "min_ms": 93.67,
+      "max_ms": 117.51,
+      "vram_peak_delta_mib": 142
+    },
+    {
+      "model": "scrfd10g",
+      "variant": "c",
+      "resolution": "4K",
+      "tiles": 40,
+      "faces": 249,
+      "providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "median_ms": 416.64,
+      "mean_ms": 419.28,
+      "min_ms": 401.29,
+      "max_ms": 455.84,
+      "vram_peak_delta_mib": 142
+    }
+  ]
+}

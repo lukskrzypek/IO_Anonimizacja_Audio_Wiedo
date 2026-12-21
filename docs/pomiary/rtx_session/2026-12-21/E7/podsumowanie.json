@@ -1,0 +1,98 @@
+{
+  "etap": "E7",
+  "data": "2026-12-21",
+  "linie": [
+    "E7 WER FLEURS (test, int8_float16):",
+    "  pl base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d",
+    "  pl small: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d",
+    "  pl medium: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d",
+    "  pl large-v3: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d",
+    "  en base: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d",
+    "  en small: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d",
+    "  en medium: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d",
+    "  en large-v3: WER surowy n/d, znormalizowany n/d, RTF n/d, VRAM n/d"
+  ],
+  "ostrzezenia": [],
+  "wiersze": [
+    {
+      "jezyk": "pl",
+      "model": "base",
+      "compute_type": null,
+      "n": null,
+      "wer_surowy": null,
+      "wer_znormalizowany": null,
+      "rtf": null,
+      "vram_szczyt_mb": null
+    },
+    {
+      "jezyk": "pl",
+      "model": "small",
+      "compute_type": null,
+      "n": null,
+      "wer_surowy": null,
+      "wer_znormalizowany": null,
+      "rtf": null,
+      "vram_szczyt_mb": null
+    },
+    {
+      "jezyk": "pl",
+      "model": "medium",
+      "compute_type": null,
+      "n": null,
+      "wer_surowy": null,
+      "wer_znormalizowany": null,
+      "rtf": null,
+      "vram_szczyt_mb": null
+    },
+    {
+      "jezyk": "pl",
+      "model": "large-v3",
+      "compute_type": null,
+      "n": null,
+      "wer_surowy": null,
+      "wer_znormalizowany": null,
+      "rtf": null,
+      "vram_szczyt_mb": null
+    },
+    {
+      "jezyk": "en",
+      "model": "base",
+      "compute_type": null,
+      "n": null,
+      "wer_surowy": null,
+      "wer_znormalizowany": null,
+      "rtf": null,
+      "vram_szczyt_mb": null
+    },
+    {
+      "jezyk": "en",
+      "model": "small",
+      "compute_type": null,
+      "n": null,
+      "wer_surowy": null,
+      "wer_znormalizowany": null,
+      "rtf": null,
+      "vram_szczyt_mb": null
+    },
+    {
+      "jezyk": "en",
+      "model": "medium",
+      "compute_type": null,
+      "n": null,
+      "wer_surowy": null,
+      "wer_znormalizowany": null,
+      "rtf": null,
+      "vram_szczyt_mb": null
+    },
+    {
+      "jezyk": "en",
+      "model": "large-v3",
+      "compute_type": null,
+      "n": null,
+      "wer_surowy": null,
+      "wer_znormalizowany": null,
+      "rtf": null,
+      "vram_szczyt_mb": null
+    }
+  ]
+}

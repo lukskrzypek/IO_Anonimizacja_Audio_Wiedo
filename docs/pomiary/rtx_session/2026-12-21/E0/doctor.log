@@ -18,13 +18,13 @@ doctor: profil gpu, katalog C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wied
 [OK   ] ANON_AUDIO_MODEL_DIR: nie ustawiona; domyślnie C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\models
 [OK   ] kodowanie UTF-8 bez BOM: wszystkie pliki tekstowe
 [OK   ] katalog danych zadań (ANON_DATA_DIR): zapis: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\data\runtime
-[OK   ] katalog danych zadań (ANON_DATA_DIR): wolne miejsce: 51.2 GB
+[OK   ] katalog danych zadań (ANON_DATA_DIR): wolne miejsce: 47.2 GB
 [OK   ] katalog danych zadań (ANON_DATA_DIR): poza śledzonymi: w repo, ale w .gitignore
 [UWAGA] magazyn bezpieczeństwa (ANON_SECURITY_DIR): nie ustawiony
         napraw: ustaw ANON_SECURITY_DIR (np. storage)
 [OK   ] katalogi zadań i bezpieczeństwa są rozdzielone
 [OK   ] pliki tymczasowe pipeline (data_dir z profilu): zapis: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\data
-[OK   ] pliki tymczasowe pipeline (data_dir z profilu): wolne miejsce: 51.2 GB
+[OK   ] pliki tymczasowe pipeline (data_dir z profilu): wolne miejsce: 47.2 GB
 [OK   ] pliki tymczasowe pipeline (data_dir z profilu): poza śledzonymi: w repo, ale w .gitignore
 
 Podsumowanie: 0 BRAK, 1 UWAGA, 25 sprawdzeń.

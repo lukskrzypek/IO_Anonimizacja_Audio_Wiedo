@@ -161,6 +161,41 @@ Uwagi: VRAM YuNet w 4K w przebiegu głównym (50 MB) jest niewiarygodny jako kos
 
 ## Dziennik (najnowsze na górze)
 
+### 2026-12-21 · eval_wer_fleurs: odczyt 32-bit IEEE float WAV z FLEURS (bez PyAV)
+
+- **[PROBLEM]** Rozwiązany: pliki WAV w archiwum `test.tar.gz` FLEURS mają format 32-bit IEEE float (`fmt_tag = 3`), którego `wave` ze standardowej biblioteki nie obsługuje (`wave.Error: unknown format: 3`). Przez fallback na `str(wav)` kod trafiał na `av.open(..., metadata_errors="ignore")` w `av==19.1.0`.
+- Naprawa: `_read_wav_16k()` w `scripts/eval_wer_fleurs.py` parsuje nagłówek RIFF/WAVE bezpośrednio przez `struct` + `numpy` (PCM int16/32 i IEEE float32/64) i zwraca tablicę `float32` 16 kHz oraz dokładny czas nagrania.
+- Testy: dodano `test_read_wav_16k_supports_ieee_float32` (`tests/scripts/test_rtx_session_e5_e8.py`, 27/27 przeszły), Ruff i mypy czyste; dodatkowo potwierdzono na żywo na RTX (`eval_wer_fleurs.py --lang pl --model base --device cuda --limit 1`: `format=tsv+tar.gz`, `urzadzenie=cuda`, `rtf=0.070`, `vram_szczyt_mb=1568.0`).
+- Pliki: `scripts/eval_wer_fleurs.py`, `tests/scripts/test_rtx_session_e5_e8.py`, `STATUS.md`.
+
+### 2026-12-21 · measure_common: idempotentny `register_nvidia_dlls` (limit PATH 32767 na Windows)
+
+- **[PROBLEM]** Rozwiązany: pełna sesja `rtx_session.py --force` wywaliła się przy `E7/modele` z `ValueError: the environment variable is longer than 32767 characters`, bo `register_nvidia_dlls()` w `scripts/measure_common.py` było wołane przy każdym kroku przez `child_env()` i za każdym razem doklejało te same katalogi `nvidia/*/bin` na początek `os.environ["PATH"]`.
+- Naprawa: `register_nvidia_dlls()` deduplikuje wpisy w `PATH` (z `os.path.normcase`) i zapamiętuje katalogi dodane przez `os.add_dll_directory`. Dodano test `test_register_nvidia_dlls_is_idempotent` w `tests/scripts/test_measure_common.py`.
+- Pliki: `scripts/measure_common.py`, `tests/scripts/test_measure_common.py`, `STATUS.md`.
+
+### 2026-12-21 · Poprawki 5 błędów z przebiegu `--quick` na RTX
+
+- **E1 (`scripts/bench_gpu.py`)**: `_actual_provider()` obsługuje teraz `PlateDetector` (`open-image-models`) oraz fallback na `measure_common.actual_profile_payload()["ort"]`, usuwając fałszywy alarm `sesja GPU zgłosiła CPU` dla YOLOv9.
+- **E3/E8 (`src/audio/settings.py`, `scripts/measure_common.py`, `scripts/rtx_session.py`)**: `AudioSettings.from_env()` czyta `APP_PROFILE` (gdy brak `ANON_AUDIO_PROFILE`), dzięki czemu Whisper w pipeline profilu `gpu` uruchamia się na CUDA zamiast cichego `dev`/CPU. Pomocnicza sesja `silero_vad*.onnx` z `faster-whisper` pozostaje w polu `ort`, ale nie zmienia `urzadzenie` z `cuda` na `mieszane`.
+- **E6 (`scripts/import_public_dataset.py`)**: importer TextOCR szuka wypakowanych obrazów również w `val_images/` (nie tylko `train_images/` i `train_val_images.zip`); przeimportowano `data/samples/public/converted/textocr/index.json`.
+- **E7 (`scripts/eval_wer_fleurs.py`)**: wczytywanie 16 kHz mono WAV przez stdlib `wave` + `numpy` (przekazywanie tablicy do `model.transcribe`), co omija niekompatybilność `av==19.1.0` z `faster-whisper==1.2.1` (`av.open(..., metadata_errors="ignore")`).
+- **E8 (`scripts/measure_common.py`, `scripts/bench_audio.py`)**: `loop_audio()` i `bench_audio.py` konwertują kontenery wideo (np. `.mp4`) do tymczasowego `.wav` (16 kHz mono) przed przekazaniem do `audio_io.open_as_wav`.
+- Pliki: `scripts/bench_gpu.py`, `src/audio/settings.py`, `scripts/measure_common.py`, `scripts/rtx_session.py`, `scripts/import_public_dataset.py`, `scripts/eval_wer_fleurs.py`, `scripts/bench_audio.py`, `tests/scripts/test_measure_common.py`, `tests/scripts/test_rtx_session_e5_e8.py`, `STATUS.md`. Testy: `pytest tests/scripts tests/audio` zielone (0 błędów, 3 skipped), Ruff czysty, mypy czyste dla `src/audio/settings.py`, `scripts/measure_common.py`, `scripts/rtx_session.py`, `scripts/eval_wer_fleurs.py`.
+
+### 2026-12-21 · FLEURS: obsługa 3 układów (tsv, data/tsv+tar.gz, parquet) w E0 i eval_wer_fleurs
+
+- `scripts/eval_wer_fleurs.py`: dodano wykrywanie i obsługę wszystkich trzech układów FLEURS (`<dir>/<lang>/test.tsv`, `<dir>/data/<lang>/test.tsv` z `audio/test/*.wav` lub `audio/test.tar.gz` oraz `<dir>/parquet-data/<lang>/test-*.parquet`). Kolejność wyboru: `tsv+wav` / `tsv+tar.gz`, potem `parquet`; skrypt wypisuje wybrany format i zapisuje pole `format` w podsumowaniu JSON. Przy braku zbioru komunikat wymienia wszystkie sprawdzone ścieżki.
+- `scripts/rtx_session.py`: `builtin_e0_assets` (`E0/zbiory`) akceptuje każdy z 3 układów FLEURS (wystarczy jeden dla `pl_pl` i `en_us`), a w komunikacie `Brak:` wymienia wszystkie 3 sprawdzone ścieżki.
+- Testy: dodano `test_e0_assets_accepts_each_fleurs_layout` oraz `test_eval_wer_fleurs_layouts_and_priority` na katalogach tymczasowych (atrapa `pyarrow.parquet` i prawdziwe archiwum `.tar.gz`).
+- Pliki: `scripts/eval_wer_fleurs.py`, `scripts/rtx_session.py`, `tests/scripts/test_rtx_session.py`, `tests/scripts/test_rtx_session_e5_e8.py`, `STATUS.md`. Profil `dev`: pytest RTX/doctor 86 przeszło, Ruff i mypy czyste.
+
+### 2026-12-21 · RTX E7: przyczyna „--devicecuda” i wspólny builder argumentów
+
+- **[PROBLEM]** Rozwiązany (przyczyna poza kodem): w `scripts/rtx_session.py` kroki `pl_medium` i `en_medium` nie miały osobnej ścieżki i budowały dwa oddzielne tokeny `["--device", "cuda"]`. W surowym wyjściu `--dry-run` spacja między `--device` a `cuda` jest obecna, ale dla `pl_medium` i `en_medium` przypada dokładnie na kolumnę 361 — przy zawijaniu długich linii w terminalu Windows/IDE końcowa spacja na granicy szerokości okna znika, przez co odczyt z terminala wygląda jak `--devicecuda` (ta sama przyczyna dotyczyła wcześniejszych pozornych sklejeń w E6/E8).
+- Refaktoryzacja i zabezpieczenie: wydzielono wspólną funkcję `e7_eval_argv()` w `scripts/rtx_session.py` dla wszystkich kroków ewaluacji E7; rozszerzono `test_dry_run_all_arguments` i dodano `test_e7_all_steps_use_shared_argv_builder` w `tests/scripts/test_rtx_session.py`.
+- Pliki: `scripts/rtx_session.py`, `tests/scripts/test_rtx_session.py`, `STATUS.md`. Profil `dev`: pytest RTX/doctor 82 przeszło, Ruff i mypy czyste.
+
 ### 2026-12-21 · RTX: argumenty i diagnostyka E0
 
 - **[PROBLEM]** Zgłoszone sklejenia E6/E8: lokalnie polecenia były już listami, podgląd skracał ścieżki i nie cytował argumentów. Wyświetlanie przez `subprocess.list2cmdline`; `test_dry_run_all_arguments` przeszedł dla pełnego i szybkiego E0–E9. Do potwierdzenia na RTX.

@@ -1,0 +1,91 @@
+{
+  "status": "ok",
+  "etap": "E3",
+  "krok": "720p_dev",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "dev",
+    "profil_faktyczny": "dev",
+    "actual_profile": {
+      "zadany": "dev",
+      "urzadzenie": "cpu",
+      "ort": {
+        "text_detection_en_ppocrv3_2023may.onnx": [
+          "CPUExecutionProvider"
+        ],
+        "face_detection_yunet_2023mar.onnx": [
+          "CPUExecutionProvider"
+        ],
+        "silero_vad_v6.onnx": [
+          "CPUExecutionProvider"
+        ]
+      },
+      "ctranslate2": {
+        "device": "cpu",
+        "compute_type": "int8",
+        "cuda_device_count": 1
+      },
+      "wersje": {
+        "onnxruntime": "1.26.0",
+        "ctranslate2": "4.9.2",
+        "python": "3.13.17"
+      }
+    },
+    "kontrola_krzyzowa": {
+      "wynik": "zgodne",
+      "liczba_probek": 39,
+      "vram_przyrost_mb": 16.0,
+      "vram_start_mb": 1011.0,
+      "vram_srednia_mb": 1016.6,
+      "gpu_util_srednia": 0.7,
+      "gpu_util_max": 10.0,
+      "cpu_srednia": 77.9,
+      "cpu_max": 100.0,
+      "vram_szczyt_mb": 1027.0
+    },
+    "ostrzezenia": [],
+    "commit": "7ec32a8",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.26.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 42.7,
+    "kod_wyjscia": 0,
+    "argv": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\measure_pipeline.py",
+      "--machine",
+      "rtx3060ti",
+      "--profile",
+      "dev",
+      "--input",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\data\\samples\\video2.mp4",
+      "--duration",
+      "20",
+      "--height",
+      "720",
+      "--tag",
+      "720p_dev",
+      "--out-dir",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\E3\\raw"
+    ],
+    "quick": false,
+    "artefakty": []
+  }
+}

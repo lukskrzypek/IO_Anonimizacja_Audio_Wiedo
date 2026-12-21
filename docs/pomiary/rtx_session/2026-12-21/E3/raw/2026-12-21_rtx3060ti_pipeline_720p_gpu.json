@@ -1,0 +1,33 @@
+{
+  "data": "2026-12-21",
+  "maszyna": "rtx3060ti",
+  "profil": "gpu",
+  "commit": "7ec32a8",
+  "probka": "video2.mp4 fragment 0+20 s, 720p, zakres face,txt,audio",
+  "metryka": "sekundy na etap pipeline (perf), przebieg zimny (z ladowaniem modeli)",
+  "wynik": {
+    "etapy_s": {
+      "validate": 0.38,
+      "split": 1.12,
+      "video": 74.28,
+      "audio": 2.5,
+      "mux": 0.92
+    },
+    "razem_s": 79.2,
+    "czas_probki_s": 20.0,
+    "wspolczynnik_do_czasu_rzeczywistego": 3.96,
+    "detekcje": {
+      "face": 98,
+      "text": 69,
+      "plate": 34,
+      "speech_pii": 1
+    },
+    "ostrzezenia": [],
+    "moduly_prawdziwe": {
+      "video": true,
+      "audio": true
+    }
+  },
+  "liczebnosc_proby": "1 przebieg, 1 klip",
+  "uwagi": "Pojedynczy przebieg zimny, nie mediana. Wynik gpu nalezy zmierzyc na RTX 3060 Ti."
+}

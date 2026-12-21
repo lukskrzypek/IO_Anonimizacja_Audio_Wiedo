@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -60,6 +62,23 @@ def main(argv: list[str] | None = None) -> int:
                 print("--loop-minutes musi być dodatnie.", file=sys.stderr)
                 return 1
             media = loop_audio(source, a.loop_minutes, Path(tmp))
+        elif source.suffix.lower() not in {".wav", ".mp3"}:
+            ffmpeg = shutil.which("ffmpeg")
+            if ffmpeg is None:
+                print("Nie znaleziono ffmpeg na PATH.", file=sys.stderr)
+                return 1
+            extracted = Path(tmp) / f"{source.stem}.wav"
+            done = subprocess.run(
+                [
+                    ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", str(source), "-vn", "-ac", "1", "-ar", "16000", str(extracted),
+                ],
+                capture_output=True, check=False, timeout=600, text=True,
+            )  # fmt: skip
+            if done.returncode != 0 or not extracted.is_file():
+                print("Nie udało się wyodrębnić audio z kontenera wideo.", file=sys.stderr)
+                return 1
+            media = extracted
         suffix = media.suffix
         for run in range(1, a.repeat + 1):
             _, stats = process_audio_timed(

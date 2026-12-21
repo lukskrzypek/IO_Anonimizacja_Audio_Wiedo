@@ -1,0 +1,84 @@
+{
+  "etap": "E8",
+  "data": "2026-12-21",
+  "linie": [
+    "E8 pełne nagrania:",
+    "  video2: razem 665.19 s, RTF 4.8, detekcje {'face': 442, 'plate': 356, 'text': 2172, 'speech_pii': 2}, warnings 0 {}",
+    "    etapy: validate 0.09 s, split 0.93 s, video 655.9 s, audio 5.97 s, mux 2.3 s",
+    "  video1: razem 202.84 s, RTF 1.57, detekcje {'face': 67, 'plate': 93, 'text': 391}, warnings 0 {}",
+    "    etapy: validate 0.07 s, split 1.16 s, video 192.48 s, audio 6.95 s, mux 2.18 s",
+    "  restore_original: 107.57 s, warnings 0 {}",
+    "  audio 1799.57 s: czas 71.08 s, ASR 70.92 s, RTF 0.039",
+    "  warnings łącznie: 0, typy {}"
+  ],
+  "ostrzezenia": [],
+  "wpisy": {
+    "video2": {
+      "etapy_s": {
+        "validate": 0.09,
+        "split": 0.93,
+        "video": 655.9,
+        "audio": 5.97,
+        "mux": 2.3
+      },
+      "razem_s": 665.19,
+      "rtf": 4.8,
+      "detekcje": {
+        "face": 442,
+        "plate": 356,
+        "text": 2172,
+        "speech_pii": 2
+      },
+      "warnings": {
+        "liczba": 0,
+        "typy": {}
+      }
+    },
+    "video1": {
+      "etapy_s": {
+        "validate": 0.07,
+        "split": 1.16,
+        "video": 192.48,
+        "audio": 6.95,
+        "mux": 2.18
+      },
+      "razem_s": 202.84,
+      "rtf": 1.57,
+      "detekcje": {
+        "face": 67,
+        "plate": 93,
+        "text": 391
+      },
+      "warnings": {
+        "liczba": 0,
+        "typy": {}
+      }
+    },
+    "restore": {
+      "odzyskiwanie_s": 107.57,
+      "czasy_s": {
+        "validate": 0.07,
+        "split": 0.86,
+        "video": 649.7,
+        "audio": 7.28,
+        "mux": 2.32,
+        "save_originals": 757.26
+      },
+      "warnings": {
+        "liczba": 0,
+        "typy": {}
+      }
+    },
+    "audio": {
+      "audio_s": 1799.57,
+      "total_s": 71.08,
+      "asr_s": 70.92,
+      "rtf": 0.039,
+      "detections": 26
+    }
+  },
+  "warnings_lacznie": {
+    "liczba": 0,
+    "typy": {}
+  }
+}

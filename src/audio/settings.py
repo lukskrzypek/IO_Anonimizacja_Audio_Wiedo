@@ -62,7 +62,7 @@ class AudioSettings:
     def from_env(cls, **overrides: Any) -> AudioSettings:
         env = os.environ
         base = cls(
-            profile=env.get("ANON_AUDIO_PROFILE", "dev"),
+            profile=env.get("ANON_AUDIO_PROFILE") or env.get("APP_PROFILE") or "dev",
             model=env.get("ANON_AUDIO_MODEL") or None,
             device=env.get("ANON_AUDIO_DEVICE") or None,
             compute_type=env.get("ANON_AUDIO_COMPUTE_TYPE") or None,

@@ -1,0 +1,46 @@
+{
+  "etap": "E2",
+  "data": "2026-12-21",
+  "linie": [
+    "E2 ffmpeg (fps całego fragmentu, GPU kontra CPU):",
+    "  720p (zmniejszenie): dekodowanie cuvid 219.91 vs CPU 327.85 (x0.67); kodowanie nvenc 192.17 vs x264 216.95 (x0.89)"
+  ],
+  "ostrzezenia": [],
+  "wyniki": [
+    {
+      "wysokosc": 720,
+      "skalowanie": "zmniejszenie",
+      "skalowanie_syntetyczne": false,
+      "tryby": {
+        "dekodowanie_cpu": {
+          "ok": true,
+          "czas_s": 0.454,
+          "klatki": 149,
+          "fps": 327.85
+        },
+        "dekodowanie_cuvid": {
+          "ok": true,
+          "czas_s": 0.678,
+          "klatki": 149,
+          "fps": 219.91
+        },
+        "kodowanie_libx264": {
+          "ok": true,
+          "czas_s": 0.687,
+          "klatki": 149,
+          "fps": 216.95
+        },
+        "kodowanie_nvenc": {
+          "ok": true,
+          "czas_s": 0.775,
+          "klatki": 149,
+          "fps": 192.17
+        }
+      },
+      "przyspieszenie": {
+        "dekodowanie_gpu_vs_cpu": 0.67,
+        "kodowanie_gpu_vs_cpu": 0.89
+      }
+    }
+  ]
+}

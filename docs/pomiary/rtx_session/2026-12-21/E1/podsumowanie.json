@@ -1,0 +1,120 @@
+{
+  "etap": "E1",
+  "data": "2026-12-21",
+  "linie": [
+    "E1 GPU kontra CPU (kl./s):",
+    "    720p twarze (YuNet): GPU 16.34, CPU 17.38, x0.94, VRAM 62 MB  <-- ALARM",
+    "    720p tablice (YOLOv9): GPU 4.87, CPU 1.06, x4.61, VRAM 150 MB",
+    "    720p tekst (PP-OCRv3): GPU 18.22, CPU 5.5, x3.31, VRAM 278 MB",
+    "   1080p twarze (YuNet): GPU 11.85, CPU 7.93, x1.49, VRAM 50 MB  <-- ALARM",
+    "   1080p tablice (YOLOv9): GPU 3.99, CPU 0.93, x4.29, VRAM 144 MB",
+    "   1080p tekst (PP-OCRv3): GPU 2.02, CPU 1.65, x1.22, VRAM 530 MB  <-- ALARM",
+    "      4k twarze (YuNet): GPU 2.12, CPU 2.09, x1.01, VRAM 54 MB  <-- ALARM",
+    "      4k tablice (YOLOv9): GPU 0.7, CPU 0.19, x3.74, VRAM 149 MB",
+    "      4k tekst (PP-OCRv3): GPU 1.26, CPU 0.37, x3.36, VRAM 530 MB"
+  ],
+  "ostrzezenia": [
+    "ALARM E1: 720p twarze (YuNet): GPU 0.94x < 2x CPU",
+    "ALARM E1: 1080p twarze (YuNet): GPU 1.49x < 2x CPU",
+    "ALARM E1: 1080p tekst (PP-OCRv3): GPU 1.22x < 2x CPU",
+    "ALARM E1: 4k twarze (YuNet): GPU 1.01x < 2x CPU"
+  ],
+  "porownanie": [
+    {
+      "probka": "720p",
+      "model": "twarze (YuNet)",
+      "fps_gpu": 16.34,
+      "fps_cpu": 17.38,
+      "przyspieszenie": 0.94,
+      "vram_gpu_mb": 62.25,
+      "alarm": true,
+      "powod": "GPU 0.94x < 2x CPU"
+    },
+    {
+      "probka": "720p",
+      "model": "tablice (YOLOv9)",
+      "fps_gpu": 4.87,
+      "fps_cpu": 1.06,
+      "przyspieszenie": 4.61,
+      "vram_gpu_mb": 149.8125,
+      "alarm": false,
+      "powod": ""
+    },
+    {
+      "probka": "720p",
+      "model": "tekst (PP-OCRv3)",
+      "fps_gpu": 18.22,
+      "fps_cpu": 5.5,
+      "przyspieszenie": 3.31,
+      "vram_gpu_mb": 278.0,
+      "alarm": false,
+      "powod": ""
+    },
+    {
+      "probka": "1080p",
+      "model": "twarze (YuNet)",
+      "fps_gpu": 11.85,
+      "fps_cpu": 7.93,
+      "przyspieszenie": 1.49,
+      "vram_gpu_mb": 50.0,
+      "alarm": true,
+      "powod": "GPU 1.49x < 2x CPU"
+    },
+    {
+      "probka": "1080p",
+      "model": "tablice (YOLOv9)",
+      "fps_gpu": 3.99,
+      "fps_cpu": 0.93,
+      "przyspieszenie": 4.29,
+      "vram_gpu_mb": 144.0,
+      "alarm": false,
+      "powod": ""
+    },
+    {
+      "probka": "1080p",
+      "model": "tekst (PP-OCRv3)",
+      "fps_gpu": 2.02,
+      "fps_cpu": 1.65,
+      "przyspieszenie": 1.22,
+      "vram_gpu_mb": 530.0,
+      "alarm": true,
+      "powod": "GPU 1.22x < 2x CPU"
+    },
+    {
+      "probka": "4k",
+      "model": "twarze (YuNet)",
+      "fps_gpu": 2.12,
+      "fps_cpu": 2.09,
+      "przyspieszenie": 1.01,
+      "vram_gpu_mb": 54.0625,
+      "alarm": true,
+      "powod": "GPU 1.01x < 2x CPU"
+    },
+    {
+      "probka": "4k",
+      "model": "tablice (YOLOv9)",
+      "fps_gpu": 0.7,
+      "fps_cpu": 0.19,
+      "przyspieszenie": 3.74,
+      "vram_gpu_mb": 149.0,
+      "alarm": false,
+      "powod": ""
+    },
+    {
+      "probka": "4k",
+      "model": "tekst (PP-OCRv3)",
+      "fps_gpu": 1.26,
+      "fps_cpu": 0.37,
+      "przyspieszenie": 3.36,
+      "vram_gpu_mb": 530.0,
+      "alarm": false,
+      "powod": ""
+    }
+  ],
+  "alarmy": [
+    "720p twarze (YuNet): GPU 0.94x < 2x CPU",
+    "1080p twarze (YuNet): GPU 1.49x < 2x CPU",
+    "1080p tekst (PP-OCRv3): GPU 1.22x < 2x CPU",
+    "4k twarze (YuNet): GPU 1.01x < 2x CPU"
+  ]
+}

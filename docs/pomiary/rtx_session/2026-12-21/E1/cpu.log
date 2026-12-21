@@ -1,0 +1,65 @@
+Próbka 720p:
+    720p | dekodowanie CPU | 357.4 kl./s ffmpeg, H.264
+    720p | transkodowanie CPU (dek.+libx264) | 227.4 kl./s preset veryfast
+    720p | ≈ samo kodowanie libx264 | 624.7 kl./s różnica czasów, przybliżenie
+    720p | FPS twarze (YuNet) | 17.4 kl./s cpu, 20 klatek, 57.5 ms/kl.
+    720p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1315 MB łącznie na karcie
+    720p | FPS tablice (YOLOv9) | 1.1 kl./s cpu, 20 klatek, 945.4 ms/kl.
+    720p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1315 MB łącznie na karcie
+    720p | FPS tekst (PP-OCRv3) | 5.5 kl./s cpu, 20 klatek, 181.7 ms/kl.
+    720p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1315 MB łącznie na karcie
+Próbka 1080p:
+   1080p | dekodowanie CPU | 218.0 kl./s ffmpeg, H.264
+   1080p | transkodowanie CPU (dek.+libx264) | 105.4 kl./s preset veryfast
+   1080p | ≈ samo kodowanie libx264 | 203.9 kl./s różnica czasów, przybliżenie
+   1080p | FPS twarze (YuNet) | 7.9 kl./s cpu, 20 klatek, 126.1 ms/kl.
+   1080p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 1.7 MB 1316 MB łącznie na karcie
+   1080p | FPS tablice (YOLOv9) | 0.9 kl./s cpu, 20 klatek, 1075.0 ms/kl.
+   1080p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 1.2 MB 1318 MB łącznie na karcie
+   1080p | FPS tekst (PP-OCRv3) | 1.7 kl./s cpu, 20 klatek, 605.6 ms/kl.
+   1080p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1318 MB łącznie na karcie
+Próbka 4k:
+      4k | dekodowanie CPU | 169.4 kl./s ffmpeg, H.264
+      4k | transkodowanie CPU (dek.+libx264) | 39.8 kl./s preset veryfast
+      4k | ≈ samo kodowanie libx264 | 52.0 kl./s różnica czasów, przybliżenie
+      4k | FPS twarze (YuNet) | 2.1 kl./s cpu, 20 klatek, 478.6 ms/kl.
+      4k | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1318 MB łącznie na karcie
+      4k | FPS tablice (YOLOv9) | 0.2 kl./s cpu, 20 klatek, 5326.0 ms/kl.
+      4k | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 1.7 MB 1319 MB łącznie na karcie
+      4k | FPS tekst (PP-OCRv3) | 0.4 kl./s cpu, 20 klatek, 2672.8 ms/kl.
+      4k | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1308 MB łącznie na karcie
+
+Tabela do STATUS.md (sekcja Pomiary):
+
+| data | profil | próbka | metryka | wynik | uwagi |
+|---|---|---|---|---|---|
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | dekodowanie CPU | 357.4 kl./s | ffmpeg, H.264 |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | transkodowanie CPU (dek.+libx264) | 227.4 kl./s | preset veryfast |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | ≈ samo kodowanie libx264 | 624.7 kl./s | różnica czasów, przybliżenie |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | FPS twarze (YuNet) | 17.4 kl./s | cpu, 20 klatek, 57.5 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1315 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | FPS tablice (YOLOv9) | 1.1 kl./s | cpu, 20 klatek, 945.4 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1315 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | FPS tekst (PP-OCRv3) | 5.5 kl./s | cpu, 20 klatek, 181.7 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1315 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | dekodowanie CPU | 218.0 kl./s | ffmpeg, H.264 |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | transkodowanie CPU (dek.+libx264) | 105.4 kl./s | preset veryfast |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | ≈ samo kodowanie libx264 | 203.9 kl./s | różnica czasów, przybliżenie |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | FPS twarze (YuNet) | 7.9 kl./s | cpu, 20 klatek, 126.1 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 1.7 MB | 1316 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | FPS tablice (YOLOv9) | 0.9 kl./s | cpu, 20 klatek, 1075.0 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 1.2 MB | 1318 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | FPS tekst (PP-OCRv3) | 1.7 kl./s | cpu, 20 klatek, 605.6 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 1080p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1318 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | dekodowanie CPU | 169.4 kl./s | ffmpeg, H.264 |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | transkodowanie CPU (dek.+libx264) | 39.8 kl./s | preset veryfast |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | ≈ samo kodowanie libx264 | 52.0 kl./s | różnica czasów, przybliżenie |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | FPS twarze (YuNet) | 2.1 kl./s | cpu, 20 klatek, 478.6 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1318 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | FPS tablice (YOLOv9) | 0.2 kl./s | cpu, 20 klatek, 5326.0 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 1.7 MB | 1319 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | FPS tekst (PP-OCRv3) | 0.4 kl./s | cpu, 20 klatek, 2672.8 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 4k | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1308 MB łącznie na karcie |
+
+Zapisano: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\E1\bench_cpu.json
+ACTUAL_PROFILE {"zadany":"cpu","urzadzenie":"cpu","ort":{"face_detection_yunet_2023mar.onnx":["CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CPUExecutionProvider"],"text_detection_en_ppocrv3_2023may.onnx":["CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

@@ -1,0 +1,120 @@
+{
+  "etap": "E2",
+  "data": "2026-12-21",
+  "linie": [
+    "E2 ffmpeg (fps całego fragmentu, GPU kontra CPU):",
+    "  720p (zmniejszenie): dekodowanie cuvid 653.32 vs CPU 883.84 (x0.74); kodowanie nvenc 469.86 vs x264 250.57 (x1.88)",
+    "  1080p (brak): dekodowanie cuvid 463.36 vs CPU 549.43 (x0.84); kodowanie nvenc 283.67 vs x264 126.27 (x2.25)",
+    "  2160p (powiekszenie (syntetyczne)): dekodowanie cuvid 177.2 vs CPU 191.01 (x0.93); kodowanie nvenc 86.81 vs x264 32.71 (x2.65)"
+  ],
+  "ostrzezenia": [
+    "2160p: skalowanie syntetyczne (powiększenie)"
+  ],
+  "wyniki": [
+    {
+      "wysokosc": 720,
+      "skalowanie": "zmniejszenie",
+      "skalowanie_syntetyczne": false,
+      "tryby": {
+        "dekodowanie_cpu": {
+          "ok": true,
+          "czas_s": 0.678,
+          "klatki": 599,
+          "fps": 883.84
+        },
+        "dekodowanie_cuvid": {
+          "ok": true,
+          "czas_s": 0.917,
+          "klatki": 599,
+          "fps": 653.32
+        },
+        "kodowanie_libx264": {
+          "ok": true,
+          "czas_s": 2.391,
+          "klatki": 599,
+          "fps": 250.57
+        },
+        "kodowanie_nvenc": {
+          "ok": true,
+          "czas_s": 1.275,
+          "klatki": 599,
+          "fps": 469.86
+        }
+      },
+      "przyspieszenie": {
+        "dekodowanie_gpu_vs_cpu": 0.74,
+        "kodowanie_gpu_vs_cpu": 1.88
+      }
+    },
+    {
+      "wysokosc": 1080,
+      "skalowanie": "brak",
+      "skalowanie_syntetyczne": false,
+      "tryby": {
+        "dekodowanie_cpu": {
+          "ok": true,
+          "czas_s": 1.09,
+          "klatki": 599,
+          "fps": 549.43
+        },
+        "dekodowanie_cuvid": {
+          "ok": true,
+          "czas_s": 1.293,
+          "klatki": 599,
+          "fps": 463.36
+        },
+        "kodowanie_libx264": {
+          "ok": true,
+          "czas_s": 4.744,
+          "klatki": 599,
+          "fps": 126.27
+        },
+        "kodowanie_nvenc": {
+          "ok": true,
+          "czas_s": 2.112,
+          "klatki": 599,
+          "fps": 283.67
+        }
+      },
+      "przyspieszenie": {
+        "dekodowanie_gpu_vs_cpu": 0.84,
+        "kodowanie_gpu_vs_cpu": 2.25
+      }
+    },
+    {
+      "wysokosc": 2160,
+      "skalowanie": "powiekszenie (syntetyczne)",
+      "skalowanie_syntetyczne": true,
+      "tryby": {
+        "dekodowanie_cpu": {
+          "ok": true,
+          "czas_s": 3.136,
+          "klatki": 599,
+          "fps": 191.01
+        },
+        "dekodowanie_cuvid": {
+          "ok": true,
+          "czas_s": 3.38,
+          "klatki": 599,
+          "fps": 177.2
+        },
+        "kodowanie_libx264": {
+          "ok": true,
+          "czas_s": 18.311,
+          "klatki": 599,
+          "fps": 32.71
+        },
+        "kodowanie_nvenc": {
+          "ok": true,
+          "czas_s": 6.9,
+          "klatki": 599,
+          "fps": 86.81
+        }
+      },
+      "przyspieszenie": {
+        "dekodowanie_gpu_vs_cpu": 0.93,
+        "kodowanie_gpu_vs_cpu": 2.65
+      }
+    }
+  ]
+}

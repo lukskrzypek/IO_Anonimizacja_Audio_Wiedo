@@ -1,0 +1,46 @@
+{
+  "etap": "E8",
+  "data": "2026-12-21",
+  "linie": [
+    "E8 pełne nagrania:",
+    "  video2: razem 38.98 s, RTF 3.9, detekcje {'face': 66, 'text': 23, 'plate': 25, 'speech_pii': 1}, warnings 0 {}",
+    "    etapy: validate 0.3 s, split 1.03 s, video 35.03 s, audio 1.87 s, mux 0.74 s",
+    "  audio 59.97 s: czas 3.95 s, ASR 3.92 s, RTF 0.066",
+    "  warnings łącznie: 0, typy {}"
+  ],
+  "ostrzezenia": [],
+  "wpisy": {
+    "video2": {
+      "etapy_s": {
+        "validate": 0.3,
+        "split": 1.03,
+        "video": 35.03,
+        "audio": 1.87,
+        "mux": 0.74
+      },
+      "razem_s": 38.98,
+      "rtf": 3.9,
+      "detekcje": {
+        "face": 66,
+        "text": 23,
+        "plate": 25,
+        "speech_pii": 1
+      },
+      "warnings": {
+        "liczba": 0,
+        "typy": {}
+      }
+    },
+    "audio": {
+      "audio_s": 59.97,
+      "total_s": 3.95,
+      "asr_s": 3.92,
+      "rtf": 0.066,
+      "detections": 2
+    }
+  },
+  "warnings_lacznie": {
+    "liczba": 0,
+    "typy": {}
+  }
+}

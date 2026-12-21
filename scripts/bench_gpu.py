@@ -377,8 +377,26 @@ def _actual_provider(detector: Any) -> str:
     """Pierwszy provider realnie użyty przez sesję ORT (ORT po cichu wraca na CPU)."""
     try:
         return str(detector._session.get().get_providers()[0])
-    except Exception:  # noqa: BLE001 - tylko informacja diagnostyczna
-        return "nieznany"
+    except Exception:  # noqa: BLE001 - szukamy dalej (np. PlateDetector / open-image-models)
+        pass
+    backend = getattr(detector, "_backend", None)
+    for holder in (backend, getattr(backend, "detector", None)):
+        sess = getattr(holder, "session", None)
+        if sess is not None and hasattr(sess, "get_providers"):
+            try:
+                return str(sess.get_providers()[0])
+            except Exception:  # noqa: BLE001
+                pass
+    settings = getattr(detector, "_settings", None)
+    for attr in ("plate_model_path", "face_model_path", "text_model_path"):
+        path = getattr(settings, attr, None)
+        if path is not None:
+            from measure_common import actual_profile_payload
+
+            providers = actual_profile_payload().get("ort", {}).get(Path(path).name)
+            if providers:
+                return str(providers[0])
+    return "nieznany"
 
 
 def bench_detection(

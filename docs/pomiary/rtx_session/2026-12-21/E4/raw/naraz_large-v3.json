@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-21",
+  "profile": "gpu",
+  "meta": {
+    "device": "cuda",
+    "cuda_provider": true,
+    "nvml": true,
+    "gpu": "NVIDIA GeForce RTX 3060 Ti",
+    "total_vram_mb": 8192,
+    "python": "3.13.17",
+    "plate_model": null,
+    "whisper_model": "large-v3",
+    "compute_type": "int8_float16",
+    "input": null,
+    "codec_only": false,
+    "vram_only": true
+  },
+  "results": [
+    {
+      "sample": "1080p",
+      "metric": "VRAM naraz (dwa procesy) (szczyt ponad start)",
+      "value": 3235.4609375,
+      "unit": "MB",
+      "notes": "mieści się; szczyt na karcie 4543 MB; karta NVIDIA GeForce RTX 3060 Ti, 8192 MB"
+    }
+  ]
+}

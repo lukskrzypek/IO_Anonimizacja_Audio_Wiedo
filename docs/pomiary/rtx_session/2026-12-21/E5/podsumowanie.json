@@ -1,0 +1,372 @@
+{
+  "etap": "E5",
+  "data": "2026-12-21",
+  "linie": [
+    "E5 kafelki (ms na obraz: mediana / p95; VRAM szczyt karty):",
+    "  baseline 720p N=1: 27.98 / 29.98 ms, VRAM 1513 MB",
+    "  baseline 720p N=3: 28.72 / 32.87 ms, VRAM 1513 MB",
+    "  baseline 720p N=5: 29.02 / 38.16 ms, VRAM 1518 MB",
+    "  baseline 720p N=10: 29.73 / 38.34 ms, VRAM 1519 MB",
+    "  profil 720p N=1: 206.6 / 227.41 ms, VRAM 1521 MB",
+    "  profil 720p N=3: 34.43 / 248.89 ms, VRAM 1518 MB",
+    "  profil 720p N=5: 30.82 / 217.06 ms, VRAM 1518 MB",
+    "  profil 720p N=10: 29.1 / 202.87 ms, VRAM 1518 MB",
+    "  baseline 1080p N=1: 30.45 / 46.1 ms, VRAM 1516 MB",
+    "  baseline 1080p N=3: 29.99 / 36.12 ms, VRAM 1516 MB",
+    "  baseline 1080p N=5: 30.12 / 39.11 ms, VRAM 1516 MB",
+    "  baseline 1080p N=10: 29.68 / 35.23 ms, VRAM 1515 MB",
+    "  profil 1080p N=1: 266.92 / 304.52 ms, VRAM 1514 MB",
+    "  profil 1080p N=3: 31.58 / 289.68 ms, VRAM 1520 MB",
+    "  profil 1080p N=5: 30.95 / 275.65 ms, VRAM 1522 MB",
+    "  profil 1080p N=10: 30.11 / 272.88 ms, VRAM 1522 MB",
+    "  baseline 2160p N=1: 30.43 / 41.71 ms, VRAM 1519 MB",
+    "  baseline 2160p N=3: 31.01 / 39.74 ms, VRAM 1519 MB",
+    "  baseline 2160p N=5: 30.37 / 33.71 ms, VRAM 1519 MB",
+    "  baseline 2160p N=10: 31.81 / 35.47 ms, VRAM 1519 MB",
+    "  profil 2160p N=1: 1235.89 / 1320.15 ms, VRAM 1522 MB",
+    "  profil 2160p N=3: 31.53 / 1277.61 ms, VRAM 1522 MB",
+    "  profil 2160p N=5: 31.26 / 1262.79 ms, VRAM 1521 MB",
+    "  profil 2160p N=10: 31.0 / 1229.01 ms, VRAM 1515 MB",
+    "  narzut kafelków 720p N=1: x7.38",
+    "  narzut kafelków 720p N=3: x1.2",
+    "  narzut kafelków 720p N=5: x1.06",
+    "  narzut kafelków 720p N=10: x0.98",
+    "  narzut kafelków 1080p N=1: x8.77",
+    "  narzut kafelków 1080p N=3: x1.05",
+    "  narzut kafelków 1080p N=5: x1.03",
+    "  narzut kafelków 1080p N=10: x1.01",
+    "  narzut kafelków 2160p N=1: x40.61",
+    "  narzut kafelków 2160p N=3: x1.02",
+    "  narzut kafelków 2160p N=5: x1.03",
+    "  narzut kafelków 2160p N=10: x0.97"
+  ],
+  "ostrzezenia": [],
+  "wiersze": [
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 720,
+      "n": 1,
+      "klatki": 60,
+      "ms_mediana": 27.98,
+      "ms_p95": 29.98,
+      "ms_srednia": 28.06,
+      "vram_szczyt_mb": 1513.1,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 720,
+      "n": 3,
+      "klatki": 60,
+      "ms_mediana": 28.72,
+      "ms_p95": 32.87,
+      "ms_srednia": 29.14,
+      "vram_szczyt_mb": 1513.2,
+      "vram_przyrost_mb": 0.1
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 720,
+      "n": 5,
+      "klatki": 60,
+      "ms_mediana": 29.02,
+      "ms_p95": 38.16,
+      "ms_srednia": 29.97,
+      "vram_szczyt_mb": 1517.7,
+      "vram_przyrost_mb": 4.5
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 720,
+      "n": 10,
+      "klatki": 60,
+      "ms_mediana": 29.73,
+      "ms_p95": 38.34,
+      "ms_srednia": 30.66,
+      "vram_szczyt_mb": 1518.7,
+      "vram_przyrost_mb": 1.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 720,
+      "n": 1,
+      "klatki": 60,
+      "ms_mediana": 206.6,
+      "ms_p95": 227.41,
+      "ms_srednia": 209.67,
+      "vram_szczyt_mb": 1521.4,
+      "vram_przyrost_mb": 2.7
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 720,
+      "n": 3,
+      "klatki": 60,
+      "ms_mediana": 34.43,
+      "ms_p95": 248.89,
+      "ms_srednia": 101.47,
+      "vram_szczyt_mb": 1518.4,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 720,
+      "n": 5,
+      "klatki": 60,
+      "ms_mediana": 30.82,
+      "ms_p95": 217.06,
+      "ms_srednia": 66.91,
+      "vram_szczyt_mb": 1518.4,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 720,
+      "n": 10,
+      "klatki": 60,
+      "ms_mediana": 29.1,
+      "ms_p95": 202.87,
+      "ms_srednia": 47.11,
+      "vram_szczyt_mb": 1518.4,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 1080,
+      "n": 1,
+      "klatki": 60,
+      "ms_mediana": 30.45,
+      "ms_p95": 46.1,
+      "ms_srednia": 32.55,
+      "vram_szczyt_mb": 1515.6,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 1080,
+      "n": 3,
+      "klatki": 60,
+      "ms_mediana": 29.99,
+      "ms_p95": 36.12,
+      "ms_srednia": 30.68,
+      "vram_szczyt_mb": 1515.6,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 1080,
+      "n": 5,
+      "klatki": 60,
+      "ms_mediana": 30.12,
+      "ms_p95": 39.11,
+      "ms_srednia": 31.71,
+      "vram_szczyt_mb": 1515.6,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 1080,
+      "n": 10,
+      "klatki": 60,
+      "ms_mediana": 29.68,
+      "ms_p95": 35.23,
+      "ms_srednia": 30.1,
+      "vram_szczyt_mb": 1515.4,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 1080,
+      "n": 1,
+      "klatki": 60,
+      "ms_mediana": 266.92,
+      "ms_p95": 304.52,
+      "ms_srednia": 271.47,
+      "vram_szczyt_mb": 1514.2,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 1080,
+      "n": 3,
+      "klatki": 60,
+      "ms_mediana": 31.58,
+      "ms_p95": 289.68,
+      "ms_srednia": 113.32,
+      "vram_szczyt_mb": 1519.6,
+      "vram_przyrost_mb": 5.4
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 1080,
+      "n": 5,
+      "klatki": 60,
+      "ms_mediana": 30.95,
+      "ms_p95": 275.65,
+      "ms_srednia": 80.0,
+      "vram_szczyt_mb": 1521.5,
+      "vram_przyrost_mb": 1.9
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 1080,
+      "n": 10,
+      "klatki": 60,
+      "ms_mediana": 30.11,
+      "ms_p95": 272.88,
+      "ms_srednia": 54.77,
+      "vram_szczyt_mb": 1521.6,
+      "vram_przyrost_mb": 0.1
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 2160,
+      "n": 1,
+      "klatki": 60,
+      "ms_mediana": 30.43,
+      "ms_p95": 41.71,
+      "ms_srednia": 34.69,
+      "vram_szczyt_mb": 1518.7,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 2160,
+      "n": 3,
+      "klatki": 60,
+      "ms_mediana": 31.01,
+      "ms_p95": 39.74,
+      "ms_srednia": 32.4,
+      "vram_szczyt_mb": 1518.7,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 2160,
+      "n": 5,
+      "klatki": 60,
+      "ms_mediana": 30.37,
+      "ms_p95": 33.71,
+      "ms_srednia": 30.81,
+      "vram_szczyt_mb": 1518.7,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "baseline",
+      "wysokosc": 2160,
+      "n": 10,
+      "klatki": 60,
+      "ms_mediana": 31.81,
+      "ms_p95": 35.47,
+      "ms_srednia": 31.96,
+      "vram_szczyt_mb": 1518.7,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 2160,
+      "n": 1,
+      "klatki": 60,
+      "ms_mediana": 1235.89,
+      "ms_p95": 1320.15,
+      "ms_srednia": 1243.45,
+      "vram_szczyt_mb": 1521.6,
+      "vram_przyrost_mb": 5.8
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 2160,
+      "n": 3,
+      "klatki": 60,
+      "ms_mediana": 31.53,
+      "ms_p95": 1277.61,
+      "ms_srednia": 434.95,
+      "vram_szczyt_mb": 1521.6,
+      "vram_przyrost_mb": 4.2
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 2160,
+      "n": 5,
+      "klatki": 60,
+      "ms_mediana": 31.26,
+      "ms_p95": 1262.79,
+      "ms_srednia": 276.01,
+      "vram_szczyt_mb": 1520.6,
+      "vram_przyrost_mb": 0.0
+    },
+    {
+      "konfiguracja": "profil",
+      "wysokosc": 2160,
+      "n": 10,
+      "klatki": 60,
+      "ms_mediana": 31.0,
+      "ms_p95": 1229.01,
+      "ms_srednia": 155.05,
+      "vram_szczyt_mb": 1515.4,
+      "vram_przyrost_mb": 0.0
+    }
+  ],
+  "narzut_kafelkow": [
+    {
+      "wysokosc": 720,
+      "n": 1,
+      "profil_do_baseline": 7.38
+    },
+    {
+      "wysokosc": 720,
+      "n": 3,
+      "profil_do_baseline": 1.2
+    },
+    {
+      "wysokosc": 720,
+      "n": 5,
+      "profil_do_baseline": 1.06
+    },
+    {
+      "wysokosc": 720,
+      "n": 10,
+      "profil_do_baseline": 0.98
+    },
+    {
+      "wysokosc": 1080,
+      "n": 1,
+      "profil_do_baseline": 8.77
+    },
+    {
+      "wysokosc": 1080,
+      "n": 3,
+      "profil_do_baseline": 1.05
+    },
+    {
+      "wysokosc": 1080,
+      "n": 5,
+      "profil_do_baseline": 1.03
+    },
+    {
+      "wysokosc": 1080,
+      "n": 10,
+      "profil_do_baseline": 1.01
+    },
+    {
+      "wysokosc": 2160,
+      "n": 1,
+      "profil_do_baseline": 40.61
+    },
+    {
+      "wysokosc": 2160,
+      "n": 3,
+      "profil_do_baseline": 1.02
+    },
+    {
+      "wysokosc": 2160,
+      "n": 5,
+      "profil_do_baseline": 1.03
+    },
+    {
+      "wysokosc": 2160,
+      "n": 10,
+      "profil_do_baseline": 0.97
+    }
+  ]
+}

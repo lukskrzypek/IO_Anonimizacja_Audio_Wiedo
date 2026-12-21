@@ -1,0 +1,77 @@
+Próbka 720p:
+    720p | dekodowanie CPU | 296.1 kl./s ffmpeg, H.264
+    720p | transkodowanie CPU (dek.+libx264) | 140.3 kl./s preset veryfast
+    720p | ≈ samo kodowanie libx264 | 266.6 kl./s różnica czasów, przybliżenie
+    720p | dekodowanie NVDEC | 178.0 kl./s -hwaccel cuda
+    720p | transkodowanie GPU (dek.+NVENC) | 78.4 kl./s h264_nvenc p4
+    720p | FPS twarze (YuNet) | 16.3 kl./s cuda, 20 klatek, 61.2 ms/kl.
+    720p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 62.2 MB 1360 MB łącznie na karcie
+    720p | FPS tablice (YOLOv9) | 4.9 kl./s cuda, 20 klatek, 205.1 ms/kl.
+    720p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 149.8 MB 1510 MB łącznie na karcie
+    720p | FPS tekst (PP-OCRv3) | 18.2 kl./s cuda, 20 klatek, 54.9 ms/kl.
+    720p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 278.0 MB 1788 MB łącznie na karcie
+Próbka 1080p:
+   1080p | dekodowanie CPU | 220.1 kl./s ffmpeg, H.264
+   1080p | transkodowanie CPU (dek.+libx264) | 110.0 kl./s preset veryfast
+   1080p | ≈ samo kodowanie libx264 | 219.8 kl./s różnica czasów, przybliżenie
+   1080p | dekodowanie NVDEC | 145.8 kl./s -hwaccel cuda
+   1080p | transkodowanie GPU (dek.+NVENC) | 111.0 kl./s h264_nvenc p4
+   1080p | FPS twarze (YuNet) | 11.8 kl./s cuda, 20 klatek, 84.4 ms/kl.
+   1080p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 50.0 MB 1370 MB łącznie na karcie
+   1080p | FPS tablice (YOLOv9) | 4.0 kl./s cuda, 20 klatek, 250.7 ms/kl.
+   1080p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 144.0 MB 1514 MB łącznie na karcie
+   1080p | FPS tekst (PP-OCRv3) | 2.0 kl./s cuda, 20 klatek, 496.2 ms/kl.
+   1080p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 530.0 MB 2044 MB łącznie na karcie
+Próbka 4k:
+      4k | dekodowanie CPU | 119.1 kl./s ffmpeg, H.264
+      4k | transkodowanie CPU (dek.+libx264) | 35.0 kl./s preset veryfast
+      4k | ≈ samo kodowanie libx264 | 49.6 kl./s różnica czasów, przybliżenie
+      4k | dekodowanie NVDEC | 82.3 kl./s -hwaccel cuda
+      4k | transkodowanie GPU (dek.+NVENC) | 52.5 kl./s h264_nvenc p4
+      4k | FPS twarze (YuNet) | 2.1 kl./s cuda, 20 klatek, 472.7 ms/kl.
+      4k | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 54.1 MB 1374 MB łącznie na karcie
+      4k | FPS tablice (YOLOv9) | 0.7 kl./s cuda, 20 klatek, 1424.6 ms/kl.
+      4k | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 149.0 MB 1522 MB łącznie na karcie
+      4k | FPS tekst (PP-OCRv3) | 1.3 kl./s cuda, 20 klatek, 794.5 ms/kl.
+      4k | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 530.0 MB 2047 MB łącznie na karcie
+
+Tabela do STATUS.md (sekcja Pomiary):
+
+| data | profil | próbka | metryka | wynik | uwagi |
+|---|---|---|---|---|---|
+| 2026-12-21 | gpu | 720p | dekodowanie CPU | 296.1 kl./s | ffmpeg, H.264 |
+| 2026-12-21 | gpu | 720p | transkodowanie CPU (dek.+libx264) | 140.3 kl./s | preset veryfast |
+| 2026-12-21 | gpu | 720p | ≈ samo kodowanie libx264 | 266.6 kl./s | różnica czasów, przybliżenie |
+| 2026-12-21 | gpu | 720p | dekodowanie NVDEC | 178.0 kl./s | -hwaccel cuda |
+| 2026-12-21 | gpu | 720p | transkodowanie GPU (dek.+NVENC) | 78.4 kl./s | h264_nvenc p4 |
+| 2026-12-21 | gpu | 720p | FPS twarze (YuNet) | 16.3 kl./s | cuda, 20 klatek, 61.2 ms/kl. |
+| 2026-12-21 | gpu | 720p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 62.2 MB | 1360 MB łącznie na karcie |
+| 2026-12-21 | gpu | 720p | FPS tablice (YOLOv9) | 4.9 kl./s | cuda, 20 klatek, 205.1 ms/kl. |
+| 2026-12-21 | gpu | 720p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 149.8 MB | 1510 MB łącznie na karcie |
+| 2026-12-21 | gpu | 720p | FPS tekst (PP-OCRv3) | 18.2 kl./s | cuda, 20 klatek, 54.9 ms/kl. |
+| 2026-12-21 | gpu | 720p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 278.0 MB | 1788 MB łącznie na karcie |
+| 2026-12-21 | gpu | 1080p | dekodowanie CPU | 220.1 kl./s | ffmpeg, H.264 |
+| 2026-12-21 | gpu | 1080p | transkodowanie CPU (dek.+libx264) | 110.0 kl./s | preset veryfast |
+| 2026-12-21 | gpu | 1080p | ≈ samo kodowanie libx264 | 219.8 kl./s | różnica czasów, przybliżenie |
+| 2026-12-21 | gpu | 1080p | dekodowanie NVDEC | 145.8 kl./s | -hwaccel cuda |
+| 2026-12-21 | gpu | 1080p | transkodowanie GPU (dek.+NVENC) | 111.0 kl./s | h264_nvenc p4 |
+| 2026-12-21 | gpu | 1080p | FPS twarze (YuNet) | 11.8 kl./s | cuda, 20 klatek, 84.4 ms/kl. |
+| 2026-12-21 | gpu | 1080p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 50.0 MB | 1370 MB łącznie na karcie |
+| 2026-12-21 | gpu | 1080p | FPS tablice (YOLOv9) | 4.0 kl./s | cuda, 20 klatek, 250.7 ms/kl. |
+| 2026-12-21 | gpu | 1080p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 144.0 MB | 1514 MB łącznie na karcie |
+| 2026-12-21 | gpu | 1080p | FPS tekst (PP-OCRv3) | 2.0 kl./s | cuda, 20 klatek, 496.2 ms/kl. |
+| 2026-12-21 | gpu | 1080p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 530.0 MB | 2044 MB łącznie na karcie |
+| 2026-12-21 | gpu | 4k | dekodowanie CPU | 119.1 kl./s | ffmpeg, H.264 |
+| 2026-12-21 | gpu | 4k | transkodowanie CPU (dek.+libx264) | 35.0 kl./s | preset veryfast |
+| 2026-12-21 | gpu | 4k | ≈ samo kodowanie libx264 | 49.6 kl./s | różnica czasów, przybliżenie |
+| 2026-12-21 | gpu | 4k | dekodowanie NVDEC | 82.3 kl./s | -hwaccel cuda |
+| 2026-12-21 | gpu | 4k | transkodowanie GPU (dek.+NVENC) | 52.5 kl./s | h264_nvenc p4 |
+| 2026-12-21 | gpu | 4k | FPS twarze (YuNet) | 2.1 kl./s | cuda, 20 klatek, 472.7 ms/kl. |
+| 2026-12-21 | gpu | 4k | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 54.1 MB | 1374 MB łącznie na karcie |
+| 2026-12-21 | gpu | 4k | FPS tablice (YOLOv9) | 0.7 kl./s | cuda, 20 klatek, 1424.6 ms/kl. |
+| 2026-12-21 | gpu | 4k | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 149.0 MB | 1522 MB łącznie na karcie |
+| 2026-12-21 | gpu | 4k | FPS tekst (PP-OCRv3) | 1.3 kl./s | cuda, 20 klatek, 794.5 ms/kl. |
+| 2026-12-21 | gpu | 4k | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 530.0 MB | 2047 MB łącznie na karcie |
+
+Zapisano: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\E1\bench_gpu.json
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{"face_detection_yunet_2023mar.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"text_detection_en_ppocrv3_2023may.onnx":["CUDAExecutionProvider","CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

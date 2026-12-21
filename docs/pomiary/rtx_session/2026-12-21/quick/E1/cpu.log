@@ -1,0 +1,27 @@
+Próbka 720p:
+    720p | dekodowanie CPU | 248.8 kl./s ffmpeg, H.264
+    720p | transkodowanie CPU (dek.+libx264) | 163.4 kl./s preset veryfast
+    720p | ≈ samo kodowanie libx264 | 476.0 kl./s różnica czasów, przybliżenie
+    720p | FPS twarze (YuNet) | 11.9 kl./s cpu, 5 klatek, 84.3 ms/kl.
+    720p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1294 MB łącznie na karcie
+    720p | FPS tablice (YOLOv9) | 1.1 kl./s cpu, 5 klatek, 923.9 ms/kl.
+    720p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1294 MB łącznie na karcie
+    720p | FPS tekst (PP-OCRv3) | 6.1 kl./s cpu, 5 klatek, 164.8 ms/kl.
+    720p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB 1267 MB łącznie na karcie
+
+Tabela do STATUS.md (sekcja Pomiary):
+
+| data | profil | próbka | metryka | wynik | uwagi |
+|---|---|---|---|---|---|
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | dekodowanie CPU | 248.8 kl./s | ffmpeg, H.264 |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | transkodowanie CPU (dek.+libx264) | 163.4 kl./s | preset veryfast |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | ≈ samo kodowanie libx264 | 476.0 kl./s | różnica czasów, przybliżenie |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | FPS twarze (YuNet) | 11.9 kl./s | cpu, 5 klatek, 84.3 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | VRAM twarze (YuNet) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1294 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | FPS tablice (YOLOv9) | 1.1 kl./s | cpu, 5 klatek, 923.9 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | VRAM tablice (YOLOv9) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1294 MB łącznie na karcie |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | FPS tekst (PP-OCRv3) | 6.1 kl./s | cpu, 5 klatek, 164.8 ms/kl. |
+| 2026-12-21 | gpu (CPU wymuszone) | 720p | VRAM tekst (PP-OCRv3) (ładowanie + inferencja, szczyt ponad start) | 0.0 MB | 1267 MB łącznie na karcie |
+
+Zapisano: C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\quick\E1\bench_cpu.json
+ACTUAL_PROFILE {"zadany":"cpu","urzadzenie":"cpu","ort":{"face_detection_yunet_2023mar.onnx":["CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CPUExecutionProvider"],"text_detection_en_ppocrv3_2023may.onnx":["CPUExecutionProvider"]},"ctranslate2":{"device":null,"compute_type":null,"cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

@@ -1,0 +1,50 @@
+{
+  "etap": "E1",
+  "data": "2026-12-21",
+  "linie": [
+    "E1 GPU kontra CPU (kl./s):",
+    "    720p twarze (YuNet): GPU 13.85, CPU 11.86, x1.17, VRAM 52 MB  <-- ALARM",
+    "    720p tablice (YOLOv9): GPU 4.61, CPU 1.08, x4.25, VRAM 150 MB  <-- ALARM",
+    "    720p tekst (PP-OCRv3): GPU 19.28, CPU 6.07, x3.18, VRAM 278 MB"
+  ],
+  "ostrzezenia": [
+    "ALARM E1: 720p twarze (YuNet): GPU 1.17x < 2x CPU",
+    "ALARM E1: 720p tablice (YOLOv9): sesja GPU zgłosiła CPU"
+  ],
+  "porownanie": [
+    {
+      "probka": "720p",
+      "model": "twarze (YuNet)",
+      "fps_gpu": 13.85,
+      "fps_cpu": 11.86,
+      "przyspieszenie": 1.17,
+      "vram_gpu_mb": 52.0,
+      "alarm": true,
+      "powod": "GPU 1.17x < 2x CPU"
+    },
+    {
+      "probka": "720p",
+      "model": "tablice (YOLOv9)",
+      "fps_gpu": 4.61,
+      "fps_cpu": 1.08,
+      "przyspieszenie": 4.25,
+      "vram_gpu_mb": 150.0,
+      "alarm": true,
+      "powod": "sesja GPU zgłosiła CPU"
+    },
+    {
+      "probka": "720p",
+      "model": "tekst (PP-OCRv3)",
+      "fps_gpu": 19.28,
+      "fps_cpu": 6.07,
+      "przyspieszenie": 3.18,
+      "vram_gpu_mb": 278.0,
+      "alarm": false,
+      "powod": ""
+    }
+  ],
+  "alarmy": [
+    "720p twarze (YuNet): GPU 1.17x < 2x CPU",
+    "720p tablice (YOLOv9): sesja GPU zgłosiła CPU"
+  ]
+}

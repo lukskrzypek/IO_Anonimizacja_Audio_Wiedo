@@ -1,0 +1,196 @@
+{
+  "status": "ok",
+  "etap": "E1",
+  "krok": "gpu",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "gpu",
+    "profil_faktyczny": "gpu",
+    "actual_profile": {
+      "zadany": "gpu",
+      "urzadzenie": "cuda",
+      "ort": {
+        "face_detection_yunet_2023mar.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "yolo-v9-s-608-license-plates-end2end.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "text_detection_en_ppocrv3_2023may.onnx": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ]
+      },
+      "ctranslate2": {
+        "device": null,
+        "compute_type": null,
+        "cuda_device_count": 1
+      },
+      "wersje": {
+        "onnxruntime": "1.26.0",
+        "ctranslate2": "4.9.2",
+        "python": "3.13.17"
+      }
+    },
+    "kontrola_krzyzowa": {
+      "wynik": "zgodne",
+      "liczba_probek": 101,
+      "vram_przyrost_mb": 867.0,
+      "vram_start_mb": 1013.0,
+      "vram_srednia_mb": 1442.8,
+      "gpu_util_srednia": 23.6,
+      "gpu_util_max": 79.0,
+      "cpu_srednia": 49.5,
+      "cpu_max": 99.9,
+      "vram_szczyt_mb": 1880.0
+    },
+    "ostrzezenia": [
+      "ALARM E1: 720p twarze (YuNet): GPU 0.94x < 2x CPU",
+      "ALARM E1: 1080p twarze (YuNet): GPU 1.49x < 2x CPU",
+      "ALARM E1: 1080p tekst (PP-OCRv3): GPU 1.22x < 2x CPU",
+      "ALARM E1: 4k twarze (YuNet): GPU 1.01x < 2x CPU"
+    ],
+    "commit": "7ec32a8",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.26.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 109.37,
+    "kod_wyjscia": 0,
+    "argv": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\bench_gpu.py",
+      "--profile",
+      "gpu",
+      "--samples",
+      "720p",
+      "1080p",
+      "4k",
+      "--frames",
+      "20",
+      "--no-whisper",
+      "--output",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\E1\\bench_gpu.json"
+    ],
+    "quick": false,
+    "artefakty": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\E1\\bench_gpu.json"
+    ]
+  },
+  "alarmy": [
+    "720p twarze (YuNet): GPU 0.94x < 2x CPU",
+    "1080p twarze (YuNet): GPU 1.49x < 2x CPU",
+    "1080p tekst (PP-OCRv3): GPU 1.22x < 2x CPU",
+    "4k twarze (YuNet): GPU 1.01x < 2x CPU"
+  ],
+  "porownanie_gpu_cpu": [
+    {
+      "probka": "720p",
+      "model": "twarze (YuNet)",
+      "fps_gpu": 16.34,
+      "fps_cpu": 17.38,
+      "przyspieszenie": 0.94,
+      "vram_gpu_mb": 62.25,
+      "alarm": true,
+      "powod": "GPU 0.94x < 2x CPU"
+    },
+    {
+      "probka": "720p",
+      "model": "tablice (YOLOv9)",
+      "fps_gpu": 4.87,
+      "fps_cpu": 1.06,
+      "przyspieszenie": 4.61,
+      "vram_gpu_mb": 149.8125,
+      "alarm": false,
+      "powod": ""
+    },
+    {
+      "probka": "720p",
+      "model": "tekst (PP-OCRv3)",
+      "fps_gpu": 18.22,
+      "fps_cpu": 5.5,
+      "przyspieszenie": 3.31,
+      "vram_gpu_mb": 278.0,
+      "alarm": false,
+      "powod": ""
+    },
+    {
+      "probka": "1080p",
+      "model": "twarze (YuNet)",
+      "fps_gpu": 11.85,
+      "fps_cpu": 7.93,
+      "przyspieszenie": 1.49,
+      "vram_gpu_mb": 50.0,
+      "alarm": true,
+      "powod": "GPU 1.49x < 2x CPU"
+    },
+    {
+      "probka": "1080p",
+      "model": "tablice (YOLOv9)",
+      "fps_gpu": 3.99,
+      "fps_cpu": 0.93,
+      "przyspieszenie": 4.29,
+      "vram_gpu_mb": 144.0,
+      "alarm": false,
+      "powod": ""
+    },
+    {
+      "probka": "1080p",
+      "model": "tekst (PP-OCRv3)",
+      "fps_gpu": 2.02,
+      "fps_cpu": 1.65,
+      "przyspieszenie": 1.22,
+      "vram_gpu_mb": 530.0,
+      "alarm": true,
+      "powod": "GPU 1.22x < 2x CPU"
+    },
+    {
+      "probka": "4k",
+      "model": "twarze (YuNet)",
+      "fps_gpu": 2.12,
+      "fps_cpu": 2.09,
+      "przyspieszenie": 1.01,
+      "vram_gpu_mb": 54.0625,
+      "alarm": true,
+      "powod": "GPU 1.01x < 2x CPU"
+    },
+    {
+      "probka": "4k",
+      "model": "tablice (YOLOv9)",
+      "fps_gpu": 0.7,
+      "fps_cpu": 0.19,
+      "przyspieszenie": 3.74,
+      "vram_gpu_mb": 149.0,
+      "alarm": false,
+      "powod": ""
+    },
+    {
+      "probka": "4k",
+      "model": "tekst (PP-OCRv3)",
+      "fps_gpu": 1.26,
+      "fps_cpu": 0.37,
+      "przyspieszenie": 3.36,
+      "vram_gpu_mb": 530.0,
+      "alarm": false,
+      "powod": ""
+    }
+  ]
+}

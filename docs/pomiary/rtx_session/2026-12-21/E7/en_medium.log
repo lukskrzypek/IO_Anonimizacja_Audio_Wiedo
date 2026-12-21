@@ -1,0 +1,4 @@
+FLEURS (en_us): użyto formatu tsv+tar.gz (C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\data\samples\public\fleurs\en_us\test.tsv)
+{"model": "medium", "compute_type": "int8_float16", "device": "cuda", "lang": "en", "format": "tsv+tar.gz", "n": 647, "wer_surowy": 0.11907748049052397, "wer_znormalizowany": 0.052602474597359505, "rtf": 0.049988415598240424, "ladowanie_modelu_s": 3.53, "vram_szczyt_mb": 2563.1, "vram_przyrost_mb": 1335.2, "normalizator": "src/audio/wer.py normalize (referencja surowa FLEURS i hipoteza)"}
+Zapisano C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\E7\en_medium.json
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{},"ctranslate2":{"device":"cuda","compute_type":"int8_float16","cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

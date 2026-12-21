@@ -1,0 +1,168 @@
+{
+  "etap": "E3",
+  "data": "2026-12-21",
+  "linie": [
+    "E3 pipeline (RTF = czas / czas próbki):",
+    "   720p gpu: RTF 3.96, 138 s -> 546.5 s, 30 min -> 7128.0 s | GPU-Util śr/max 26.1/51.0%, CPU śr/max 48.9/100.0% | ograniczenie: niejednoznaczne",
+    "         etapy: validate 0.38 s, split 1.12 s, video 74.28 s, audio 2.5 s, mux 0.92 s",
+    "   720p dev: RTF 1.89, 138 s -> 260.8 s, 30 min -> 3402.0 s | GPU-Util śr/max 0.7/10.0%, CPU śr/max 77.9/100.0% | ograniczenie: niejednoznaczne",
+    "         etapy: validate 0.32 s, split 0.95 s, video 25.44 s, audio 10.04 s, mux 1.09 s",
+    "  1080p gpu: RTF 5.78, 138 s -> 797.6 s, 30 min -> 10404.0 s | GPU-Util śr/max 22.7/77.0%, CPU śr/max 32.0/100.0% | ograniczenie: niejednoznaczne",
+    "         etapy: validate 0.44 s, split 1.21 s, video 108.77 s, audio 2.12 s, mux 3.14 s",
+    "  1080p dev: RTF 2.29, 138 s -> 316.0 s, 30 min -> 4122.0 s | GPU-Util śr/max 0.2/9.0%, CPU śr/max 77.5/100.0% | ograniczenie: niejednoznaczne",
+    "         etapy: validate 0.36 s, split 1.07 s, video 35.05 s, audio 8.5 s, mux 0.92 s",
+    "     4k gpu: RTF 15.03, 138 s -> 2074.1 s, 30 min -> 27054.0 s | GPU-Util śr/max 24.8/53.0%, CPU śr/max 25.4/100.0% | ograniczenie: niejednoznaczne",
+    "         etapy: validate 0.41 s, split 1.0 s, video 296.57 s, audio 1.86 s, mux 0.83 s",
+    "     4k dev: RTF 8.25, 138 s -> 1138.5 s, 30 min -> 14850.0 s | GPU-Util śr/max 0.1/6.0%, CPU śr/max 74.0/100.0% | ograniczenie: niejednoznaczne",
+    "         etapy: validate 0.34 s, split 1.03 s, video 154.51 s, audio 8.28 s, mux 0.91 s",
+    "  Podsumowanie: etap (profil gpu) ograniczony przez: niejednoznaczne"
+  ],
+  "ostrzezenia": [],
+  "wiersze": [
+    {
+      "rozdzielczosc": "720p",
+      "profil": "gpu",
+      "rtf": 3.96,
+      "razem_s": 79.2,
+      "czas_probki_s": 20.0,
+      "etapy_s": {
+        "validate": 0.38,
+        "split": 1.12,
+        "video": 74.28,
+        "audio": 2.5,
+        "mux": 0.92
+      },
+      "szacunek_s": {
+        "138s": 546.5,
+        "1800s": 7128.0
+      },
+      "gpu_util_srednia": 26.1,
+      "gpu_util_max": 51.0,
+      "cpu_srednia": 48.9,
+      "cpu_max": 100.0,
+      "vram_szczyt_mb": 1797.0,
+      "ograniczenie": "niejednoznaczne"
+    },
+    {
+      "rozdzielczosc": "720p",
+      "profil": "dev",
+      "rtf": 1.89,
+      "razem_s": 37.84,
+      "czas_probki_s": 20.0,
+      "etapy_s": {
+        "validate": 0.32,
+        "split": 0.95,
+        "video": 25.44,
+        "audio": 10.04,
+        "mux": 1.09
+      },
+      "szacunek_s": {
+        "138s": 260.8,
+        "1800s": 3402.0
+      },
+      "gpu_util_srednia": 0.7,
+      "gpu_util_max": 10.0,
+      "cpu_srednia": 77.9,
+      "cpu_max": 100.0,
+      "vram_szczyt_mb": 1027.0,
+      "ograniczenie": "niejednoznaczne"
+    },
+    {
+      "rozdzielczosc": "1080p",
+      "profil": "gpu",
+      "rtf": 5.78,
+      "razem_s": 115.69,
+      "czas_probki_s": 20.0,
+      "etapy_s": {
+        "validate": 0.44,
+        "split": 1.21,
+        "video": 108.77,
+        "audio": 2.12,
+        "mux": 3.14
+      },
+      "szacunek_s": {
+        "138s": 797.6,
+        "1800s": 10404.0
+      },
+      "gpu_util_srednia": 22.7,
+      "gpu_util_max": 77.0,
+      "cpu_srednia": 32.0,
+      "cpu_max": 100.0,
+      "vram_szczyt_mb": 2099.0,
+      "ograniczenie": "niejednoznaczne"
+    },
+    {
+      "rozdzielczosc": "1080p",
+      "profil": "dev",
+      "rtf": 2.29,
+      "razem_s": 45.9,
+      "czas_probki_s": 20.0,
+      "etapy_s": {
+        "validate": 0.36,
+        "split": 1.07,
+        "video": 35.05,
+        "audio": 8.5,
+        "mux": 0.92
+      },
+      "szacunek_s": {
+        "138s": 316.0,
+        "1800s": 4122.0
+      },
+      "gpu_util_srednia": 0.2,
+      "gpu_util_max": 9.0,
+      "cpu_srednia": 77.5,
+      "cpu_max": 100.0,
+      "vram_szczyt_mb": 1026.0,
+      "ograniczenie": "niejednoznaczne"
+    },
+    {
+      "rozdzielczosc": "4k",
+      "profil": "gpu",
+      "rtf": 15.03,
+      "razem_s": 300.67,
+      "czas_probki_s": 20.0,
+      "etapy_s": {
+        "validate": 0.41,
+        "split": 1.0,
+        "video": 296.57,
+        "audio": 1.86,
+        "mux": 0.83
+      },
+      "szacunek_s": {
+        "138s": 2074.1,
+        "1800s": 27054.0
+      },
+      "gpu_util_srednia": 24.8,
+      "gpu_util_max": 53.0,
+      "cpu_srednia": 25.4,
+      "cpu_max": 100.0,
+      "vram_szczyt_mb": 2367.0,
+      "ograniczenie": "niejednoznaczne"
+    },
+    {
+      "rozdzielczosc": "4k",
+      "profil": "dev",
+      "rtf": 8.25,
+      "razem_s": 165.07,
+      "czas_probki_s": 20.0,
+      "etapy_s": {
+        "validate": 0.34,
+        "split": 1.03,
+        "video": 154.51,
+        "audio": 8.28,
+        "mux": 0.91
+      },
+      "szacunek_s": {
+        "138s": 1138.5,
+        "1800s": 14850.0
+      },
+      "gpu_util_srednia": 0.1,
+      "gpu_util_max": 6.0,
+      "cpu_srednia": 74.0,
+      "cpu_max": 100.0,
+      "vram_szczyt_mb": 1027.0,
+      "ograniczenie": "niejednoznaczne"
+    }
+  ],
+  "ograniczenie_gpu": "niejednoznaczne"
+}

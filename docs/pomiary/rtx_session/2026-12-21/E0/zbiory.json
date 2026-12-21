@@ -1,5 +1,5 @@
 {
-  "status": "blad",
+  "status": "ok",
   "etap": "E0",
   "krok": "zbiory",
   "meta": {
@@ -20,10 +20,8 @@
       "cpu_max": null,
       "vram_szczyt_mb": null
     },
-    "ostrzezenia": [
-      "napraw: pip uninstall -y onnxruntime; pip install --force-reinstall --no-deps onnxruntime-gpu; pip install nvidia-ml-py nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cublas nvidia-cuda-runtime nvidia-cudnn-cu13 nvidia-cufft nvidia-curand nvidia-cuda-nvrtc"
-    ],
-    "commit": "e987217",
+    "ostrzezenia": [],
+    "commit": "7ec32a8",
     "drzewo_czyste": false,
     "pip_freeze": {
       "plik": "pip_freeze.txt",
@@ -44,7 +42,7 @@
       "python": "3.13.17"
     },
     "czas_s": 0.0,
-    "kod_wyjscia": 1,
+    "kod_wyjscia": 0,
     "argv": [],
     "quick": false,
     "artefakty": []

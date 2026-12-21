@@ -300,10 +300,14 @@ def import_textocr(root: Path, *, min_px: int, skip_illegible: bool) -> Imported
     for image_id in sorted(data["imgs"]):
         meta = data["imgs"][image_id]
         width, height = int(meta["width"]), int(meta["height"])
-        loose = root / "train_images" / f"{image_id}.jpg"
+        loose_ref: str | None = None
+        for folder in ("val_images", "train_images"):
+            if (root / folder / f"{image_id}.jpg").is_file():
+                loose_ref = f"{folder}/{image_id}.jpg"
+                break
         member = f"train_images/{image_id}.jpg"  # w JSON jest `train/`, w archiwum `train_images/`
-        if loose.is_file():
-            ref = f"train_images/{image_id}.jpg"
+        if loose_ref is not None:
+            ref = loose_ref
         elif member in members:
             ref = f"{zip_path.name}!{member}"
         elif members:

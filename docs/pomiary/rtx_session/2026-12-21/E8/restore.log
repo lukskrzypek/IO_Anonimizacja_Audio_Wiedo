@@ -1,0 +1,29 @@
+{
+  "czasy_s": {
+    "validate": 0.07,
+    "split": 0.86,
+    "video": 649.7,
+    "audio": 7.28,
+    "mux": 2.32,
+    "save_originals": 757.26
+  },
+  "odzyskiwanie_s": 107.57,
+  "bloby": {
+    "kawalki_obrazu": 2998,
+    "segmenty_audio": 2,
+    "obraz_MB": 191.12,
+    "audio_MB": 0.44,
+    "najwiekszy_blob_MB": 4.73
+  },
+  "psnr_db_obszary_masek": [
+    38.9,
+    39.0,
+    38.9,
+    39.0,
+    39.2
+  ],
+  "psnr_db_mediana": 39.0,
+  "ostrzezenia": []
+}
+Zapisano C:\Users\lukas\Desktop\IO\IO_Anonimizacja_Audio_Wiedo\docs\pomiary\rtx_session\2026-12-21\E8\raw\2026-12-21_rtx3060ti_odzyskiwanie.json
+ACTUAL_PROFILE {"zadany":"gpu","urzadzenie":"cuda","ort":{"text_detection_en_ppocrv3_2023may.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"face_detection_yunet_2023mar.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"yolo-v9-s-608-license-plates-end2end.onnx":["CUDAExecutionProvider","CPUExecutionProvider"],"silero_vad_v6.onnx":["CPUExecutionProvider"]},"ctranslate2":{"device":"cuda","compute_type":"float16","cuda_device_count":1},"wersje":{"onnxruntime":"1.26.0","ctranslate2":"4.9.2","python":"3.13.17"}}

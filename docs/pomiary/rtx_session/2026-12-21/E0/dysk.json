@@ -21,7 +21,7 @@
       "vram_szczyt_mb": null
     },
     "ostrzezenia": [],
-    "commit": "e987217",
+    "commit": "7ec32a8",
     "drzewo_czyste": false,
     "pip_freeze": {
       "plik": "pip_freeze.txt",

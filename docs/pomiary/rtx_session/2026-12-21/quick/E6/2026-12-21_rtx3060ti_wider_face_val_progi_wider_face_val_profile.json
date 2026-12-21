@@ -1,0 +1,774 @@
+{
+  "data": "2026-12-21",
+  "maszyna": "rtx3060ti",
+  "profil": "gpu",
+  "commit": "7ec32a8",
+  "probka": "zbior publiczny wider_face_val, podzial dev/test (ziarno 42), obrazy jako 1-klatkowe klipy; przebieg: {'dataset': 'wider_face_val', 'profile': 'gpu', 'detectors': ['face'], 'min_conf': 0.05, 'tiles': 'profile'}",
+  "metryka": "precision i recall dla IoU >= 0.5 w funkcji progu ufnosci, osobno dev i test, per typ i per podgrupa",
+  "wynik": {
+    "dev": {
+      "obrazy_ocenione": 14,
+      "obrazy_w_indeksie": 2258,
+      "bledy_odczytu": 0,
+      "obiekty_oznaczone": {
+        "face": 384
+      },
+      "czas_ms_na_obraz": {
+        "face": {
+          "mean": 27.1,
+          "median": 13.2
+        }
+      },
+      "progi": {
+        "0.05": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 2512,
+            "trafienia": 100,
+            "falszywe": 2412,
+            "pominiete": 284,
+            "precision": 0.0398,
+            "recall": 0.2604,
+            "f1": 0.0691
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 2512,
+            "trafienia": 100,
+            "falszywe": 2412,
+            "pominiete": 284,
+            "precision": 0.0398,
+            "recall": 0.2604,
+            "f1": 0.0691
+          }
+        ],
+        "0.1": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 1154,
+            "trafienia": 95,
+            "falszywe": 1059,
+            "pominiete": 289,
+            "precision": 0.0823,
+            "recall": 0.2474,
+            "f1": 0.1235
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 1154,
+            "trafienia": 95,
+            "falszywe": 1059,
+            "pominiete": 289,
+            "precision": 0.0823,
+            "recall": 0.2474,
+            "f1": 0.1235
+          }
+        ],
+        "0.2": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 359,
+            "trafienia": 90,
+            "falszywe": 269,
+            "pominiete": 294,
+            "precision": 0.2507,
+            "recall": 0.2344,
+            "f1": 0.2423
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 359,
+            "trafienia": 90,
+            "falszywe": 269,
+            "pominiete": 294,
+            "precision": 0.2507,
+            "recall": 0.2344,
+            "f1": 0.2423
+          }
+        ],
+        "0.3": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 171,
+            "trafienia": 79,
+            "falszywe": 92,
+            "pominiete": 305,
+            "precision": 0.462,
+            "recall": 0.2057,
+            "f1": 0.2847
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 171,
+            "trafienia": 79,
+            "falszywe": 92,
+            "pominiete": 305,
+            "precision": 0.462,
+            "recall": 0.2057,
+            "f1": 0.2847
+          }
+        ],
+        "0.4": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 113,
+            "trafienia": 72,
+            "falszywe": 41,
+            "pominiete": 312,
+            "precision": 0.6372,
+            "recall": 0.1875,
+            "f1": 0.2897
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 113,
+            "trafienia": 72,
+            "falszywe": 41,
+            "pominiete": 312,
+            "precision": 0.6372,
+            "recall": 0.1875,
+            "f1": 0.2897
+          }
+        ],
+        "0.5": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 81,
+            "trafienia": 63,
+            "falszywe": 18,
+            "pominiete": 321,
+            "precision": 0.7778,
+            "recall": 0.1641,
+            "f1": 0.271
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 81,
+            "trafienia": 63,
+            "falszywe": 18,
+            "pominiete": 321,
+            "precision": 0.7778,
+            "recall": 0.1641,
+            "f1": 0.271
+          }
+        ],
+        "0.6": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 61,
+            "trafienia": 53,
+            "falszywe": 8,
+            "pominiete": 331,
+            "precision": 0.8689,
+            "recall": 0.138,
+            "f1": 0.2382
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 61,
+            "trafienia": 53,
+            "falszywe": 8,
+            "pominiete": 331,
+            "precision": 0.8689,
+            "recall": 0.138,
+            "f1": 0.2382
+          }
+        ],
+        "0.7": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 46,
+            "trafienia": 43,
+            "falszywe": 3,
+            "pominiete": 341,
+            "precision": 0.9348,
+            "recall": 0.112,
+            "f1": 0.2
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 46,
+            "trafienia": 43,
+            "falszywe": 3,
+            "pominiete": 341,
+            "precision": 0.9348,
+            "recall": 0.112,
+            "f1": 0.2
+          }
+        ],
+        "0.8": [
+          {
+            "typ": "face",
+            "oznaczenia": 384,
+            "wykrycia": 22,
+            "trafienia": 22,
+            "falszywe": 0,
+            "pominiete": 362,
+            "precision": 1.0,
+            "recall": 0.0573,
+            "f1": 0.1084
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 384,
+            "wykrycia": 22,
+            "trafienia": 22,
+            "falszywe": 0,
+            "pominiete": 362,
+            "precision": 1.0,
+            "recall": 0.0573,
+            "f1": 0.1084
+          }
+        ]
+      },
+      "podgrupy_przy_wybranym_progu": {
+        "10--People_Marching": {
+          "obrazy": 3,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 87,
+              "wykrycia": 72,
+              "trafienia": 49,
+              "falszywe": 23,
+              "pominiete": 38,
+              "precision": 0.6806,
+              "recall": 0.5632,
+              "f1": 0.6164
+            }
+          ]
+        },
+        "13--Interview": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 11,
+              "wykrycia": 10,
+              "trafienia": 9,
+              "falszywe": 1,
+              "pominiete": 2,
+              "precision": 0.9,
+              "recall": 0.8182,
+              "f1": 0.8571
+            }
+          ]
+        },
+        "15--Stock_Market": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 1,
+              "wykrycia": 1,
+              "trafienia": 1,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        },
+        "17--Ceremony": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 1,
+              "wykrycia": 1,
+              "trafienia": 1,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        },
+        "18--Concerts": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 1,
+              "wykrycia": 1,
+              "trafienia": 1,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        },
+        "2--Demonstration": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 274,
+              "wykrycia": 23,
+              "trafienia": 6,
+              "falszywe": 17,
+              "pominiete": 268,
+              "precision": 0.2609,
+              "recall": 0.0219,
+              "f1": 0.0404
+            }
+          ]
+        },
+        "27--Spa": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 1,
+              "wykrycia": 0,
+              "trafienia": 0,
+              "falszywe": 0,
+              "pominiete": 1,
+              "precision": 1.0,
+              "recall": 0.0,
+              "f1": 0.0
+            }
+          ]
+        },
+        "28--Sports_Fan": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 1,
+              "wykrycia": 1,
+              "trafienia": 1,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        },
+        "3--Riot": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 2,
+              "wykrycia": 2,
+              "trafienia": 2,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        },
+        "34--Baseball": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 1,
+              "wykrycia": 1,
+              "trafienia": 1,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        },
+        "5--Car_Accident": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 3,
+              "wykrycia": 0,
+              "trafienia": 0,
+              "falszywe": 0,
+              "pominiete": 3,
+              "precision": 1.0,
+              "recall": 0.0,
+              "f1": 0.0
+            }
+          ]
+        },
+        "9--Press_Conference": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 1,
+              "wykrycia": 1,
+              "trafienia": 1,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        }
+      }
+    },
+    "test": {
+      "obrazy_ocenione": 6,
+      "obrazy_w_indeksie": 968,
+      "bledy_odczytu": 0,
+      "obiekty_oznaczone": {
+        "face": 36
+      },
+      "czas_ms_na_obraz": {
+        "face": {
+          "mean": 219.5,
+          "median": 14.4
+        }
+      },
+      "progi": {
+        "0.05": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 377,
+            "trafienia": 23,
+            "falszywe": 354,
+            "pominiete": 13,
+            "precision": 0.061,
+            "recall": 0.6389,
+            "f1": 0.1114
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 377,
+            "trafienia": 23,
+            "falszywe": 354,
+            "pominiete": 13,
+            "precision": 0.061,
+            "recall": 0.6389,
+            "f1": 0.1114
+          }
+        ],
+        "0.1": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 182,
+            "trafienia": 23,
+            "falszywe": 159,
+            "pominiete": 13,
+            "precision": 0.1264,
+            "recall": 0.6389,
+            "f1": 0.211
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 182,
+            "trafienia": 23,
+            "falszywe": 159,
+            "pominiete": 13,
+            "precision": 0.1264,
+            "recall": 0.6389,
+            "f1": 0.211
+          }
+        ],
+        "0.2": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 96,
+            "trafienia": 23,
+            "falszywe": 73,
+            "pominiete": 13,
+            "precision": 0.2396,
+            "recall": 0.6389,
+            "f1": 0.3485
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 96,
+            "trafienia": 23,
+            "falszywe": 73,
+            "pominiete": 13,
+            "precision": 0.2396,
+            "recall": 0.6389,
+            "f1": 0.3485
+          }
+        ],
+        "0.3": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 58,
+            "trafienia": 22,
+            "falszywe": 36,
+            "pominiete": 14,
+            "precision": 0.3793,
+            "recall": 0.6111,
+            "f1": 0.4681
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 58,
+            "trafienia": 22,
+            "falszywe": 36,
+            "pominiete": 14,
+            "precision": 0.3793,
+            "recall": 0.6111,
+            "f1": 0.4681
+          }
+        ],
+        "0.4": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 45,
+            "trafienia": 22,
+            "falszywe": 23,
+            "pominiete": 14,
+            "precision": 0.4889,
+            "recall": 0.6111,
+            "f1": 0.5432
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 45,
+            "trafienia": 22,
+            "falszywe": 23,
+            "pominiete": 14,
+            "precision": 0.4889,
+            "recall": 0.6111,
+            "f1": 0.5432
+          }
+        ],
+        "0.5": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 33,
+            "trafienia": 20,
+            "falszywe": 13,
+            "pominiete": 16,
+            "precision": 0.6061,
+            "recall": 0.5556,
+            "f1": 0.5797
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 33,
+            "trafienia": 20,
+            "falszywe": 13,
+            "pominiete": 16,
+            "precision": 0.6061,
+            "recall": 0.5556,
+            "f1": 0.5797
+          }
+        ],
+        "0.6": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 27,
+            "trafienia": 20,
+            "falszywe": 7,
+            "pominiete": 16,
+            "precision": 0.7407,
+            "recall": 0.5556,
+            "f1": 0.6349
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 27,
+            "trafienia": 20,
+            "falszywe": 7,
+            "pominiete": 16,
+            "precision": 0.7407,
+            "recall": 0.5556,
+            "f1": 0.6349
+          }
+        ],
+        "0.7": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 22,
+            "trafienia": 18,
+            "falszywe": 4,
+            "pominiete": 18,
+            "precision": 0.8182,
+            "recall": 0.5,
+            "f1": 0.6207
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 22,
+            "trafienia": 18,
+            "falszywe": 4,
+            "pominiete": 18,
+            "precision": 0.8182,
+            "recall": 0.5,
+            "f1": 0.6207
+          }
+        ],
+        "0.8": [
+          {
+            "typ": "face",
+            "oznaczenia": 36,
+            "wykrycia": 12,
+            "trafienia": 12,
+            "falszywe": 0,
+            "pominiete": 24,
+            "precision": 1.0,
+            "recall": 0.3333,
+            "f1": 0.5
+          },
+          {
+            "typ": "razem",
+            "oznaczenia": 36,
+            "wykrycia": 12,
+            "trafienia": 12,
+            "falszywe": 0,
+            "pominiete": 24,
+            "precision": 1.0,
+            "recall": 0.3333,
+            "f1": 0.5
+          }
+        ]
+      },
+      "podgrupy_przy_wybranym_progu": {
+        "0--Parade": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 15,
+              "wykrycia": 28,
+              "trafienia": 8,
+              "falszywe": 20,
+              "pominiete": 7,
+              "precision": 0.2857,
+              "recall": 0.5333,
+              "f1": 0.3721
+            }
+          ]
+        },
+        "18--Concerts": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 7,
+              "wykrycia": 2,
+              "trafienia": 2,
+              "falszywe": 0,
+              "pominiete": 5,
+              "precision": 1.0,
+              "recall": 0.2857,
+              "f1": 0.4444
+            }
+          ]
+        },
+        "2--Demonstration": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 3,
+              "wykrycia": 4,
+              "trafienia": 2,
+              "falszywe": 2,
+              "pominiete": 1,
+              "precision": 0.5,
+              "recall": 0.6667,
+              "f1": 0.5714
+            }
+          ]
+        },
+        "35--Basketball": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 2,
+              "wykrycia": 2,
+              "trafienia": 2,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        },
+        "39--Ice_Skating": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 1,
+              "wykrycia": 1,
+              "trafienia": 1,
+              "falszywe": 0,
+              "pominiete": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          ]
+        },
+        "40--Gymnastics": {
+          "obrazy": 1,
+          "wiersze": [
+            {
+              "typ": "face",
+              "oznaczenia": 8,
+              "wykrycia": 8,
+              "trafienia": 7,
+              "falszywe": 1,
+              "pominiete": 1,
+              "precision": 0.875,
+              "recall": 0.875,
+              "f1": 0.875
+            }
+          ]
+        }
+      }
+    }
+  },
+  "progi_wybrane_na_dev": {
+    "face": 0.4
+  },
+  "liczebnosc_proby": {
+    "dev": 14,
+    "test": 6
+  },
+  "uwagi": "prog do tabel podgrup wybrany na dev (maks. F1), test bez strojenia; oceniane tylko typy oznaczane w zbiorze"
+}

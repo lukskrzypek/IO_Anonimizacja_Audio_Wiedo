@@ -1,0 +1,80 @@
+{
+  "status": "ok",
+  "etap": "E6",
+  "krok": "textocr_off_progi",
+  "meta": {
+    "data": "2026-12-21",
+    "maszyna": "rtx3060ti (NVIDIA GeForce RTX 3060 Ti)",
+    "profil_zadany": "n/d",
+    "profil_faktyczny": "n/d",
+    "actual_profile": {
+      "zadany": "nieznany",
+      "urzadzenie": "brak",
+      "ort": {},
+      "ctranslate2": {
+        "device": null,
+        "compute_type": null,
+        "cuda_device_count": 1
+      },
+      "wersje": {
+        "onnxruntime": "1.26.0",
+        "ctranslate2": "4.9.2",
+        "python": "3.13.17"
+      }
+    },
+    "kontrola_krzyzowa": {
+      "wynik": "n/d",
+      "liczba_probek": 2,
+      "vram_przyrost_mb": 0.0,
+      "vram_start_mb": 1006.0,
+      "vram_srednia_mb": 1006.0,
+      "gpu_util_srednia": 4.5,
+      "gpu_util_max": 6.0,
+      "cpu_srednia": 47.3,
+      "cpu_max": 47.3,
+      "vram_szczyt_mb": 1006.0
+    },
+    "ostrzezenia": [],
+    "commit": "7ec32a8",
+    "drzewo_czyste": false,
+    "pip_freeze": {
+      "plik": "pip_freeze.txt",
+      "sha256": "552b920b58f46ff83e6d96e042a49841ffa4332fe247fefed27d48927da98379"
+    },
+    "nvidia_smi": {
+      "sterownik": null,
+      "cuda": null,
+      "model": "NVIDIA GeForce RTX 3060 Ti",
+      "vram_mb": 8192,
+      "surowe_ok": false
+    },
+    "wersje": {
+      "ffmpeg": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+      "onnxruntime": "1.26.0",
+      "ctranslate2": "4.9.2",
+      "faster-whisper": "1.2.1",
+      "python": "3.13.17"
+    },
+    "czas_s": 1.1,
+    "kod_wyjscia": 0,
+    "argv": [
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\.venv\\Scripts\\python.exe",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\scripts\\eval_detections.py",
+      "--index",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\data\\samples\\public\\converted\\textocr\\index.json",
+      "--pred-jsonl",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\quick\\E6\\textocr_off.jsonl",
+      "--machine",
+      "rtx3060ti",
+      "--thresholds",
+      "0.05,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8",
+      "--measure-dir",
+      "C:\\Users\\lukas\\Desktop\\IO\\IO_Anonimizacja_Audio_Wiedo\\docs\\pomiary\\rtx_session\\2026-12-21\\quick\\E6",
+      "--tag",
+      "textocr_off",
+      "--force-measurement"
+    ],
+    "quick": true,
+    "artefakty": []
+  }
+}
